@@ -1,3 +1,9 @@
 export interface SportProduct {
-  // TODO: Khai báo các thuộc tính sản phẩm thể thao.
+  id?: number;
+  name: string;
+  type: string;
+  sport: string;
+  size: string;
+  brand: string;
+  price: number;
 }

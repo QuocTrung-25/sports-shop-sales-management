@@ -58,3 +58,12 @@ npm start
 ```
 
 6. Backend chạy tại `http://localhost:8080`; Frontend chạy tại `http://localhost:4200`.
+
+## Demo sản phẩm
+
+Frontend mở trang `/products` với danh sách sản phẩm mẫu, form thêm sản phẩm và gọi API:
+
+- `GET http://localhost:8080/api/products`
+- `POST http://localhost:8080/api/products`
+
+Dữ liệu demo Backend được lưu tạm trong bộ nhớ khi ứng dụng đang chạy.

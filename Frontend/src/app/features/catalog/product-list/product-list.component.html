@@ -1,1 +1,50 @@
-<!-- TODO: Bổ sung giao diện danh sách sản phẩm. -->
+<section class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <p class="text-uppercase text-primary fw-semibold mb-1">Danh mục</p>
+      <h1 class="h3 mb-0">Sản phẩm thể thao</h1>
+    </div>
+    <span class="badge text-bg-primary">{{ products().length }} sản phẩm</span>
+  </div>
+
+  @if (error()) {
+    <div class="alert alert-danger" role="alert">{{ error() }}</div>
+  }
+
+  <app-product-form (productCreated)="createProduct($event)" />
+
+  @if (loading()) {
+    <p class="text-secondary mt-4">Đang tải sản phẩm...</p>
+  } @else {
+    <div class="table-responsive mt-4">
+      <table class="table table-hover align-middle">
+        <thead class="table-dark">
+          <tr>
+            <th>Tên</th>
+            <th>Loại</th>
+            <th>Môn thể thao</th>
+            <th>Kích cỡ</th>
+            <th>Thương hiệu</th>
+            <th class="text-end">Giá</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (product of products(); track product.id) {
+            <tr>
+              <td>{{ product.name }}</td>
+              <td>{{ product.type }}</td>
+              <td>{{ product.sport }}</td>
+              <td>{{ product.size }}</td>
+              <td>{{ product.brand }}</td>
+              <td class="text-end">{{ product.price | currency:'VND':'symbol':'1.0-0' }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="text-center text-secondary py-4">Chưa có sản phẩm.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

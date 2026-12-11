@@ -1,1 +1,32 @@
-<!-- TODO: Bổ sung giao diện biểu mẫu sản phẩm. -->
+<form [formGroup]="form" (ngSubmit)="submit()" class="card card-body shadow-sm">
+  <h2 class="h5 mb-3">Thêm sản phẩm</h2>
+
+  <div class="row g-3">
+    <div class="col-md-6">
+      <label class="form-label" for="name">Tên sản phẩm</label>
+      <input id="name" class="form-control" formControlName="name">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label" for="type">Loại</label>
+      <input id="type" class="form-control" formControlName="type">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label" for="sport">Môn thể thao</label>
+      <input id="sport" class="form-control" formControlName="sport">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label" for="size">Kích cỡ</label>
+      <input id="size" class="form-control" formControlName="size">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label" for="brand">Thương hiệu</label>
+      <input id="brand" class="form-control" formControlName="brand">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label" for="price">Giá</label>
+      <input id="price" type="number" min="1" class="form-control" formControlName="price">
+    </div>
+  </div>
+
+  <button type="submit" class="btn btn-primary mt-3 align-self-start">Lưu sản phẩm</button>
+</form>
