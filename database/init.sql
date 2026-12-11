@@ -1,0 +1,2 @@
+-- Cấu hình database: tạo database sport_store_db với charset utf8mb4.
+-- TODO: Bổ sung các câu lệnh schema khi thiết kế dữ liệu được phê duyệt.
