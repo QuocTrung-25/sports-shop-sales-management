@@ -1,7 +1,8 @@
 package com.sportstore.customer;
 
+import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface CustomerRepository extends JpaRepository<Customer, Long> {
-    // TODO: Bổ sung truy vấn khách hàng khi cần.
+    List<Customer> findByNameContainingIgnoreCaseOrPhoneContaining(String name, String phone);
 }

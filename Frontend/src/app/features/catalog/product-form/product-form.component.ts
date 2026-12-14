@@ -17,7 +17,7 @@ export class ProductFormComponent {
     name: new FormControl('', { nonNullable: true, validators: Validators.required }),
     type: new FormControl('', { nonNullable: true, validators: Validators.required }),
     sport: new FormControl('', { nonNullable: true, validators: Validators.required }),
-    size: new FormControl('', { nonNullable: true, validators: Validators.required }),
+    size: new FormControl('S,M,L', { nonNullable: true, validators: Validators.required }),
     brand: new FormControl('', { nonNullable: true, validators: Validators.required }),
     price: new FormControl(0, {
       nonNullable: true,
@@ -31,7 +31,25 @@ export class ProductFormComponent {
       return;
     }
 
-    this.productCreated.emit(this.form.getRawValue());
+    const value = this.form.getRawValue();
+    const basePrice = value.price;
+    const variants = value.size.split(',').map(size => ({
+      sku: `SP-${Date.now()}-${size.trim()}`,
+      sizeLabel: size.trim(),
+      priceOverride: basePrice,
+      stock: 10
+    }));
+    this.productCreated.emit({
+      name: value.name,
+      type: value.type,
+      sport: value.sport,
+      size: value.size,
+      brand: value.brand,
+      price: basePrice,
+      basePrice,
+      active: true,
+      variants
+    });
     this.form.reset({
       name: '',
       type: '',

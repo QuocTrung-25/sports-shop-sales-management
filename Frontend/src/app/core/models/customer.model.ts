@@ -1,3 +1,9 @@
 export interface Customer {
-  // TODO: Khai báo các thuộc tính khách hàng.
+  id?: number;
+  name: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+  tier?: string;
+  userId?: number;
 }

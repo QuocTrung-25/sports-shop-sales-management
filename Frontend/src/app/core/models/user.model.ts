@@ -1,3 +1,5 @@
-export interface User {
-  // TODO: Khai báo các thuộc tính người dùng.
+export interface AuthResponse {
+  token: string;
+  username: string;
+  role: 'ROLE_ADMIN' | 'ROLE_SELLER' | 'ROLE_CUSTOMER';
 }

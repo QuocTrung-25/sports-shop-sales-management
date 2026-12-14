@@ -1,1 +1,13 @@
-<!-- TODO: Bổ sung giao diện quản lý tồn kho. -->
+<section class="container py-4">
+  <h1 class="h3 mb-4">Tra cứu sản phẩm & tồn kho</h1>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead class="table-dark"><tr><th>SKU</th><th>Size</th><th class="text-end">Giá</th><th class="text-end">Tồn kho</th></tr></thead>
+      <tbody>
+        @for (variant of variants(); track variant.id) {
+          <tr><td>{{ variant.sku }}</td><td>{{ variant.sizeLabel }}</td><td class="text-end">{{ variant.priceOverride | currency:'VND':'symbol':'1.0-0' }}</td><td class="text-end">{{ variant.stock }}</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>

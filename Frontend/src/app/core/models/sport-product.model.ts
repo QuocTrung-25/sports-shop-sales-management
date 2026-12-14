@@ -6,4 +6,17 @@ export interface SportProduct {
   size: string;
   brand: string;
   price: number;
+  basePrice?: number;
+  imageUrl?: string;
+  description?: string;
+  active?: boolean;
+  variants?: ProductVariant[];
+}
+
+export interface ProductVariant {
+  id?: number;
+  sku: string;
+  sizeLabel: string;
+  priceOverride: number;
+  stock: number;
 }

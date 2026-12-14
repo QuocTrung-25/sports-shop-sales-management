@@ -1,6 +1,16 @@
+import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { Customer } from '../models/customer.model';
 
 @Injectable({ providedIn: 'root' })
 export class CustomerService {
-  // TODO: Bổ sung các API quản lý khách hàng.
+  constructor(private readonly http: HttpClient) {}
+  search(query = ''): Observable<Customer[]> {
+    return this.http.get<Customer[]>(`${environment.apiUrl}/customers`, { params: { q: query } });
+  }
+  create(customer: Customer): Observable<Customer> {
+    return this.http.post<Customer>(`${environment.apiUrl}/customers`, customer);
+  }
 }

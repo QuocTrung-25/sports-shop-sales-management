@@ -36,7 +36,7 @@
               <td>{{ product.sport }}</td>
               <td>{{ product.size }}</td>
               <td>{{ product.brand }}</td>
-              <td class="text-end">{{ product.price | currency:'VND':'symbol':'1.0-0' }}</td>
+              <td class="text-end">{{ (product.basePrice ?? product.price) | currency:'VND':'symbol':'1.0-0' }}</td>
             </tr>
           } @empty {
             <tr>

@@ -1,2 +1,105 @@
--- Cấu hình database: tạo database sport_store_db với charset utf8mb4.
--- TODO: Bổ sung các câu lệnh schema khi thiết kế dữ liệu được phê duyệt.
+CREATE DATABASE IF NOT EXISTS sport_store CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE sport_store;
+
+CREATE TABLE IF NOT EXISTS users (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  username VARCHAR(100) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  role VARCHAR(30) NOT NULL,
+  enabled BOOLEAN DEFAULT TRUE
+);
+
+CREATE TABLE IF NOT EXISTS customers (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(150) NOT NULL,
+  phone VARCHAR(20),
+  email VARCHAR(150),
+  address VARCHAR(255),
+  tier VARCHAR(30) NOT NULL DEFAULT 'STANDARD',
+  user_id BIGINT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sports (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(100) NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS categories (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(100) NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS sport_products (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(150) NOT NULL,
+  type VARCHAR(100),
+  sport VARCHAR(100),
+  brand VARCHAR(100),
+  image_url VARCHAR(500),
+  description TEXT,
+  base_price DECIMAL(12,2) NOT NULL,
+  active BOOLEAN DEFAULT TRUE
+);
+
+CREATE TABLE IF NOT EXISTS product_variants (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  product_id BIGINT NOT NULL,
+  sku VARCHAR(100) NOT NULL UNIQUE,
+  size_label VARCHAR(30) NOT NULL,
+  price_override DECIMAL(12,2),
+  stock INT NOT NULL DEFAULT 0,
+  FOREIGN KEY (product_id) REFERENCES sport_products(id)
+);
+
+CREATE TABLE IF NOT EXISTS carts (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  user_id BIGINT,
+  status VARCHAR(30) DEFAULT 'ACTIVE'
+);
+
+CREATE TABLE IF NOT EXISTS cart_items (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  cart_id BIGINT NOT NULL,
+  variant_id BIGINT NOT NULL,
+  quantity INT NOT NULL,
+  FOREIGN KEY (cart_id) REFERENCES carts(id),
+  FOREIGN KEY (variant_id) REFERENCES product_variants(id)
+);
+
+CREATE TABLE IF NOT EXISTS orders (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  customer_id BIGINT,
+  seller_id BIGINT,
+  status VARCHAR(30) DEFAULT 'PENDING',
+  total_amount DECIMAL(12,2) DEFAULT 0,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS order_items (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  order_id BIGINT NOT NULL,
+  variant_id BIGINT NOT NULL,
+  quantity INT NOT NULL,
+  unit_price DECIMAL(12,2) NOT NULL,
+  FOREIGN KEY (order_id) REFERENCES orders(id),
+  FOREIGN KEY (variant_id) REFERENCES product_variants(id)
+);
+
+CREATE TABLE IF NOT EXISTS inventory_transactions (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  variant_id BIGINT NOT NULL,
+  quantity_change INT NOT NULL,
+  reason VARCHAR(150),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (variant_id) REFERENCES product_variants(id)
+);
+
+CREATE TABLE IF NOT EXISTS payments (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  order_id BIGINT NOT NULL,
+  method VARCHAR(50) NOT NULL,
+  amount DECIMAL(12,2) NOT NULL,
+  status VARCHAR(30) DEFAULT 'PENDING',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (order_id) REFERENCES orders(id)
+);

@@ -1,1 +1,22 @@
-<!-- TODO: Bổ sung giao diện quản lý khách hàng. -->
+<section class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3">Quản lý khách hàng</h1>
+  </div>
+  <div class="row g-2 mb-4">
+    <div class="col-md-8"><input class="form-control" [(ngModel)]="query" placeholder="Tìm theo tên hoặc số điện thoại" (keyup.enter)="search()"></div>
+    <div class="col-md-4"><button class="btn btn-primary w-100" (click)="search()">Tìm kiếm</button></div>
+  </div>
+  <div class="card mb-4"><div class="card-body">
+    <h2 class="h6">Thêm khách mới</h2>
+    <div class="row g-2">
+      <div class="col-md-3"><input class="form-control" [(ngModel)]="form.name" placeholder="Họ tên"></div>
+      <div class="col-md-3"><input class="form-control" [(ngModel)]="form.phone" placeholder="Số điện thoại"></div>
+      <div class="col-md-3"><input class="form-control" [(ngModel)]="form.email" placeholder="Email"></div>
+      <div class="col-md-2"><input class="form-control" [(ngModel)]="form.address" placeholder="Địa chỉ"></div>
+      <div class="col-md-1"><button class="btn btn-success w-100" (click)="create()">Thêm</button></div>
+    </div>
+  </div></div>
+  <table class="table table-striped"><thead><tr><th>Tên</th><th>SĐT</th><th>Email</th><th>Hạng</th></tr></thead>
+    <tbody>@for (customer of customers(); track customer.id) {<tr><td>{{ customer.name }}</td><td>{{ customer.phone }}</td><td>{{ customer.email }}</td><td>{{ customer.tier }}</td></tr>}</tbody>
+  </table>
+</section>
