@@ -25,7 +25,9 @@ export class ProductDetailComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    const id = Number(this.route.snapshot.paramMap.get('id'));
+    const rawId = this.route.snapshot.paramMap.get('id');
+    const id = rawId ? Number(rawId) : Number.NaN;
+    if (!Number.isSafeInteger(id) || id < 1) return;
     this.products.getProduct(id).subscribe(product => this.product.set(product));
     this.inventory.getProductInventory(id).subscribe(variants => {
       this.variants.set(variants);
