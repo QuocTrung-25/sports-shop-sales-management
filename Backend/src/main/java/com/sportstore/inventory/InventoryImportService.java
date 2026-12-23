@@ -5,7 +5,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-import com.sportstore.catalog.CatalogService;
 import com.sportstore.catalog.ProductVariant;
 import com.sportstore.config.ApiException;
 import org.springframework.http.HttpStatus;
@@ -17,14 +16,11 @@ public class InventoryImportService {
 
     private final InventoryImportRepository imports;
     private final InventoryService inventoryService;
-    private final CatalogService catalogService;
 
     public InventoryImportService(InventoryImportRepository imports,
-                                  InventoryService inventoryService,
-                                  CatalogService catalogService) {
+                                  InventoryService inventoryService) {
         this.imports = imports;
         this.inventoryService = inventoryService;
-        this.catalogService = catalogService;
     }
 
     @Transactional(readOnly = true)
@@ -43,7 +39,8 @@ public class InventoryImportService {
     }
 
     @Transactional
-    public InventoryImport createImport(ImportRequest request, String createdBy, String headerIdempotencyKey) {
+    public InventoryImport createImport(
+            ImportRequest request, Long createdById, String createdByName, String headerIdempotencyKey) {
         if (request == null || request.supplier() == null || request.supplier().isBlank()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Nhà cung cấp là bắt buộc.");
         }
@@ -63,7 +60,11 @@ public class InventoryImportService {
         receipt.setImportCode("IMP-" + Instant.now().toEpochMilli() + "-" + UUID.randomUUID().toString().substring(0, 4).toUpperCase());
         receipt.setSupplier(request.supplier().trim());
         receipt.setNote(request.note());
-        receipt.setCreatedBy(createdBy != null ? createdBy : "admin");
+        if (createdById == null) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Không xác định được tài khoản lập phiếu.");
+        }
+        receipt.setCreatedById(createdById);
+        receipt.setCreatedByName(createdByName);
         receipt.setIdempotencyKey(effectiveKey);
 
         BigDecimal totalCost = BigDecimal.ZERO;
@@ -107,7 +108,7 @@ public class InventoryImportService {
         if (receipt.getItems() == null) return;
         for (InventoryImportItem item : receipt.getItems()) {
             if (item.getVariant() != null) {
-                item.getVariant().setStock(catalogService.readStockFromSalespoint(item.getVariant()));
+                item.getVariant().setStock(inventoryService.getStock(item.getVariant().getId()));
             }
         }
     }

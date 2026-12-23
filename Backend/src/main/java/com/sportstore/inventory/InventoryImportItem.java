@@ -31,13 +31,16 @@ public class InventoryImportItem {
     @JoinColumn(name = "variant_id", nullable = false)
     private ProductVariant variant;
 
-    @Column(nullable = false)
+    @Column(name = "quantity_added", nullable = false)
     private int quantity;
+
+    @Column(name = "quantity", nullable = false)
+    private int legacyQuantity;
 
     @Column(name = "unit_cost", nullable = false, precision = 15, scale = 2)
     private BigDecimal unitCost;
 
-    @Column(nullable = false, precision = 15, scale = 2)
+    @Column(nullable = false, precision = 15, scale = 2, insertable = false, updatable = false)
     private BigDecimal subtotal;
 
     public Long getId() { return id; }
@@ -47,7 +50,10 @@ public class InventoryImportItem {
     public ProductVariant getVariant() { return variant; }
     public void setVariant(ProductVariant variant) { this.variant = variant; }
     public int getQuantity() { return quantity; }
-    public void setQuantity(int quantity) { this.quantity = quantity; }
+    public void setQuantity(int quantity) {
+        this.quantity = quantity;
+        this.legacyQuantity = quantity;
+    }
     public BigDecimal getUnitCost() { return unitCost; }
     public void setUnitCost(BigDecimal unitCost) { this.unitCost = unitCost; }
     public BigDecimal getSubtotal() { return subtotal; }
