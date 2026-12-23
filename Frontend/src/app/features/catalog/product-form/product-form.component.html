@@ -1,32 +1,99 @@
-<form [formGroup]="form" (ngSubmit)="submit()" class="card card-body shadow-sm">
-  <h2 class="h5 mb-3">Thêm sản phẩm</h2>
+<form [formGroup]="form" (ngSubmit)="submit()" class="card card-body shadow-sm mb-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h5 mb-0">{{ editingProduct ? 'Cập nhật sản phẩm #' + editingProduct.id : 'Thêm sản phẩm mới' }}</h2>
+    @if (editingProduct) {
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cancel()">Hủy sửa</button>
+    }
+  </div>
+
+  @if (serverError) {
+    <div class="alert alert-danger py-2">{{ serverError }}</div>
+  }
+  @if (sportsError()) {
+    <div class="alert alert-danger py-2">{{ sportsError() }}</div>
+  }
 
   <div class="row g-3">
     <div class="col-md-6">
-      <label class="form-label" for="name">Tên sản phẩm</label>
-      <input id="name" class="form-control" formControlName="name">
+      <label class="form-label" for="name">Tên sản phẩm <span class="text-danger">*</span></label>
+      <input id="name" class="form-control" formControlName="name" placeholder="VD: Giày chạy bộ AirRun">
+      @if (form.controls.name.touched && form.controls.name.invalid) {
+        <div class="text-danger small mt-1">Tên sản phẩm là bắt buộc.</div>
+      }
     </div>
     <div class="col-md-3">
       <label class="form-label" for="type">Loại</label>
-      <input id="type" class="form-control" formControlName="type">
+      <select id="type" class="form-select" formControlName="type">
+        <option value="CLOTHING">Quần áo</option>
+        <option value="BALL">Bóng</option>
+        <option value="EQUIPMENT">Dụng cụ</option>
+        <option value="ACCESSORY">Phụ kiện</option>
+      </select>
     </div>
     <div class="col-md-3">
       <label class="form-label" for="sport">Môn thể thao</label>
-      <input id="sport" class="form-control" formControlName="sport">
-    </div>
-    <div class="col-md-4">
-      <label class="form-label" for="size">Kích cỡ</label>
-      <input id="size" class="form-control" formControlName="size" placeholder="S,M,L">
+      <select id="sport" class="form-select" formControlName="sport">
+        <option value="">-- Chọn môn thể thao --</option>
+        @for (sport of sports(); track sport.id) {
+          <option [value]="sport.name">{{ sport.name }}</option>
+        }
+      </select>
     </div>
     <div class="col-md-4">
       <label class="form-label" for="brand">Thương hiệu</label>
       <input id="brand" class="form-control" formControlName="brand">
     </div>
     <div class="col-md-4">
-      <label class="form-label" for="price">Giá</label>
-      <input id="price" type="number" min="1" class="form-control" formControlName="price">
+      <label class="form-label" for="basePrice">Giá cơ bản (VNĐ) <span class="text-danger">*</span></label>
+      <input id="basePrice" type="number" min="0" class="form-control" formControlName="basePrice">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label" for="imageUrl">URL hình ảnh</label>
+      <input id="imageUrl" class="form-control" formControlName="imageUrl" placeholder="https://...">
+    </div>
+    <div class="col-12">
+      <label class="form-label" for="description">Mô tả</label>
+      <textarea id="description" rows="2" class="form-control" formControlName="description"></textarea>
     </div>
   </div>
 
-  <button type="submit" class="btn btn-primary mt-3 align-self-start">Lưu sản phẩm</button>
+  <hr class="my-3">
+
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h3 class="h6 mb-0">Biến thể kích cỡ &amp; Tồn kho ban đầu</h3>
+    <button type="button" class="btn btn-sm btn-outline-primary" (click)="addVariant()">+ Thêm biến thể</button>
+  </div>
+
+  <div formArrayName="variants" class="d-flex flex-column gap-2">
+    @for (variantCtrl of variantsArray.controls; track $index) {
+      <div [formGroupName]="$index" class="row g-2 align-items-end border rounded p-2 bg-light">
+        <div class="col-md-3">
+          <label class="form-label small mb-1">SKU <span class="text-danger">*</span></label>
+          <input class="form-control form-control-sm" formControlName="sku" placeholder="SP-01-M">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small mb-1">Kích cỡ <span class="text-danger">*</span></label>
+          <input class="form-control form-control-sm" formControlName="sizeLabel" placeholder="M, 40...">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small mb-1">Giá riêng (tuỳ chọn)</label>
+          <input type="number" min="0" class="form-control form-control-sm" formControlName="priceOverride" placeholder="Mặc định theo giá cơ bản">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small mb-1">Tồn kho</label>
+          <input type="number" min="0" class="form-control form-control-sm" formControlName="stock">
+        </div>
+        <div class="col-md-2 text-end">
+          <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="variantsArray.length <= 1" (click)="removeVariant($index)">Xóa</button>
+        </div>
+      </div>
+    }
+  </div>
+
+  <div class="mt-3 d-flex gap-2">
+    <button type="submit" class="btn btn-primary">{{ editingProduct ? 'Lưu cập nhật' : 'Thêm sản phẩm' }}</button>
+    @if (editingProduct) {
+      <button type="button" class="btn btn-outline-secondary" (click)="cancel()">Hủy</button>
+    }
+  </div>
 </form>

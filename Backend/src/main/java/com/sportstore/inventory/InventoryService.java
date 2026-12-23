@@ -1,8 +1,119 @@
 package com.sportstore.inventory;
 
+import java.util.List;
+
+import com.sportstore.catalog.ProductVariant;
+import com.sportstore.catalog.ProductVariantRepository;
+import com.sportstore.catalog.SportProduct;
+import com.sportstore.catalog.SportProductRepository;
+import com.sportstore.config.ApiException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class InventoryService {
-    // TODO: Bổ sung nghiệp vụ quản lý tồn kho.
+
+    private final ProductVariantRepository variants;
+    private final SportProductRepository products;
+    private final InventoryRepository inventory;
+
+    public InventoryService(ProductVariantRepository variants,
+                            SportProductRepository products,
+                            InventoryRepository inventory) {
+        this.variants = variants;
+        this.products = products;
+        this.inventory = inventory;
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProductVariant> getAllInventory() {
+        List<ProductVariant> list = variants.findAll();
+        list.forEach(this::populateStock);
+        return list;
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProductVariant> getProductInventory(Long productId) {
+        return products.findById(productId)
+                .map(product -> {
+                    List<ProductVariant> list = List.copyOf(product.getVariants());
+                    list.forEach(this::populateStock);
+                    return list;
+                })
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy sản phẩm với ID: " + productId));
+    }
+
+    @Transactional(readOnly = true)
+    public ProductVariant getVariantInventory(Long variantId) {
+        ProductVariant variant = variants.findById(variantId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy biến thể với ID: " + variantId));
+        populateStock(variant);
+        return variant;
+    }
+
+    @Transactional(readOnly = true)
+    public int getStock(Long variantId) {
+        return inventory.findByVariant_Id(variantId).map(Inventory::getQuantity).orElse(0);
+    }
+
+    @Transactional
+    public ProductVariant setAbsoluteStock(Long variantId, int newStock, String reason) {
+        if (newStock < 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Số lượng tồn kho không được âm.");
+        }
+        ProductVariant variant = variants.findByIdForUpdate(variantId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy biến thể với ID: " + variantId));
+        Inventory record = getOrCreateInventory(variant);
+        record.setQuantity(newStock);
+        inventory.save(record);
+        variant.setStock(newStock);
+        return variant;
+    }
+
+    @Transactional
+    public ProductVariant addStock(Long variantId, int quantity, String reason) {
+        if (quantity <= 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Số lượng cộng tồn phải lớn hơn 0.");
+        }
+        ProductVariant variant = variants.findByIdForUpdate(variantId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy biến thể với ID: " + variantId));
+        Inventory record = getOrCreateInventory(variant);
+        record.setQuantity(Math.addExact(record.getQuantity(), quantity));
+        inventory.save(record);
+        variant.setStock(record.getQuantity());
+        return variant;
+    }
+
+    @Transactional
+    public ProductVariant deductStock(Long variantId, int quantity, String reason) {
+        if (quantity <= 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Số lượng trừ tồn phải lớn hơn 0.");
+        }
+        ProductVariant variant = variants.findByIdForUpdate(variantId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy biến thể với ID: " + variantId));
+        Inventory record = getOrCreateInventory(variant);
+        if (record.getQuantity() < quantity) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Không đủ tồn kho cho SKU " + variant.getSku() + " (hiện có: " + record.getQuantity() + ").");
+        }
+        record.setQuantity(record.getQuantity() - quantity);
+        inventory.save(record);
+        variant.setStock(record.getQuantity());
+        return variant;
+    }
+
+    private Inventory getOrCreateInventory(ProductVariant variant) {
+        return inventory.findByVariantIdForUpdate(variant.getId())
+                .orElseGet(() -> {
+                    Inventory record = new Inventory();
+                    record.setVariant(variant);
+                    record.setQuantity(0);
+                    return record;
+                });
+    }
+
+    private void populateStock(ProductVariant variant) {
+        variant.setStock(getStock(variant.getId()));
+    }
 }

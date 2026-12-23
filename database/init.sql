@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS product_variants (
   sku VARCHAR(100) NOT NULL UNIQUE,
   size_label VARCHAR(30) NOT NULL,
   price_override DECIMAL(12,2),
+  salespoint_product_id VARCHAR(64) UNIQUE,
   stock INT NOT NULL DEFAULT 0,
   FOREIGN KEY (product_id) REFERENCES sport_products(id)
 );
@@ -102,4 +103,26 @@ CREATE TABLE IF NOT EXISTS payments (
   status VARCHAR(30) DEFAULT 'PENDING',
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (order_id) REFERENCES orders(id)
+);
+
+CREATE TABLE IF NOT EXISTS inventory_imports (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  import_code VARCHAR(40) NOT NULL UNIQUE,
+  supplier VARCHAR(200) NOT NULL,
+  created_by VARCHAR(100),
+  total_cost DECIMAL(15,2) NOT NULL DEFAULT 0,
+  note VARCHAR(500),
+  idempotency_key VARCHAR(100) UNIQUE,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS inventory_import_items (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  import_id BIGINT NOT NULL,
+  variant_id BIGINT NOT NULL,
+  quantity INT NOT NULL CHECK (quantity > 0),
+  unit_cost DECIMAL(15,2) NOT NULL CHECK (unit_cost >= 0),
+  subtotal DECIMAL(15,2) NOT NULL,
+  FOREIGN KEY (import_id) REFERENCES inventory_imports(id) ON DELETE CASCADE,
+  FOREIGN KEY (variant_id) REFERENCES product_variants(id)
 );

@@ -6,6 +6,7 @@
       <form [formGroup]="form" (ngSubmit)="submit()">
         <input class="form-control mb-2" formControlName="fullName" placeholder="Họ và tên">
         <input class="form-control mb-2" formControlName="phone" placeholder="Số điện thoại">
+        <input type="email" class="form-control mb-2" formControlName="email" placeholder="Email">
         <input class="form-control mb-2" formControlName="username" placeholder="Tên đăng nhập">
         <input type="password" class="form-control mb-3" formControlName="password" placeholder="Mật khẩu">
         <button class="btn btn-primary w-100" [disabled]="form.invalid">Tạo tài khoản</button>

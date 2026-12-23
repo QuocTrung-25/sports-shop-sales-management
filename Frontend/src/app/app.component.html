@@ -1,9 +1,12 @@
-<nav class="navbar navbar-dark bg-dark">
-  <div class="container">
-    <a class="navbar-brand" href="/">Sport Store</a>
-  </div>
-</nav>
+<div class="app-shell" [class.app-shell-admin]="auth.getRole() === 'ROLE_ADMIN'">
+  @if (auth.getRole() === 'ROLE_ADMIN') {
+    <app-sidebar />
+  }
 
-<main>
-  <router-outlet />
-</main>
+  <div class="app-main-area">
+    <app-navbar />
+    <main class="app-main-content">
+      <router-outlet />
+    </main>
+  </div>
+</div>

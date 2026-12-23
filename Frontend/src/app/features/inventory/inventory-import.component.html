@@ -1,0 +1,117 @@
+<section class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <p class="text-uppercase text-primary fw-semibold mb-1">Kho hàng</p>
+      <h1 class="h3 mb-0">Nhập kho</h1>
+    </div>
+    <span class="badge text-bg-dark">{{ variants().length }} biến thể</span>
+  </div>
+
+  @if (error()) {
+    <div class="alert alert-danger" role="alert">{{ error() }}</div>
+  }
+  @if (successMessage()) {
+    <div class="alert alert-success" role="alert">{{ successMessage() }}</div>
+  }
+
+  <div class="card shadow-sm mb-4">
+    <div class="card-header bg-primary text-white">
+      <h2 class="h5 mb-0">Lập phiếu nhập kho</h2>
+    </div>
+    <div class="card-body">
+      <form [formGroup]="importForm" (ngSubmit)="submitImport()">
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            <label class="form-label">Nhà cung cấp <span class="text-danger">*</span></label>
+            <input class="form-control" formControlName="supplier" placeholder="VD: Sport Supplier Co.">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Ghi chú</label>
+            <input class="form-control" formControlName="note" placeholder="Lô hàng tháng 12...">
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h3 class="h6 mb-0">Chi tiết hàng nhập</h3>
+          <button type="button" class="btn btn-sm btn-outline-primary" (click)="addImportLine()">+ Thêm dòng nhập</button>
+        </div>
+
+        <div formArrayName="items" class="d-flex flex-column gap-2 mb-3">
+          @for (line of importLines.controls; track $index) {
+            <div [formGroupName]="$index" class="row g-2 align-items-end border rounded p-2 bg-light">
+              <div class="col-md-5">
+                <label class="form-label small mb-1">Biến thể (SKU · Sản phẩm · Size)</label>
+                <select class="form-select form-select-sm" formControlName="variantId">
+                  <option [ngValue]="null">-- Chọn biến thể --</option>
+                  @for (variant of variants(); track variant.id) {
+                    <option [ngValue]="variant.id">{{ variant.sku }} - {{ variant.productName }} ({{ variant.sizeLabel }}) [Tồn: {{ variant.stock }}]</option>
+                  }
+                </select>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label small mb-1">Số lượng</label>
+                <input type="number" min="1" class="form-control form-control-sm" formControlName="quantity">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small mb-1">Đơn giá nhập (VNĐ)</label>
+                <input type="number" min="0" class="form-control form-control-sm" formControlName="unitCost">
+              </div>
+              <div class="col-md-2 text-end">
+                <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="importLines.length <= 1" (click)="removeImportLine($index)">Xóa dòng</button>
+              </div>
+            </div>
+          }
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center">
+          <div class="fs-5 fw-bold">
+            Tổng tiền nhập: <span class="text-primary">{{ calculateImportTotal() | currency:'VND':'symbol':'1.0-0' }}</span>
+          </div>
+          <button type="submit" class="btn btn-primary">Lưu phiếu nhập &amp; Cộng tồn</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  @if (lastReceipt(); as receipt) {
+    <div class="alert alert-info">
+      <strong>Phiếu vừa lưu:</strong> {{ receipt.importCode }} · NCC: {{ receipt.supplier }} · Tổng: {{ receipt.totalCost | currency:'VND':'symbol':'1.0-0' }}
+    </div>
+  }
+
+  <div class="card shadow-sm">
+    <div class="card-header bg-dark text-white">
+      <h2 class="h6 mb-0">Lịch sử phiếu nhập kho</h2>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Mã phiếu</th>
+            <th>Nhà cung cấp</th>
+            <th>Người tạo</th>
+            <th>Số dòng</th>
+            <th class="text-end">Tổng tiền</th>
+            <th>Thời gian</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (receipt of imports(); track receipt.id) {
+            <tr>
+              <td class="fw-semibold">{{ receipt.importCode }}</td>
+              <td>{{ receipt.supplier }}</td>
+              <td>{{ receipt.createdBy }}</td>
+              <td>{{ receipt.items.length }}</td>
+              <td class="text-end">{{ receipt.totalCost | currency:'VND':'symbol':'1.0-0' }}</td>
+              <td>{{ receipt.createdAt | date:'dd/MM/yyyy HH:mm' }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="text-center text-secondary py-3">Chưa có phiếu nhập kho nào.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>

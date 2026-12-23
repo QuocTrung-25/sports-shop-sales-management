@@ -3,10 +3,10 @@ export interface SportProduct {
   name: string;
   type: string;
   sport: string;
-  size: string;
+  size?: string;
   brand: string;
-  price: number;
-  basePrice?: number;
+  price?: number;
+  basePrice: number;
   imageUrl?: string;
   description?: string;
   active?: boolean;
@@ -17,6 +17,10 @@ export interface ProductVariant {
   id?: number;
   sku: string;
   sizeLabel: string;
-  priceOverride: number;
+  priceOverride: number | null;
   stock: number;
+  productId?: number;
+  productName?: string;
+  productBrand?: string;
+  productBasePrice?: number;
 }

@@ -1,0 +1,115 @@
+<section class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <p class="text-uppercase text-primary fw-semibold mb-1">Quản trị hệ thống</p>
+      <h1 class="h3 mb-0">Quản lý nhân viên</h1>
+    </div>
+    <span class="badge text-bg-primary">{{ users().length }} tài khoản</span>
+  </div>
+
+  @if (error()) {
+    <div class="alert alert-danger" role="alert">{{ error() }}</div>
+  }
+  @if (successMessage()) {
+    <div class="alert alert-success" role="alert">{{ successMessage() }}</div>
+  }
+
+  <div class="row g-4">
+    <div class="col-lg-5">
+      <div class="card card-body shadow-sm">
+        <h2 class="h5 mb-3">Tạo tài khoản nhân sự</h2>
+        <form [formGroup]="createForm" (ngSubmit)="createUser()">
+          <div class="mb-3">
+            <label class="form-label">Tên đăng nhập <span class="text-danger">*</span></label>
+            <input class="form-control" formControlName="username" placeholder="VD: seller02">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Email <span class="text-danger">*</span></label>
+            <input type="email" class="form-control" formControlName="email">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Họ tên <span class="text-danger">*</span></label>
+            <input class="form-control" formControlName="fullName">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Số điện thoại</label>
+            <input class="form-control" formControlName="phone">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Mật khẩu (tối thiểu 6 ký tự) <span class="text-danger">*</span></label>
+            <input type="password" class="form-control" formControlName="password">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Vai trò</label>
+            <select class="form-select" formControlName="role">
+              <option value="ROLE_SELLER">Nhân viên bán hàng (ROLE_SELLER)</option>
+              <option value="ROLE_ADMIN">Quản trị viên (ROLE_ADMIN)</option>
+              <option value="ROLE_CUSTOMER">Khách hàng (ROLE_CUSTOMER)</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary w-100">Tạo tài khoản</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="col-lg-7">
+      <div class="card shadow-sm">
+        <div class="card-header bg-dark text-white">
+          <h2 class="h6 mb-0">Danh sách tài khoản</h2>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Tên đăng nhập</th>
+                <th>Vai trò</th>
+                <th>Trạng thái</th>
+                <th class="text-end">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (user of visibleUsers(); track user.id) {
+                <tr>
+                  <td>#{{ user.id }}</td>
+                  <td class="fw-semibold">{{ user.username }}</td>
+                  <td><span class="badge text-bg-info">{{ user.role }}</span></td>
+                  <td>
+                    <span class="badge" [class.text-bg-success]="user.enabled" [class.text-bg-secondary]="!user.enabled">
+                      {{ user.enabled ? 'Hoạt động' : 'Đã khóa' }}
+                    </span>
+                  </td>
+                  <td class="text-end">
+                    <button
+                      type="button"
+                      class="btn btn-sm"
+                      [class.btn-outline-danger]="user.enabled"
+                      [class.btn-outline-success]="!user.enabled"
+                      (click)="toggleStatus(user)">
+                      {{ user.enabled ? 'Khóa' : 'Mở khóa' }}
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" class="text-center text-secondary py-4">Chưa có tài khoản nào.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (pageCount() > 1) {
+          <div class="card-footer d-flex flex-column align-items-center gap-2">
+            <span class="small text-secondary">
+              Trang {{ currentPage() + 1 }} / {{ pageCount() }} · Tối đa 12 tài khoản mỗi trang
+            </span>
+            <div class="btn-group btn-group-sm" aria-label="Phân trang danh sách nhân viên">
+              <button type="button" class="btn btn-outline-secondary" [disabled]="currentPage() === 0" (click)="goToPage(currentPage() - 1)">Trước</button>
+              <button type="button" class="btn btn-outline-secondary" [disabled]="currentPage() + 1 >= pageCount()" (click)="goToPage(currentPage() + 1)">Sau</button>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+</section>

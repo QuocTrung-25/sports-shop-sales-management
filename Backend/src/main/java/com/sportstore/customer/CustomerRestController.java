@@ -24,7 +24,7 @@ public class CustomerRestController {
     @GetMapping
     public List<Customer> search(@RequestParam(required = false, defaultValue = "") String q) {
         if (q.isBlank()) return customers.findAll();
-        return customers.findByNameContainingIgnoreCaseOrPhoneContaining(q, q);
+        return customers.findByFullNameContainingIgnoreCaseOrPhoneContaining(q, q);
     }
 
     @PostMapping

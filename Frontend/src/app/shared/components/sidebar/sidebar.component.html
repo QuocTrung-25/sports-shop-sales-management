@@ -1,1 +1,39 @@
-<!-- TODO: Bổ sung giao diện sidebar. -->
+<aside class="admin-sidebar" aria-label="Điều hướng quản trị">
+  <a class="admin-brand" routerLink="/admin/dashboard">
+    <span class="admin-brand-mark"><i class="bi bi-lightning-charge-fill"></i></span>
+    <span class="admin-brand-copy">
+      <strong>SPORTHUB</strong>
+      <small>RETAIL ADMIN</small>
+    </span>
+  </a>
+
+  <div class="admin-nav-label">QUẢN TRỊ</div>
+  <nav class="admin-nav">
+    <a routerLink="/admin/dashboard" [class.active]="isActive('/admin/dashboard')" [attr.aria-current]="isActive('/admin/dashboard') ? 'page' : null">
+      <i class="bi bi-grid"></i><span>Tổng quan</span>
+    </a>
+    <a routerLink="/admin/products" [class.active]="isActive('/admin/products')" [attr.aria-current]="isActive('/admin/products') ? 'page' : null">
+      <i class="bi bi-box-seam"></i><span>Sản phẩm</span>
+    </a>
+    <a routerLink="/admin/inventory" [class.active]="isActive('/admin/inventory')" [attr.aria-current]="isActive('/admin/inventory') ? 'page' : null">
+      <i class="bi bi-house-door"></i><span>Tồn kho</span>
+    </a>
+    <a routerLink="/admin/imports" [class.active]="isActive('/admin/imports')" [attr.aria-current]="isActive('/admin/imports') ? 'page' : null">
+      <i class="bi bi-download"></i><span>Nhập kho</span>
+    </a>
+    <a routerLink="/admin/users" [class.active]="isActive('/admin/users')" [attr.aria-current]="isActive('/admin/users') ? 'page' : null">
+      <i class="bi bi-people"></i><span>Nhân viên</span>
+    </a>
+    <a routerLink="/admin/reports" [class.active]="isActive('/admin/reports')" [attr.aria-current]="isActive('/admin/reports') ? 'page' : null">
+      <i class="bi bi-graph-up"></i><span>Báo cáo</span>
+    </a>
+  </nav>
+
+  <div class="admin-sidebar-user">
+    <span class="admin-avatar">{{ (auth.getUsername() || 'AD').slice(0, 2).toUpperCase() }}</span>
+    <span class="admin-user-copy">
+      <strong>{{ auth.getUsername() || 'Quản trị viên' }}</strong>
+      <small>Quản trị viên</small>
+    </span>
+  </div>
+</aside>

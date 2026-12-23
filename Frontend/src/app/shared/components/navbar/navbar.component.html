@@ -1,1 +1,37 @@
-<!-- TODO: Bổ sung giao diện navbar. -->
+@if (auth.getRole() === 'ROLE_ADMIN') {
+  <header class="admin-topbar">
+    <div class="admin-breadcrumb">
+      <span>Quản trị</span>
+      <i class="bi bi-chevron-right"></i>
+      <strong>{{ pageLabel }}</strong>
+    </div>
+    <div class="admin-topbar-actions">
+      <span class="admin-avatar">{{ (auth.getUsername() || 'AD').slice(0, 2).toUpperCase() }}</span>
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="logout()">Đăng xuất</button>
+    </div>
+  </header>
+} @else {
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container">
+      <a class="navbar-brand fw-bold" routerLink="/shop">Sport Store</a>
+      <div class="navbar-nav me-auto">
+        <a class="nav-link" routerLink="/shop" routerLinkActive="active">Cửa hàng</a>
+
+        @if (auth.getRole() === 'ROLE_SELLER') {
+          <a class="nav-link" routerLink="/seller/products" routerLinkActive="active">Tra cứu kho</a>
+          <a class="nav-link" routerLink="/seller/customers" routerLinkActive="active">Khách hàng</a>
+        }
+      </div>
+
+      <div class="d-flex align-items-center gap-2">
+        @if (auth.isLoggedIn()) {
+          <span class="text-light small">{{ auth.getUsername() }} ({{ auth.getRole() }})</span>
+          <button type="button" class="btn btn-outline-light btn-sm" (click)="logout()">Đăng xuất</button>
+        } @else {
+          <a class="btn btn-outline-light btn-sm" routerLink="/login">Đăng nhập</a>
+          <a class="btn btn-primary btn-sm" routerLink="/register">Đăng ký</a>
+        }
+      </div>
+    </div>
+  </nav>
+}
