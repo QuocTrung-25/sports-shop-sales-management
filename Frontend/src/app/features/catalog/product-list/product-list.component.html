@@ -1,50 +1,137 @@
 <section class="container py-4">
   <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
-      <p class="text-uppercase text-primary fw-semibold mb-1">Danh mục</p>
+      <p class="text-uppercase text-primary fw-semibold mb-1">Quản trị danh mục</p>
       <h1 class="h3 mb-0">Sản phẩm thể thao</h1>
     </div>
-    <span class="badge text-bg-primary">{{ products().length }} sản phẩm</span>
+    <div class="d-flex align-items-center gap-2">
+      <span class="badge text-bg-primary">{{ products().length }} sản phẩm</span>
+      <button type="button" class="btn btn-primary btn-sm" (click)="openCreate()">+ Thêm sản phẩm</button>
+    </div>
   </div>
 
   @if (error()) {
     <div class="alert alert-danger" role="alert">{{ error() }}</div>
   }
+  @if (successMessage()) {
+    <div class="alert alert-success" role="alert">{{ successMessage() }}</div>
+  }
 
-  <app-product-form (productCreated)="createProduct($event)" />
+  @if (showForm()) {
+    <app-product-form
+      [editingProduct]="editingProduct()"
+      [serverError]="formError()"
+      (productSaved)="saveProduct($event)"
+      (cancelled)="cancelForm()" />
+  }
+
+  <form [formGroup]="filterForm" (ngSubmit)="loadProducts()" class="card card-body shadow-sm mb-4">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label small mb-1">Tên sản phẩm</label>
+        <input class="form-control form-control-sm" formControlName="name" placeholder="Tìm theo tên...">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small mb-1">Loại</label>
+        <select class="form-select form-select-sm" formControlName="type">
+          <option value="">Tất cả</option>
+          <option value="CLOTHING">Quần áo</option>
+          <option value="BALL">Bóng</option>
+          <option value="EQUIPMENT">Dụng cụ</option>
+          <option value="ACCESSORY">Phụ kiện</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small mb-1">Môn thể thao</label>
+        <input class="form-control form-control-sm" formControlName="sport" placeholder="Bóng đá...">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small mb-1">Thương hiệu</label>
+        <input class="form-control form-control-sm" formControlName="brand" placeholder="SportX...">
+      </div>
+      <div class="col-md-1">
+        <label class="form-label small mb-1">Size</label>
+        <input class="form-control form-control-sm" formControlName="size" placeholder="M, 40">
+      </div>
+      <div class="col-md-2 d-flex gap-1">
+        <button type="submit" class="btn btn-dark btn-sm flex-grow-1">Lọc</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" (click)="resetFilters()">Đặt lại</button>
+      </div>
+    </div>
+  </form>
 
   @if (loading()) {
     <p class="text-secondary mt-4">Đang tải sản phẩm...</p>
   } @else {
-    <div class="table-responsive mt-4">
+    <div class="table-responsive">
       <table class="table table-hover align-middle">
         <thead class="table-dark">
           <tr>
+            <th>ID</th>
             <th>Tên</th>
-            <th>Loại</th>
-            <th>Môn thể thao</th>
-            <th>Kích cỡ</th>
+            <th>Loại / Môn</th>
             <th>Thương hiệu</th>
-            <th class="text-end">Giá</th>
+            <th>Biến thể (SKU · Size · Tồn)</th>
+            <th class="text-end">Giá cơ bản</th>
+            <th class="text-end">Thao tác</th>
           </tr>
         </thead>
         <tbody>
-          @for (product of products(); track product.id) {
+          <tr *ngFor="let product of visibleProducts(); trackBy: trackProduct">
+            <td>{{ product.id ?? '—' }}</td>
+            <td class="fw-semibold">{{ product.name || 'Chưa có tên sản phẩm' }}</td>
+            <td>{{ product.type || '—' }} · {{ product.sport || '—' }}</td>
+            <td>{{ product.brand || '—' }}</td>
+            <td>
+              <div class="d-flex flex-wrap gap-1">
+                @if (product.variants?.length) {
+                  <span
+                    *ngFor="let variant of product.variants; trackBy: trackVariant"
+                    class="badge text-bg-light border text-dark">
+                    {{ variant.sizeLabel }} ({{ variant.sku }}): {{ variant.stock }}
+                  </span>
+                } @else {
+                  <span class="text-secondary">Chưa có biến thể</span>
+                }
+              </div>
+            </td>
+            <td class="text-end">
+              @if (product.basePrice != null) {
+                {{ product.basePrice | currency:'VND':'symbol':'1.0-0' }}
+              } @else if (product.price != null) {
+                {{ product.price | currency:'VND':'symbol':'1.0-0' }}
+              } @else {
+                <span class="text-secondary">Chưa có giá</span>
+              }
+            </td>
+            <td class="text-end text-nowrap">
+              <button type="button" class="btn btn-sm btn-outline-primary me-1" (click)="openEdit(product)">Sửa</button>
+              <button type="button" class="btn btn-sm btn-outline-danger" (click)="deactivateProduct(product)">Ngừng KD</button>
+            </td>
+          </tr>
+          @if (visibleProducts().length === 0) {
             <tr>
-              <td>{{ product.name }}</td>
-              <td>{{ product.type }}</td>
-              <td>{{ product.sport }}</td>
-              <td>{{ product.size }}</td>
-              <td>{{ product.brand }}</td>
-              <td class="text-end">{{ (product.basePrice ?? product.price) | currency:'VND':'symbol':'1.0-0' }}</td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="6" class="text-center text-secondary py-4">Chưa có sản phẩm.</td>
+              <td colspan="7" class="text-center text-secondary py-4">Không có sản phẩm phù hợp.</td>
             </tr>
           }
         </tbody>
       </table>
     </div>
+    @if (pageCount() > 1) {
+      <div class="d-flex flex-column align-items-center gap-2 mt-3">
+        <span class="small text-secondary">
+          Trang {{ currentPage() + 1 }} / {{ pageCount() }} · Tối đa 12 sản phẩm mỗi trang
+        </span>
+        <div class="btn-group btn-group-sm" aria-label="Phân trang danh sách sản phẩm">
+          <button type="button" class="btn btn-outline-secondary" [disabled]="currentPage() === 0" (click)="goToPage(currentPage() - 1)">Trước</button>
+          @for (page of pageNumbers(); track page) {
+            <button type="button" class="btn" [class.btn-primary]="currentPage() === page" [class.btn-outline-secondary]="currentPage() !== page" [attr.aria-current]="currentPage() === page ? 'page' : null" (click)="goToPage(page)">
+              {{ page + 1 }}
+            </button>
+          }
+          <button type="button" class="btn btn-outline-secondary" [disabled]="currentPage() + 1 >= pageCount()" (click)="goToPage(currentPage() + 1)">Sau</button>
+        </div>
+      </div>
+    }
   }
 </section>
