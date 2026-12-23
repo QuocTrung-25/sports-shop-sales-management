@@ -34,6 +34,10 @@ public class UserManagementService {
         if (request == null || request.username() == null || request.username().isBlank()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Tên đăng nhập là bắt buộc.");
         }
+        if (request.email() == null || request.email().isBlank()
+                || request.fullName() == null || request.fullName().isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Email và họ tên là bắt buộc.");
+        }
         if (request.password() == null || request.password().length() < 6) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Mật khẩu phải có ít nhất 6 ký tự.");
         }
@@ -46,9 +50,16 @@ public class UserManagementService {
         if (users.findByUsername(username).isPresent()) {
             throw new ApiException(HttpStatus.CONFLICT, "Tên đăng nhập đã tồn tại: " + username);
         }
+        String email = request.email().trim();
+        if (users.findByEmail(email).isPresent()) {
+            throw new ApiException(HttpStatus.CONFLICT, "Email đã được sử dụng.");
+        }
 
         UserAccount user = new UserAccount();
         user.setUsername(username);
+        user.setEmail(email);
+        user.setFullName(request.fullName().trim());
+        user.setPhone(request.phone() != null && !request.phone().isBlank() ? request.phone().trim() : null);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setRole(role);
         user.setEnabled(true);
@@ -67,7 +78,7 @@ public class UserManagementService {
         return UserSummary.from(users.save(user));
     }
 
-    public record CreateUserRequest(String username, String password, String role) {}
+    public record CreateUserRequest(String username, String email, String fullName, String phone, String password, String role) {}
 
     public record UserSummary(Long id, String username, String role, boolean enabled) {
         public static UserSummary from(UserAccount user) {

@@ -45,15 +45,22 @@ public class AuthRestController {
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(@RequestBody RegisterRequest request) {
         if (request == null || request.username() == null || request.username().isBlank()
-                || request.password() == null || request.password().length() < 6) {
+                || request.password() == null || request.password().length() < 6
+                || request.email() == null || request.email().isBlank()
+                || request.fullName() == null || request.fullName().isBlank()
+                || request.phone() == null || request.phone().isBlank()) {
             return ResponseEntity.badRequest().build();
         }
         String username = request.username().trim();
-        if (users.findByUsername(username).isPresent()) {
+        String email = request.email().trim();
+        if (users.findByUsername(username).isPresent() || users.findByEmail(email).isPresent()) {
             return ResponseEntity.status(HttpStatus.CONFLICT).build();
         }
         UserAccount user = new UserAccount();
         user.setUsername(username);
+        user.setEmail(email);
+        user.setFullName(request.fullName().trim());
+        user.setPhone(request.phone().trim());
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setRole("ROLE_CUSTOMER");
         user = users.save(user);
@@ -70,6 +77,6 @@ public class AuthRestController {
     }
 
     public record AuthRequest(String username, String password) {}
-    public record RegisterRequest(String username, String password, String fullName, String phone) {}
+    public record RegisterRequest(String username, String password, String fullName, String phone, String email) {}
     public record AuthResponse(String token, String username, String role) {}
 }
