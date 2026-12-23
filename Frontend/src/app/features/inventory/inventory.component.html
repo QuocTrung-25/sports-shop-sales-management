@@ -1,13 +1,90 @@
 <section class="container py-4">
-  <h1 class="h3 mb-4">Tra cứu sản phẩm & tồn kho</h1>
-  <div class="table-responsive">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <p class="text-uppercase text-primary fw-semibold mb-1">Kho hàng</p>
+      <h1 class="h3 mb-0">{{ isAdmin ? 'Quản lý tồn kho' : 'Tra cứu sản phẩm &amp; tồn kho' }}</h1>
+    </div>
+    <span class="badge text-bg-dark">{{ filteredVariants().length }} biến thể</span>
+  </div>
+
+  @if (error()) {
+    <div class="alert alert-danger" role="alert">{{ error() }}</div>
+  }
+  @if (successMessage()) {
+    <div class="alert alert-success" role="alert">{{ successMessage() }}</div>
+  }
+
+  <div class="card card-body shadow-sm mb-4">
+    <div class="row g-2 align-items-center">
+      <div class="col-md-6">
+        <input
+          type="text"
+          class="form-control"
+          placeholder="Tìm theo tên sản phẩm, SKU hoặc kích cỡ..."
+          [ngModel]="searchTerm()"
+          (ngModelChange)="setSearchTerm($event)">
+      </div>
+    </div>
+  </div>
+
+  <div class="table-responsive mb-5">
     <table class="table table-hover align-middle">
-      <thead class="table-dark"><tr><th>SKU</th><th>Size</th><th class="text-end">Giá</th><th class="text-end">Tồn kho</th></tr></thead>
+      <thead class="table-dark">
+        <tr>
+          <th>SKU</th>
+          <th>Sản phẩm</th>
+          <th>Kích cỡ</th>
+          <th class="text-end">Giá</th>
+          <th class="text-end">Tồn kho</th>
+          @if (isAdmin) {
+            <th class="text-end">Cập nhật tồn tuyệt đối</th>
+          }
+        </tr>
+      </thead>
       <tbody>
-        @for (variant of variants(); track variant.id) {
-          <tr><td>{{ variant.sku }}</td><td>{{ variant.sizeLabel }}</td><td class="text-end">{{ variant.priceOverride | currency:'VND':'symbol':'1.0-0' }}</td><td class="text-end">{{ variant.stock }}</td></tr>
+        @for (variant of visibleVariants(); track variant.id) {
+          <tr>
+            <td class="fw-semibold">{{ variant.sku }}</td>
+            <td>{{ variant.productName || ('SP #' + variant.productId) }}</td>
+            <td><span class="badge text-bg-secondary">{{ variant.sizeLabel }}</span></td>
+            <td class="text-end">{{ getPrice(variant) | currency:'VND':'symbol':'1.0-0' }}</td>
+            <td class="text-end">
+              <span class="badge" [class.text-bg-danger]="variant.stock <= 5" [class.text-bg-success]="variant.stock > 5">
+                {{ variant.stock }}
+              </span>
+            </td>
+            @if (isAdmin) {
+              <td class="text-end">
+                <div class="d-inline-flex gap-1 align-items-center">
+                  <input
+                    type="number"
+                    min="0"
+                    class="form-control form-control-sm"
+                    style="width: 90px"
+                    [ngModel]="getDraftStock(variant)"
+                    (ngModelChange)="setDraftStock(variant.id, $event)">
+                  <button type="button" class="btn btn-sm btn-outline-primary" (click)="saveAbsoluteStock(variant)">Lưu</button>
+                </div>
+              </td>
+            }
+          </tr>
+        } @empty {
+          <tr>
+            <td [attr.colspan]="isAdmin ? 6 : 5" class="text-center text-secondary py-4">Không tìm thấy biến thể phù hợp.</td>
+          </tr>
         }
       </tbody>
     </table>
   </div>
+  @if (pageCount() > 1) {
+    <div class="d-flex flex-column align-items-center gap-2 mt-3">
+      <span class="small text-secondary">
+        Trang {{ currentPage() + 1 }} / {{ pageCount() }} · Tối đa 12 biến thể mỗi trang
+      </span>
+      <div class="btn-group btn-group-sm" aria-label="Phân trang danh sách tồn kho">
+        <button type="button" class="btn btn-outline-secondary" [disabled]="currentPage() === 0" (click)="goToPage(currentPage() - 1)">Trước</button>
+        <button type="button" class="btn btn-outline-secondary" [disabled]="currentPage() + 1 >= pageCount()" (click)="goToPage(currentPage() + 1)">Sau</button>
+      </div>
+    </div>
+  }
 </section>
