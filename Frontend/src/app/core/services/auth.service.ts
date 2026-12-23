@@ -13,13 +13,21 @@ export class AuthService {
       .pipe(tap((session) => this.saveSession(session)));
   }
 
-  register(username: string, password: string, fullName: string, phone: string): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>(`${environment.apiUrl}/auth/register`, { username, password, fullName, phone })
+  register(username: string, password: string, fullName: string, phone: string, email: string): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(`${environment.apiUrl}/auth/register`, { username, password, fullName, phone, email })
       .pipe(tap((session) => this.saveSession(session)));
   }
 
   getRole(): string | null {
     return localStorage.getItem('role');
+  }
+
+  getUsername(): string | null {
+    return localStorage.getItem('username');
+  }
+
+  isLoggedIn(): boolean {
+    return !!localStorage.getItem('token');
   }
 
   logout(): void {

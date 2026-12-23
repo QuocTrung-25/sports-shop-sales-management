@@ -1,1 +1,54 @@
-<!-- TODO: Bổ sung giao diện dashboard. -->
+<section class="container py-4 admin-dashboard">
+  <div class="mb-4">
+    <p class="text-uppercase text-secondary fw-semibold mb-1">Bảng điều khiển</p>
+    <h1 class="h3 mb-1">Tổng quan cửa hàng</h1>
+    <p class="text-secondary mb-0">Truy cập nhanh các khu vực quản lý SportHub.</p>
+  </div>
+
+  <div class="admin-welcome-banner mb-4">
+    <div>
+      <span class="admin-welcome-eyebrow"><i class="bi bi-stars"></i> SPORTHUB WORKSPACE</span>
+      <h2>Chào mừng trở lại, {{ username }}!</h2>
+      <p class="mb-0">Quản lý sản phẩm, kho hàng và đội ngũ của bạn tại đây.</p>
+    </div>
+    <i class="bi bi-trophy-fill admin-welcome-icon" aria-hidden="true"></i>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-sm-6 col-xl-4">
+      <a class="admin-shortcut-card" routerLink="/admin/products">
+        <span class="admin-shortcut-icon"><i class="bi bi-box-seam"></i></span>
+        <span><strong>Quản lý sản phẩm</strong><small>Danh mục và thông tin sản phẩm</small></span>
+        <i class="bi bi-arrow-up-right ms-auto"></i>
+      </a>
+    </div>
+    <div class="col-sm-6 col-xl-4">
+      <a class="admin-shortcut-card" routerLink="/admin/inventory">
+        <span class="admin-shortcut-icon"><i class="bi bi-house-door"></i></span>
+        <span><strong>Tồn kho</strong><small>Theo dõi số lượng hàng hóa</small></span>
+        <i class="bi bi-arrow-up-right ms-auto"></i>
+      </a>
+    </div>
+    <div class="col-sm-6 col-xl-4">
+      <a class="admin-shortcut-card" routerLink="/admin/imports">
+        <span class="admin-shortcut-icon"><i class="bi bi-download"></i></span>
+        <span><strong>Nhập kho</strong><small>Tạo phiếu nhập và cập nhật tồn</small></span>
+        <i class="bi bi-arrow-up-right ms-auto"></i>
+      </a>
+    </div>
+    <div class="col-sm-6 col-xl-4">
+      <a class="admin-shortcut-card" routerLink="/admin/users">
+        <span class="admin-shortcut-icon"><i class="bi bi-people"></i></span>
+        <span><strong>Nhân viên</strong><small>Tài khoản và quyền truy cập</small></span>
+        <i class="bi bi-arrow-up-right ms-auto"></i>
+      </a>
+    </div>
+    <div class="col-sm-6 col-xl-4">
+      <a class="admin-shortcut-card" routerLink="/admin/reports">
+        <span class="admin-shortcut-icon"><i class="bi bi-graph-up"></i></span>
+        <span><strong>Báo cáo doanh thu</strong><small>Xem báo cáo theo khoảng ngày</small></span>
+        <i class="bi bi-arrow-up-right ms-auto"></i>
+      </a>
+    </div>
+  </div>
+</section>

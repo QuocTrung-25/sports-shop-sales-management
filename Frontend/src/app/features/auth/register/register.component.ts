@@ -15,13 +15,14 @@ export class RegisterComponent {
     username: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.minLength(4)] }),
     password: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.minLength(6)] }),
     fullName: new FormControl('', { nonNullable: true, validators: Validators.required }),
-    phone: new FormControl('', { nonNullable: true, validators: Validators.required })
+    phone: new FormControl('', { nonNullable: true, validators: Validators.required }),
+    email: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.email] })
   });
   constructor(private readonly auth: AuthService, private readonly router: Router) {}
   submit(): void {
     if (this.form.invalid) return;
     const value = this.form.getRawValue();
-    this.auth.register(value.username, value.password, value.fullName, value.phone).subscribe({
+    this.auth.register(value.username, value.password, value.fullName, value.phone, value.email).subscribe({
       next: () => this.router.navigate(['/shop']),
       error: () => this.error.set('Không thể đăng ký tài khoản.')
     });
