@@ -1,5 +1,776 @@
+/* =========================================================
+   SPORTHUB RETAIL ADMIN THEME - GLOBAL STYLES
+   Áp dụng cho: Nhân sự & Báo cáo, Form SP, Danh mục SP, Kho
+   ========================================================= */
+
+:root {
+  --sh-bg: #f6f8f9;
+  --sh-surface: #ffffff;
+  --sh-surface-subtle: #f3f5f7;
+  --sh-dark: #141d26;
+  --sh-dark-2: #1f2a36;
+
+  /* Màu nhấn Lime Neon theo thiết kế */
+  --sh-primary: #ccf366;
+  --sh-primary-hover: #bce64f;
+  --sh-primary-soft: #eef8d6;
+  --sh-primary-text: #141d26;
+
+  /* Chữ & Viền */
+  --sh-text: #141d26;
+  --sh-text-muted: #6e7985;
+  --sh-border: #e7ecef;
+  --sh-border-strong: #d7e0e5;
+
+  /* Trạng thái */
+  --sh-success-bg: #e7f6e9;
+  --sh-success-text: #2e7d32;
+  --sh-warning-bg: #fdf1dc;
+  --sh-warning-text: #c27803;
+  --sh-danger-bg: #fdecea;
+  --sh-danger-text: #c62828;
+  --sh-neutral-bg: #edf1f4;
+  --sh-neutral-text: #546170;
+
+  /* Radius & Shadow */
+  --sh-radius-lg: 16px;
+  --sh-radius-md: 12px;
+  --sh-radius-sm: 8px;
+  --sh-radius-pill: 999px;
+  --sh-shadow: 0 2px 10px rgba(20, 29, 38, 0.04);
+}
+
+/* Nền tổng thể & Font */
 body {
+  background-color: var(--sh-bg);
+  color: var(--sh-text);
+  font-family: 'Inter', 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Container */
+section.container {
+  max-width: 1320px;
+}
+
+/* =========================================================
+   1. TYPOGRAPHY & PAGE HEADER
+   ========================================================= */
+section.container > .d-flex p.text-uppercase.text-primary {
+  color: var(--sh-text-muted) !important;
+  font-size: 0.72rem;
+  font-weight: 700 !important;
+  letter-spacing: 0.08em;
+}
+
+section.container > .d-flex h1.h3 {
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--sh-text);
+  letter-spacing: -0.02em;
+}
+
+.h5, h2.h5, .h6, h3.h6 {
+  font-weight: 700;
+  color: var(--sh-text);
+}
+
+.text-primary {
+  color: var(--sh-dark) !important;
+}
+
+.text-secondary {
+  color: var(--sh-text-muted) !important;
+}
+
+/* =========================================================
+   2. CARDS (Bỏ viền cứng, bo góc 16px, đổ bóng nhẹ)
+   ========================================================= */
+.card {
+  background-color: var(--sh-surface);
+  border: 1px solid var(--sh-border) !important;
+  border-radius: var(--sh-radius-lg) !important;
+  box-shadow: var(--sh-shadow) !important;
+  overflow: hidden;
+}
+
+.card-body {
+  padding: 1.35rem 1.5rem;
+}
+
+.card-header {
+  border-bottom: 1px solid var(--sh-border) !important;
+  padding: 1rem 1.5rem;
+}
+
+/* Ghi đè card-header bg-dark / bg-primary thành header sáng tinh tế */
+.card-header.bg-dark,
+.card-header.bg-primary {
+  background-color: var(--sh-surface) !important;
+  color: var(--sh-text) !important;
+}
+
+.card-header.bg-dark h2,
+.card-header.bg-primary h2 {
+  color: var(--sh-text) !important;
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+/* Hộp hiển thị tổng doanh thu */
+.bg-light.border.rounded {
+  background-color: var(--sh-surface-subtle) !important;
+  border: 1px solid var(--sh-border) !important;
+  border-radius: var(--sh-radius-md) !important;
+}
+
+/* =========================================================
+   3. BUTTONS (Nút chính Lime Neon #ccf366)
+   ========================================================= */
+.btn {
+  border-radius: var(--sh-radius-md);
+  font-weight: 600;
+  font-size: 0.875rem;
+  padding: 0.52rem 1rem;
+  transition: all 0.15s ease;
+}
+
+.btn-sm {
+  border-radius: 10px;
+  font-size: 0.8125rem;
+  padding: 0.4rem 0.85rem;
+}
+
+/* Primary = Lime Neon như "+ Thêm sản phẩm", "+ Lập phiếu nhập", "Xác nhận nhập kho" */
+.btn-primary {
+  background-color: var(--sh-primary) !important;
+  border-color: var(--sh-primary) !important;
+  color: var(--sh-primary-text) !important;
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+  background-color: var(--sh-primary-hover) !important;
+  border-color: var(--sh-primary-hover) !important;
+  color: var(--sh-primary-text) !important;
+  transform: translateY(-1px);
+}
+
+/* Dark button = Nút lọc tối giản */
+.btn-dark {
+  background-color: var(--sh-dark) !important;
+  border-color: var(--sh-dark) !important;
+  color: #ffffff !important;
+}
+
+.btn-dark:hover {
+  background-color: var(--sh-dark-2) !important;
+}
+
+/* Outline buttons */
+.btn-outline-primary {
+  background-color: var(--sh-surface);
+  border-color: var(--sh-border-strong) !important;
+  color: var(--sh-text) !important;
+}
+
+.btn-outline-primary:hover {
+  background-color: var(--sh-primary-soft) !important;
+  border-color: var(--sh-primary) !important;
+  color: var(--sh-text) !important;
+}
+
+.btn-outline-secondary {
+  background-color: var(--sh-surface);
+  border-color: var(--sh-border-strong) !important;
+  color: var(--sh-text-muted) !important;
+}
+
+.btn-outline-secondary:hover {
+  background-color: var(--sh-surface-subtle) !important;
+  color: var(--sh-text) !important;
+}
+
+.btn-outline-danger {
+  border-color: #f3c4c0 !important;
+  color: var(--sh-danger-text) !important;
+}
+
+.btn-outline-danger:hover {
+  background-color: var(--sh-danger-bg) !important;
+  color: var(--sh-danger-text) !important;
+}
+
+.btn-outline-success {
+  border-color: #b7dfc0 !important;
+  color: var(--sh-success-text) !important;
+}
+
+.btn-outline-success:hover {
+  background-color: var(--sh-success-bg) !important;
+  color: var(--sh-success-text) !important;
+}
+
+/* =========================================================
+   4. FORMS & INPUTS
+   ========================================================= */
+.form-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--sh-text);
+  margin-bottom: 0.35rem;
+}
+
+.form-control,
+.form-select {
+  background-color: var(--sh-surface-subtle);
+  border: 1px solid var(--sh-border);
+  border-radius: 10px;
+  color: var(--sh-text);
+  font-size: 0.875rem;
+  padding: 0.55rem 0.85rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.form-control-sm,
+.form-select-sm {
+  border-radius: 8px;
+  padding: 0.4rem 0.7rem;
+  font-size: 0.8125rem;
+}
+
+.form-control:focus,
+.form-select:focus {
+  background-color: var(--sh-surface);
+  border-color: var(--sh-primary-hover);
+  box-shadow: 0 0 0 3px rgba(204, 243, 102, 0.35);
+  outline: none;
+}
+
+.form-control::placeholder {
+  color: #9aa5b1;
+}
+
+/* Hàng biến thể / dòng nhập kho trong FormArray */
+[formArrayName="variants"] > div,
+[formArrayName="items"] > div {
+  background-color: var(--sh-surface-subtle) !important;
+  border: 1px solid var(--sh-border) !important;
+  border-radius: var(--sh-radius-md) !important;
+  padding: 0.85rem !important;
+}
+
+/* =========================================================
+   5. TABLES (Phong cách SportHub: Header xám nhạt, dòng thoáng)
+   ========================================================= */
+.table-responsive {
+  background-color: var(--sh-surface);
+  border: 1px solid var(--sh-border);
+  border-radius: var(--sh-radius-lg);
+  box-shadow: var(--sh-shadow);
+  overflow: hidden;
+}
+
+/* Nếu bảng nằm sẵn trong .card thì không tạo viền/bóng trùng */
+.card .table-responsive {
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.table {
+  margin-bottom: 0;
+  border-color: var(--sh-border);
+}
+
+/* Ghi đè thead table-dark thành header xám sáng chữ in hoa nhỏ */
+.table thead,
+.table thead.table-dark {
+  background-color: #f4f6f8 !important;
+  --bs-table-bg: #f4f6f8;
+  --bs-table-color: #6e7985;
+  --bs-table-border-color: #e7ecef;
+}
+
+.table thead th {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--sh-text-muted) !important;
+  padding: 0.85rem 1.15rem;
+  border-bottom: 1px solid var(--sh-border) !important;
+  white-space: nowrap;
+}
+
+.table tbody td {
+  padding: 0.95rem 1.15rem;
+  font-size: 0.875rem;
+  color: var(--sh-text);
+  vertical-align: middle;
+  border-bottom: 1px solid #f0f3f5;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.table-hover tbody tr:hover {
+  --bs-table-hover-bg: #fafcfa;
+}
+
+/* =========================================================
+   6. BADGES (Dạng viên thuốc pastel)
+   ========================================================= */
+.badge {
+  border-radius: var(--sh-radius-pill);
+  font-weight: 600;
+  font-size: 0.75rem;
+  padding: 0.38em 0.78em;
+  letter-spacing: 0.01em;
+}
+
+.badge.text-bg-primary {
+  background-color: var(--sh-primary-soft) !important;
+  color: #48660c !important;
+}
+
+.badge.text-bg-dark {
+  background-color: var(--sh-neutral-bg) !important;
+  color: var(--sh-text) !important;
+}
+
+.badge.text-bg-success {
+  background-color: var(--sh-success-bg) !important;
+  color: var(--sh-success-text) !important;
+}
+
+.badge.text-bg-danger {
+  background-color: var(--sh-warning-bg) !important;
+  color: var(--sh-warning-text) !important;
+}
+
+.badge.text-bg-secondary {
+  background-color: var(--sh-neutral-bg) !important;
+  color: var(--sh-neutral-text) !important;
+}
+
+.badge.text-bg-info {
+  background-color: #eef2ff !important;
+  color: #3730a3 !important;
+}
+
+.badge.text-bg-light.border {
+  background-color: var(--sh-surface-subtle) !important;
+  border-color: var(--sh-border) !important;
+  color: var(--sh-text) !important;
+  font-weight: 500;
+}
+
+/* =========================================================
+   7. ALERTS
+   ========================================================= */
+.alert {
+  border: 1px solid transparent;
+  border-radius: var(--sh-radius-md);
+  font-size: 0.875rem;
+  font-weight: 500;
+  padding: 0.8rem 1.1rem;
+}
+
+.alert-success {
+  background-color: var(--sh-success-bg);
+  border-color: #cce8d0;
+  color: var(--sh-success-text);
+}
+
+.alert-danger {
+  background-color: var(--sh-danger-bg);
+  border-color: #f8d0cc;
+  color: var(--sh-danger-text);
+}
+
+.alert-info {
+  background-color: var(--sh-primary-soft);
+  border-color: #dcefa9;
+  color: var(--sh-text);
+}
+
+/* =========================================================
+   8. DIVIDER
+   ========================================================= */
+hr {
+  border-color: var(--sh-border);
+  opacity: 1;
+}
+
+/* Admin workspace shell */
+.app-shell-admin {
   min-height: 100vh;
-  background: #f4f7fb;
-  color: #1f2937;
+  background: #f2f4f6;
+}
+
+.admin-sidebar {
+  position: fixed;
+  z-index: 1030;
+  inset: 0 auto 0 0;
+  display: flex;
+  flex-direction: column;
+  width: 224px;
+  padding: 18px 12px 12px;
+  color: #d7e0e8;
+  background: #14212e;
+  border-right: 1px solid #263543;
+}
+
+.admin-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 0 6px;
+  color: #fff;
+  text-decoration: none;
+}
+
+.admin-brand-mark {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  color: #14212e;
+  background: #c9f35d;
+  border-radius: 10px;
+  font-size: 19px;
+}
+
+.admin-brand-copy,
+.admin-user-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.admin-brand-copy strong {
+  font-size: 15px;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+}
+
+.admin-brand-copy small {
+  margin-top: 3px;
+  color: #91a1b0;
+  font-size: 8px;
+  letter-spacing: 0.16em;
+}
+
+.admin-nav-label {
+  margin: 24px 8px 10px;
+  color: #8da0b2;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.admin-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-nav a {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 40px;
+  padding: 0 10px;
+  color: #bdc9d4;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.admin-nav a i {
+  width: 16px;
+  font-size: 14px;
+  text-align: center;
+}
+
+.admin-nav a:hover {
+  color: #fff;
+  background: #20303e;
+}
+
+.admin-nav a.active {
+  color: #15202b;
+  background: #c9f35d;
+  font-weight: 700;
+}
+
+.admin-sidebar-user {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: auto;
+  padding: 12px 4px 2px;
+  border-top: 1px solid #293744;
+}
+
+.admin-avatar {
+  display: inline-grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  place-items: center;
+  color: #28431b;
+  background: #e2efd2;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.admin-user-copy strong {
+  overflow: hidden;
+  color: #fff;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-user-copy small {
+  color: #91a1b0;
+  font-size: 9px;
+}
+
+.app-shell-admin .app-main-area {
+  min-height: 100vh;
+  margin-left: 224px;
+}
+
+.admin-topbar {
+  position: sticky;
+  z-index: 1020;
+  top: 0;
+  display: flex;
+  min-height: 58px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  background: #fff;
+  border-bottom: 1px solid #e8ecef;
+}
+
+.admin-breadcrumb,
+.admin-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-breadcrumb {
+  color: #7a8793;
+  font-size: 11px;
+}
+
+.admin-breadcrumb i {
+  color: #a4afb8;
+  font-size: 9px;
+}
+
+.admin-breadcrumb strong {
+  color: #1b2a38;
+  font-weight: 700;
+}
+
+.admin-topbar-actions .btn {
+  font-size: 11px;
+}
+
+.app-shell-admin .app-main-content {
+  min-height: calc(100vh - 58px);
+}
+
+.app-shell-admin section.container {
+  max-width: 1440px;
+  padding-right: 24px;
+  padding-left: 24px;
+}
+
+.admin-anchor-target {
+  scroll-margin-top: 76px;
+}
+
+.admin-welcome-banner {
+  position: relative;
+  display: flex;
+  min-height: 146px;
+  align-items: center;
+  justify-content: space-between;
+  overflow: hidden;
+  padding: 24px;
+  color: #fff;
+  background: linear-gradient(110deg, #1a2833 15%, #243b3a 70%, #172631);
+  border-radius: 12px;
+}
+
+.admin-welcome-banner::after {
+  position: absolute;
+  top: -90px;
+  right: 12%;
+  width: 260px;
+  height: 260px;
+  border: 1px solid rgba(201, 243, 93, 0.15);
+  border-radius: 50%;
+  content: '';
+}
+
+.admin-welcome-eyebrow {
+  color: #c9f35d;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.admin-welcome-banner h2 {
+  position: relative;
+  z-index: 1;
+  margin: 10px 0 4px;
+  color: #fff;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.admin-welcome-banner p {
+  color: #c4cfd6;
+  font-size: 11px;
+}
+
+.admin-welcome-icon {
+  z-index: 1;
+  margin-right: 7%;
+  color: #c9f35d;
+  font-size: 64px;
+  transform: rotate(-12deg);
+}
+
+.admin-shortcut-card {
+  display: flex;
+  min-height: 82px;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  color: var(--sh-text);
+  background: #fff;
+  border: 1px solid var(--sh-border);
+  border-radius: 11px;
+  box-shadow: var(--sh-shadow);
+  text-decoration: none;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.admin-shortcut-card:hover {
+  color: var(--sh-text);
+  box-shadow: 0 5px 16px rgba(20, 29, 38, 0.09);
+  transform: translateY(-2px);
+}
+
+.admin-shortcut-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  color: #52761a;
+  background: #eef7dc;
+  border-radius: 10px;
+  font-size: 17px;
+}
+
+.admin-shortcut-card > span:nth-child(2) {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.admin-shortcut-card strong {
+  font-size: 12px;
+}
+
+.admin-shortcut-card small {
+  margin-top: 4px;
+  color: var(--sh-text-muted);
+  font-size: 10px;
+}
+
+.admin-shortcut-card > i:last-child {
+  color: #8b969f;
+  font-size: 13px;
+}
+
+@media (max-width: 767.98px) {
+  .admin-sidebar {
+    width: 68px;
+    align-items: center;
+    padding-right: 7px;
+    padding-left: 7px;
+  }
+
+  .admin-brand {
+    padding: 0;
+  }
+
+  .admin-brand-copy,
+  .admin-nav-label,
+  .admin-nav a span,
+  .admin-user-copy {
+    display: none;
+  }
+
+  .admin-nav {
+    width: 100%;
+    margin-top: 18px;
+  }
+
+  .admin-nav a {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .admin-nav a i {
+    font-size: 17px;
+  }
+
+  .admin-sidebar-user {
+    padding-top: 10px;
+  }
+
+  .app-shell-admin .app-main-area {
+    margin-left: 68px;
+  }
+
+  .admin-topbar {
+    min-height: 54px;
+    padding: 0 12px;
+  }
+
+  .app-shell-admin section.container {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .admin-welcome-banner {
+    min-height: 132px;
+    padding: 18px;
+  }
+
+  .admin-welcome-banner h2 {
+    font-size: 18px;
+  }
+
+  .admin-welcome-icon {
+    margin-right: 0;
+    font-size: 44px;
+  }
 }
