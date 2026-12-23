@@ -6,7 +6,7 @@ USE sport_store;
 
 -- 1. Bảng Tài khoản & Phân quyền (Ánh xạ Salespoint UserAccount)
 CREATE TABLE users (
-    id VARCHAR(36) PRIMARY KEY, -- Hỗ trợ UUID của Salespoint UserAccountIdentifier
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(100) NOT NULL UNIQUE,
     email VARCHAR(150) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
@@ -14,14 +14,15 @@ CREATE TABLE users (
     phone VARCHAR(20),
     role ENUM('ROLE_CUSTOMER', 'ROLE_SELLER', 'ROLE_ADMIN') NOT NULL DEFAULT 'ROLE_CUSTOMER',
     is_active BOOLEAN NOT NULL DEFAULT TRUE, -- Hỗ trợ khóa/mở khóa tài khoản (/admin/users)
+    enabled BOOLEAN NOT NULL DEFAULT TRUE, -- Đồng bộ trạng thái với các tài khoản từ phiên bản trước
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
 
 -- 2. Bảng Hồ sơ Khách hàng & Hạng thành viên (Mở rộng từ users hoặc khách vãng lai tại POS)
 CREATE TABLE customers (
-    id VARCHAR(36) PRIMARY KEY,
-    user_id VARCHAR(36) UNIQUE NULL, -- NULL nếu nhân viên POS tạo nhanh khách mới bằng SĐT
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT UNIQUE NULL, -- NULL nếu nhân viên POS tạo nhanh khách mới bằng SĐT
     full_name VARCHAR(150) NOT NULL,
     phone VARCHAR(20) NOT NULL UNIQUE,
     address TEXT,
@@ -41,7 +42,7 @@ CREATE TABLE sports (
 
 -- 4. Bảng Sản phẩm gốc (Ánh xạ Salespoint SportProduct)
 CREATE TABLE products (
-    id VARCHAR(36) PRIMARY KEY, -- Hỗ trợ ProductIdentifier
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(200) NOT NULL,
     brand VARCHAR(100) NOT NULL,
     sport_id BIGINT NOT NULL,
@@ -58,19 +59,20 @@ CREATE TABLE products (
 -- 5. Bảng Biến thể Kích cỡ sản phẩm (S/M/L/XL, Size 5...)
 -- Tách riêng để quản lý tồn kho chính xác từng size tại /shop/product/:id và /seller/pos
 CREATE TABLE product_variants (
-    id VARCHAR(36) PRIMARY KEY,
-    product_id VARCHAR(36) NOT NULL,
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    product_id BIGINT NOT NULL,
     sku VARCHAR(50) NOT NULL UNIQUE,
     size_label VARCHAR(30) NOT NULL, -- VD: 'S', 'M', 'L', 'XL', 'Size 5', 'FreeSize'
     price_override DECIMAL(15, 2) NULL, -- NULL thì lấy theo base_price của products
+    salespoint_product_id VARCHAR(64) NULL UNIQUE,
     CONSTRAINT fk_variant_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
     UNIQUE KEY uk_product_size (product_id, size_label)
 );
 
 -- 6. Bảng Tồn kho thực tế (Ánh xạ Salespoint UniqueInventoryItem)
 CREATE TABLE inventory (
-    id VARCHAR(36) PRIMARY KEY,
-    variant_id VARCHAR(36) NOT NULL UNIQUE,
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    variant_id BIGINT NOT NULL UNIQUE,
     quantity INT NOT NULL DEFAULT 0 CHECK (quantity >= 0),
     min_stock_threshold INT NOT NULL DEFAULT 5, -- Cảnh báo sắp hết hàng (/admin/inventory & Dashboard)
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -79,12 +81,15 @@ CREATE TABLE inventory (
 
 -- 7. Bảng Phiếu nhập kho (Restock Header - /admin/inventory)
 CREATE TABLE inventory_imports (
-    id VARCHAR(36) PRIMARY KEY,
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
     import_code VARCHAR(30) NOT NULL UNIQUE,
     supplier_name VARCHAR(200) NOT NULL,
-    created_by VARCHAR(36) NOT NULL, -- Admin thực hiện nhập kho
+    created_by BIGINT NOT NULL, -- Admin thực hiện nhập kho
     total_cost DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
     note TEXT,
+    supplier VARCHAR(200) NOT NULL, -- Tương thích dữ liệu phiếu nhập đã tạo trước đây
+    idempotency_key VARCHAR(100) NULL UNIQUE,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     imported_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_import_user FOREIGN KEY (created_by) REFERENCES users(id)
 );
@@ -92,9 +97,10 @@ CREATE TABLE inventory_imports (
 -- 8. Bảng Chi tiết Phiếu nhập kho (Lịch sử lô hàng nhập)
 CREATE TABLE inventory_import_items (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
-    import_id VARCHAR(36) NOT NULL,
-    variant_id VARCHAR(36) NOT NULL,
+    import_id BIGINT NOT NULL,
+    variant_id BIGINT NOT NULL,
     quantity_added INT NOT NULL CHECK (quantity_added > 0),
+    quantity INT NOT NULL, -- Tương thích dữ liệu phiếu nhập đã tạo trước đây
     unit_cost DECIMAL(15, 2) NOT NULL, -- Đơn giá nhập
     subtotal DECIMAL(15, 2) GENERATED ALWAYS AS (quantity_added * unit_cost) STORED,
     CONSTRAINT fk_import_item_header FOREIGN KEY (import_id) REFERENCES inventory_imports(id) ON DELETE CASCADE,
@@ -103,8 +109,8 @@ CREATE TABLE inventory_import_items (
 
 -- 9. Bảng Giỏ hàng Online (Lưu giỏ hàng bền vững cho ROLE_CUSTOMER)
 CREATE TABLE carts (
-    id VARCHAR(36) PRIMARY KEY,
-    user_id VARCHAR(36) NOT NULL UNIQUE,
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL UNIQUE,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_cart_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
@@ -112,8 +118,8 @@ CREATE TABLE carts (
 -- 10. Bảng Chi tiết Giỏ hàng
 CREATE TABLE cart_items (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
-    cart_id VARCHAR(36) NOT NULL,
-    variant_id VARCHAR(36) NOT NULL,
+    cart_id BIGINT NOT NULL,
+    variant_id BIGINT NOT NULL,
     quantity INT NOT NULL CHECK (quantity > 0),
     CONSTRAINT fk_cart_item_cart FOREIGN KEY (cart_id) REFERENCES carts(id) ON DELETE CASCADE,
     CONSTRAINT fk_cart_item_variant FOREIGN KEY (variant_id) REFERENCES product_variants(id) ON DELETE CASCADE,
@@ -122,11 +128,11 @@ CREATE TABLE cart_items (
 
 -- 11. Bảng Đơn hàng / Hóa đơn (Hỗ trợ cả kênh ONLINE và POS - Ánh xạ Salespoint Order)
 CREATE TABLE orders (
-    id VARCHAR(36) PRIMARY KEY, -- Hỗ trợ OrderIdentifier
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
     order_code VARCHAR(30) NOT NULL UNIQUE,
     channel ENUM('ONLINE', 'POS') NOT NULL, -- Tách doanh thu POS & Online trên Dashboard
-    customer_id VARCHAR(36) NULL, -- Khách hàng mua (nếu có)
-    seller_id VARCHAR(36) NULL, -- Nhân viên bán tại quầy hoặc người duyệt đơn online
+    customer_id BIGINT NULL, -- Khách hàng mua (nếu có)
+    seller_id BIGINT NULL, -- Nhân viên bán tại quầy hoặc người duyệt đơn online
     
     -- Thông tin giao nhận (Bắt buộc cho đơn ONLINE)
     recipient_name VARCHAR(150) NOT NULL,
@@ -153,8 +159,8 @@ CREATE TABLE orders (
 -- 12. Bảng Chi tiết Đơn hàng (Ánh xạ Salespoint OrderLine)
 CREATE TABLE order_items (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
-    order_id VARCHAR(36) NOT NULL,
-    variant_id VARCHAR(36) NOT NULL,
+    order_id BIGINT NOT NULL,
+    variant_id BIGINT NOT NULL,
     product_name_snapshot VARCHAR(200) NOT NULL, -- Lưu tên SP tại thời điểm mua tránh lệch lịch sử khi sửa tên SP
     size_label_snapshot VARCHAR(30) NOT NULL,
     quantity INT NOT NULL CHECK (quantity > 0),
@@ -169,3 +175,43 @@ CREATE INDEX idx_products_filter ON products(sport_id, category, brand, is_activ
 CREATE INDEX idx_orders_channel_status_date ON orders(channel, status, created_at);
 CREATE INDEX idx_orders_customer ON orders(customer_id);
 CREATE INDEX idx_inventory_low_stock ON inventory(quantity, min_stock_threshold);
+
+-- 14. Bảng nội bộ Salespoint Framework.
+-- Salespoint dùng identifier dạng chuỗi riêng; các ID nghiệp vụ ở trên vẫn là BIGINT.
+CREATE TABLE product (
+    dtype VARCHAR(31) NOT NULL,
+    product_id VARCHAR(255) NOT NULL PRIMARY KEY,
+    metric TINYINT NULL,
+    name VARCHAR(255) NULL,
+    price VARCHAR(255) NULL,
+    brand VARCHAR(100) NULL,
+    product_type VARCHAR(100) NULL,
+    size_label VARCHAR(30) NULL,
+    sku VARCHAR(100) NULL UNIQUE,
+    sport VARCHAR(100) NULL
+);
+
+CREATE TABLE product_categories (
+    product_product_id VARCHAR(255) NOT NULL,
+    categories VARCHAR(255) NULL,
+    CONSTRAINT fk_salespoint_category_product
+        FOREIGN KEY (product_product_id) REFERENCES product(product_id)
+);
+
+CREATE TABLE multi_inventory_item (
+    inventory_item_id VARCHAR(255) NOT NULL PRIMARY KEY,
+    quantity_amount DECIMAL(38, 2) NULL,
+    quantity_metric TINYINT NULL,
+    product_product_id VARCHAR(255) NULL,
+    CONSTRAINT fk_salespoint_multi_inventory_product
+        FOREIGN KEY (product_product_id) REFERENCES product(product_id)
+);
+
+CREATE TABLE unique_inventory_item (
+    inventory_item_id VARCHAR(255) NOT NULL PRIMARY KEY,
+    quantity_amount DECIMAL(38, 2) NULL,
+    quantity_metric TINYINT NULL,
+    product_product_id VARCHAR(255) NULL UNIQUE,
+    CONSTRAINT fk_salespoint_unique_inventory_product
+        FOREIGN KEY (product_product_id) REFERENCES product(product_id)
+);
