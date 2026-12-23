@@ -33,7 +33,7 @@ public class ProductVariant {
     private String salespointProductId;
 
     /**
-     * Tồn kho đọc và đồng bộ từ nguồn duy nhất Salespoint UniqueInventory.
+     * Tồn kho được điền từ bảng inventory khi trả dữ liệu API.
      */
     @Transient
     private int stock;
@@ -61,4 +61,5 @@ public class ProductVariant {
     public Long getProductId() { return product != null ? product.getId() : null; }
     public String getProductName() { return product != null ? product.getName() : null; }
     public String getProductBrand() { return product != null ? product.getBrand() : null; }
+    public BigDecimal getProductBasePrice() { return product != null ? product.getBasePrice() : null; }
 }

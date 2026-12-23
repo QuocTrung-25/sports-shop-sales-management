@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,28 +26,36 @@ public class CatalogRestController {
     }
 
     @GetMapping
-    public List<SportProduct> getProducts(
+    public List<SportProductResponse> getProducts(
             @RequestParam(required = false) String name,
             @RequestParam(required = false) String type,
             @RequestParam(required = false) String sport,
             @RequestParam(required = false) String size,
-            @RequestParam(required = false) String brand) {
-        return catalogService.searchActiveProducts(name, type, sport, brand, size);
+            @RequestParam(required = false) String brand,
+            @RequestParam(required = false, defaultValue = "false") boolean includeInactive,
+            Authentication authentication) {
+        boolean isAdmin = authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        return catalogService.searchProducts(name, type, sport, brand, size, includeInactive && isAdmin)
+                .stream()
+                .map(SportProductResponse::from)
+                .toList();
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<SportProduct> getProduct(@PathVariable Long id) {
-        return ResponseEntity.ok(catalogService.getActiveProduct(id));
+    public ResponseEntity<SportProductResponse> getProduct(@PathVariable Long id) {
+        return ResponseEntity.ok(SportProductResponse.from(catalogService.getActiveProduct(id)));
     }
 
     @PostMapping
-    public ResponseEntity<SportProduct> createProduct(@RequestBody SportProduct request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(catalogService.createProduct(request));
+    public ResponseEntity<SportProductResponse> createProduct(@RequestBody SportProduct request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(SportProductResponse.from(catalogService.createProduct(request)));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<SportProduct> updateProduct(@PathVariable Long id, @RequestBody SportProduct request) {
-        return ResponseEntity.ok(catalogService.updateProduct(id, request));
+    public ResponseEntity<SportProductResponse> updateProduct(@PathVariable Long id, @RequestBody SportProduct request) {
+        return ResponseEntity.ok(SportProductResponse.from(catalogService.updateProduct(id, request)));
     }
 
     @DeleteMapping("/{id}")
