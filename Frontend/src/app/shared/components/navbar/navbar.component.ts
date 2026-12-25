@@ -19,6 +19,11 @@ export class NavbarComponent {
       case '/admin/imports': return 'Nhập kho';
       case '/admin/users': return 'Nhân viên';
       case '/admin/reports': return 'Báo cáo';
+      case '/seller/dashboard': return 'Tổng quan bán hàng';
+      case '/seller/pos': return 'Bán hàng tại quầy';
+      case '/seller/orders': return 'Đơn online';
+      case '/seller/products': return 'Tra cứu tồn kho';
+      case '/seller/customers': return 'Khách hàng';
       default: return 'Tổng quan';
     }
   }

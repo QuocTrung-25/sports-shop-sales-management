@@ -197,6 +197,12 @@ Ví dụ tạo sản phẩm:
 }
 ```
 
+## Salespoint integration
+
+Backend keeps `products` and `product_variants` as the canonical catalog because the existing Admin, Buyer and Seller flows depend on numeric product/variant IDs, per-size SKU and optional variant pricing. `SalespointCatalogAdapter` synchronizes each active variant to a Salespoint `SportCatalogItem` and stores its Salespoint identifier in `product_variants.salespoint_product_id`.
+
+The `inventory` table remains the stock source of truth. It includes the variant key and low-stock threshold used by current Admin and Seller APIs; Salespoint `UniqueInventory` is not used for stock reads or writes. Orders and user accounts also remain on the application's existing `orders`/`order_items` and `users` models. Salespoint 8.0.0's `OrderManagement` and `UserAccountManagement` are not activated because those would require wider changes to the current JWT security flow, schemas and order lifecycle.
+
 ## Database
 
 `database/sport_store.sql` là schema chuẩn: các ID chính và khóa ngoại đều dùng số tự tăng/số nguyên; sản phẩm nằm trong `products`, số lượng tồn trong `inventory`. Hibernate dùng `ddl-auto=none` để không tự thay đổi schema hoặc dữ liệu.

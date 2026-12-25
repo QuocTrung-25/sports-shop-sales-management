@@ -1,6 +1,7 @@
 package com.sportstore;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -12,21 +13,30 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sportstore.catalog.ProductVariant;
 import com.sportstore.catalog.ProductVariantRepository;
+import com.sportstore.catalog.CatalogService;
+import com.sportstore.catalog.Sport;
 import com.sportstore.catalog.SportCatalog;
 import com.sportstore.catalog.SportCatalogItem;
+import com.sportstore.catalog.SportRepository;
 import com.sportstore.catalog.SportProduct;
 import com.sportstore.config.ApiException;
 import com.sportstore.inventory.InventoryImportService;
 import com.sportstore.inventory.InventoryService;
+import com.sportstore.order.OrderChannel;
+import com.sportstore.order.OrderRepository;
+import com.sportstore.order.OrderStatus;
+import com.sportstore.order.PaymentMethod;
+import com.sportstore.order.StoreOrder;
+import com.sportstore.order.StoreOrderItem;
+import com.sportstore.user.UserAccount;
+import com.sportstore.user.UserAccountRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.salespointframework.catalog.Product.ProductIdentifier;
-import org.salespointframework.inventory.UniqueInventory;
-import org.salespointframework.inventory.UniqueInventoryItem;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -54,23 +64,86 @@ class AdminIntegrationTest {
     private ProductVariantRepository variantRepository;
 
     @Autowired
+    private SportRepository sportRepository;
+
+    @Autowired
+    private CatalogService catalogService;
+
+    @Autowired
+    private UserAccountRepository userRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
     private InventoryService inventoryService;
 
     @Autowired
     private SportCatalog sportCatalog;
 
     @Autowired
-    private UniqueInventory<UniqueInventoryItem> uniqueInventory;
+    private OrderRepository orderRepository;
 
     private String adminToken;
     private String sellerToken;
+    private String customerToken;
 
     @BeforeEach
     void setupTokens() throws Exception {
+        ensureSport("Running");
+        ensureSport("Gym");
+        ensureTestUser("admin", "ROLE_ADMIN", "admin@integration.test", "Test Admin");
+        ensureTestUser("seller", "ROLE_SELLER", "seller@integration.test", "Test Seller");
+        ensureTestUser("buyer", "ROLE_CUSTOMER", "buyer@integration.test", "Test Buyer");
+        ensureBaseProduct();
         if (adminToken == null) {
             adminToken = loginAndGetToken("admin", "123456");
             sellerToken = loginAndGetToken("seller", "123456");
+            customerToken = loginAndGetToken("buyer", "123456");
         }
+    }
+
+    private void ensureSport(String name) {
+        if (sportRepository.findByNameIgnoreCase(name).isEmpty()) {
+            Sport sport = new Sport();
+            sport.setName(name);
+            sportRepository.save(sport);
+        }
+    }
+
+    private void ensureTestUser(String username, String role, String email, String fullName) {
+        if (userRepository.findByUsername(username).isPresent()) return;
+        UserAccount user = new UserAccount();
+        user.setUsername(username);
+        user.setEmail(email);
+        user.setFullName(fullName);
+        user.setPasswordHash(passwordEncoder.encode("123456"));
+        user.setRole(role);
+        user.setEnabled(true);
+        userRepository.save(user);
+    }
+
+    private void ensureBaseProduct() {
+        if (variantRepository.count() >= 2) return;
+        SportProduct product = new SportProduct();
+        product.setName("Integration fixture shoes");
+        product.setType("EQUIPMENT");
+        product.setSport("Running");
+        product.setBrand("Fixture");
+        product.setBasePrice(BigDecimal.valueOf(1000));
+        product.setVariants(new ArrayList<>(List.of(
+                fixtureVariant("FIXTURE-RUN-40", "40"),
+                fixtureVariant("FIXTURE-RUN-41", "41"))));
+        catalogService.createProduct(product);
+    }
+
+    private ProductVariant fixtureVariant(String sku, String size) {
+        ProductVariant variant = new ProductVariant();
+        variant.setSku(sku);
+        variant.setSizeLabel(size);
+        variant.setPriceOverride(BigDecimal.valueOf(1000));
+        variant.setStock(20);
+        return variant;
     }
 
     private String loginAndGetToken(String username, String password) throws Exception {
@@ -84,12 +157,33 @@ class AdminIntegrationTest {
         return json.get("token").asText();
     }
 
-    private int readSalespointStock(ProductVariant variant) {
-        assertThat(variant.getSalespointProductId()).isNotBlank();
-        UniqueInventoryItem item = uniqueInventory
-                .findByProductIdentifier(ProductIdentifier.of(variant.getSalespointProductId()))
-                .orElseThrow();
-        return item.getQuantity().getAmount().intValue();
+    private int readStock(ProductVariant variant) {
+        return inventoryService.getStock(variant.getId());
+    }
+
+    private StoreOrder createPendingOnlineOrder(ProductVariant variant, int quantity) {
+        LocalDateTime now = LocalDateTime.now();
+        StoreOrder order = new StoreOrder();
+        order.setOrderCode("ONLINE-TEST-" + System.nanoTime());
+        order.setChannel(OrderChannel.ONLINE);
+        order.setRecipientName("Online Test Customer");
+        order.setRecipientPhone("09000000000");
+        order.setPaymentMethod(PaymentMethod.COD);
+        order.setStatus(OrderStatus.PENDING);
+        BigDecimal subtotal = BigDecimal.valueOf(1000L * quantity);
+        order.setSubtotalAmount(subtotal);
+        order.setDiscountAmount(BigDecimal.ZERO);
+        order.setTotalAmount(subtotal);
+        order.setCreatedAt(now);
+        order.setUpdatedAt(now);
+        StoreOrderItem item = new StoreOrderItem();
+        item.setVariantId(variant.getId());
+        item.setProductName(variant.getProductName());
+        item.setSizeLabel(variant.getSizeLabel());
+        item.setQuantity(quantity);
+        item.setUnitPrice(BigDecimal.valueOf(1000));
+        order.addItem(item);
+        return orderRepository.saveAndFlush(order);
     }
 
     @Test
@@ -99,8 +193,8 @@ class AdminIntegrationTest {
         String payload = """
                 {
                   "name": "Giày Test Pro",
-                  "type": "Giày",
-                  "sport": "Chạy bộ",
+                  "type": "EQUIPMENT",
+                  "sport": "Running",
                   "brand": "SportX",
                   "basePrice": 500000,
                   "variants": [
@@ -125,14 +219,18 @@ class AdminIntegrationTest {
         Long variant1Id = v1.getId();
         Long variant2Id = v2.getId();
 
-        // Verify Salespoint Catalog & UniqueInventory entries were created
-        SportCatalogItem spItem1 = sportCatalog.findBySkuIgnoreCase(sku1).orElseThrow();
-        assertThat(spItem1.getName()).contains("Giày Test Pro");
-        assertThat(spItem1.getCategories().toList()).contains("Giày", "Chạy bộ", "SportX");
-        assertThat(readSalespointStock(v1)).isEqualTo(10);
-        assertThat(readSalespointStock(v2)).isEqualTo(5);
+        // Verify that the canonical variant is projected to Salespoint's Product/Catalog.
+        SportCatalogItem salespointItem = sportCatalog.findBySkuIgnoreCase(sku1).orElseThrow();
+        assertThat(salespointItem.getName()).contains("Giày Test Pro");
+        assertThat(salespointItem.getCategories().toList()).contains("EQUIPMENT", "Running", "SportX");
+        assertThat(salespointItem.getPrice().getNumber().numberValue(BigDecimal.class))
+                .isEqualByComparingTo(BigDecimal.valueOf(500000));
+        assertThat(variantRepository.findBySku(sku1).orElseThrow().getSalespointProductId())
+                .isEqualTo(salespointItem.getId().toString());
+        assertThat(readStock(v1)).isEqualTo(10);
+        assertThat(readStock(v2)).isEqualTo(5);
 
-        // Update product preserving variant IDs and syncing Salespoint Catalog + UniqueInventory
+        // Update product while preserving variant IDs and syncing inventory.
         created.setName("Giày Test Pro V2");
         created.getVariants().get(0).setStock(15);
 
@@ -148,14 +246,17 @@ class AdminIntegrationTest {
         SportProduct updated = objectMapper.readValue(updateRes.getResponse().getContentAsString(), SportProduct.class);
         assertThat(updated.getVariants().get(0).getId()).isEqualTo(variant1Id);
         assertThat(updated.getVariants().get(1).getId()).isEqualTo(variant2Id);
-        assertThat(sportCatalog.findById(ProductIdentifier.of(v1.getSalespointProductId())).orElseThrow().getName())
+        assertThat(sportCatalog.findBySkuIgnoreCase(sku1).orElseThrow().getName())
                 .contains("Giày Test Pro V2");
-        assertThat(readSalespointStock(updated.getVariants().get(0))).isEqualTo(15);
+        assertThat(readStock(updated.getVariants().get(0))).isEqualTo(15);
 
         // Deactivate product (DELETE -> active=false -> 204, then GET -> 404)
         mockMvc.perform(delete("/api/products/" + created.getId())
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isNoContent());
+
+        assertThat(sportCatalog.findBySkuIgnoreCase(sku1)).isEmpty();
+        assertThat(sportCatalog.findBySkuIgnoreCase(sku2)).isEmpty();
 
         mockMvc.perform(get("/api/products/" + created.getId()))
                 .andExpect(status().isNotFound());
@@ -167,7 +268,7 @@ class AdminIntegrationTest {
         String validPayload = """
                 {
                   "name": "Áo Test SKU",
-                  "type": "Áo",
+                  "type": "CLOTHING",
                   "sport": "Gym",
                   "brand": "Flex",
                   "basePrice": 200000,
@@ -214,17 +315,17 @@ class AdminIntegrationTest {
         // Deducting more than available stock via Seller backend service -> 409
         assertThatThrownBy(() -> inventoryService.deductStock(existing.getId(), 999, "TEST_OVER_DEDUCT"))
                 .isInstanceOf(ApiException.class);
-        assertThat(readSalespointStock(existing)).isEqualTo(5);
+        assertThat(readStock(existing)).isEqualTo(5);
     }
 
     @Test
-    void importMultipleVariants_updatesSalespointInventory_andRollbackOnInvalidLine() throws Exception {
+    void importMultipleVariants_updatesInventory_andRollbackOnInvalidLine() throws Exception {
         List<ProductVariant> all = variantRepository.findAll();
         assertThat(all.size()).isGreaterThanOrEqualTo(2);
         ProductVariant v1 = all.get(0);
         ProductVariant v2 = all.get(1);
-        int initial1 = readSalespointStock(v1);
-        int initial2 = readSalespointStock(v2);
+        int initial1 = readStock(v1);
+        int initial2 = readStock(v2);
 
         // Valid multi-item import
         String reqId = "REQ-" + System.nanoTime();
@@ -245,8 +346,8 @@ class AdminIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.totalCost").value(900000));
 
-        assertThat(readSalespointStock(v1)).isEqualTo(initial1 + 3);
-        assertThat(readSalespointStock(v2)).isEqualTo(initial2 + 4);
+        assertThat(readStock(v1)).isEqualTo(initial1 + 3);
+        assertThat(readStock(v2)).isEqualTo(initial2 + 4);
         assertThat(inventoryService.getVariantInventory(v1.getId()).getStock()).isEqualTo(initial1 + 3);
 
         // Idempotency: re-sending same requestId must return 409 and NOT add stock again
@@ -256,7 +357,7 @@ class AdminIntegrationTest {
                         .content(objectMapper.writeValueAsString(validImport)))
                 .andExpect(status().isConflict());
 
-        assertThat(readSalespointStock(v1)).isEqualTo(initial1 + 3);
+        assertThat(readStock(v1)).isEqualTo(initial1 + 3);
 
         // Invalid second line (non-existent variantId) -> entire transaction rolls back!
         var failingImport = new InventoryImportService.ImportRequest(
@@ -276,13 +377,13 @@ class AdminIntegrationTest {
                 .andExpect(status().isNotFound());
 
         // Stock of v1 in Salespoint UniqueInventory must remain unchanged after rollback
-        assertThat(readSalespointStock(v1)).isEqualTo(initial1 + 3);
+        assertThat(readStock(v1)).isEqualTo(initial1 + 3);
     }
 
     @Test
-    void concurrentStockUpdates_inSalespointInventory_preserveExactTotal() throws Exception {
+    void concurrentStockUpdates_preserveExactTotal() throws Exception {
         ProductVariant target = variantRepository.findAll().get(0);
-        int startStock = readSalespointStock(target);
+        int startStock = readStock(target);
 
         int threads = 4;
         ExecutorService pool = Executors.newFixedThreadPool(threads);
@@ -297,8 +398,137 @@ class AdminIntegrationTest {
         }
         pool.shutdown();
 
-        int finalStock = readSalespointStock(target);
+        int finalStock = readStock(target);
         assertThat(finalStock).isEqualTo(startStock + threads * 5);
+    }
+
+    @Test
+    void sellerPosCheckout_deductsStockAndIsIdempotent() throws Exception {
+        ProductVariant variant = variantRepository.findBySku("FIXTURE-RUN-40").orElseThrow();
+        int initialStock = inventoryService.getStock(variant.getId());
+        String key = "pos-test-" + System.nanoTime();
+        String payload = """
+                { "customerId": null, "items": [{ "variantId": %d, "quantity": 2 }],
+                  "discountAmount": 0, "paymentMethod": "CASH", "paymentConfirmed": true }
+                """.formatted(variant.getId());
+
+        mockMvc.perform(post("/api/orders/pos")
+                        .header("Authorization", "Bearer " + sellerToken)
+                        .header("Idempotency-Key", key + "-unpaid")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload.replace("true", "false")))
+                .andExpect(status().is(402));
+        assertThat(inventoryService.getStock(variant.getId())).isEqualTo(initialStock);
+
+        mockMvc.perform(post("/api/orders/pos")
+                        .header("Authorization", "Bearer " + sellerToken)
+                        .header("Idempotency-Key", key + "-insufficient")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload.replace("\"quantity\": 2", "\"quantity\": " + (initialStock + 1))))
+                .andExpect(status().isConflict());
+        assertThat(inventoryService.getStock(variant.getId())).isEqualTo(initialStock);
+
+        MvcResult first = mockMvc.perform(post("/api/orders/pos")
+                        .header("Authorization", "Bearer " + sellerToken)
+                        .header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.channel").value("POS"))
+                .andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andReturn();
+        long orderId = objectMapper.readTree(first.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(post("/api/orders/pos")
+                        .header("Authorization", "Bearer " + sellerToken)
+                        .header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(orderId));
+
+        assertThat(inventoryService.getStock(variant.getId())).isEqualTo(initialStock - 2);
+        mockMvc.perform(get("/api/orders").param("channel", "POS").param("status", "COMPLETED")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + orderId + ")]").isNotEmpty());
+    }
+
+    @Test
+    void sellerOnlineOrderActions_deductRestoreAndRejectStockOnce() throws Exception {
+        ProductVariant variant = variantRepository.findBySku("FIXTURE-RUN-40").orElseThrow();
+        int initialStock = inventoryService.getStock(variant.getId());
+        StoreOrder order = createPendingOnlineOrder(variant, 2);
+
+        mockMvc.perform(post("/api/orders/" + order.getId() + "/confirm")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CONFIRMED"));
+        assertThat(inventoryService.getStock(variant.getId())).isEqualTo(initialStock - 2);
+
+        mockMvc.perform(post("/api/orders/" + order.getId() + "/complete")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
+        assertThat(inventoryService.getStock(variant.getId())).isEqualTo(initialStock - 2);
+
+        StoreOrder rejected = createPendingOnlineOrder(variant, 1);
+        mockMvc.perform(post("/api/orders/" + rejected.getId() + "/reject")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+        assertThat(inventoryService.getStock(variant.getId())).isEqualTo(initialStock - 2);
+
+        StoreOrder cancelled = createPendingOnlineOrder(variant, 1);
+        mockMvc.perform(post("/api/orders/" + cancelled.getId() + "/confirm")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/orders/" + cancelled.getId() + "/cancel")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+        assertThat(inventoryService.getStock(variant.getId())).isEqualTo(initialStock - 2);
+    }
+
+    @Test
+    void twoSellersConfirmingSameOrderOnlyDeductStockOnce() throws Exception {
+        ProductVariant variant = variantRepository.findBySku("FIXTURE-RUN-40").orElseThrow();
+        int initialStock = inventoryService.getStock(variant.getId());
+        StoreOrder order = createPendingOnlineOrder(variant, 2);
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        Callable<Integer> confirm = () -> mockMvc.perform(post("/api/orders/" + order.getId() + "/confirm")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andReturn().getResponse().getStatus();
+        List<Future<Integer>> results = pool.invokeAll(List.of(confirm, confirm));
+        pool.shutdown();
+
+        List<Integer> statuses = List.of(results.get(0).get(), results.get(1).get());
+        assertThat(statuses).containsExactlyInAnyOrder(200, 409);
+        assertThat(inventoryService.getStock(variant.getId())).isEqualTo(initialStock - 2);
+        assertThat(orderRepository.findById(order.getId()).orElseThrow().getStatus())
+                .isEqualTo(OrderStatus.CONFIRMED);
+    }
+
+    @Test
+    void sellerCanReadProductStockButCannotMutateAdminInventoryOrAccessBuyerProtectedApis() throws Exception {
+        ProductVariant variant = variantRepository.findBySku("FIXTURE-RUN-40").orElseThrow();
+
+        mockMvc.perform(get("/api/products").header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/inventory").header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(put("/api/inventory/" + variant.getId())
+                        .header("Authorization", "Bearer " + sellerToken)
+                        .param("stock", "999"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/inventory-imports").header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/orders").header("Authorization", "Bearer " + customerToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/customers").header("Authorization", "Bearer " + customerToken))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -315,8 +545,8 @@ class AdminIntegrationTest {
         // Admin creates new seller account
         String username = "staff_" + System.nanoTime();
         String createBody = """
-                { "username": "%s", "password": "password123", "role": "ROLE_SELLER" }
-                """.formatted(username);
+                { "username": "%s", "email": "%s@example.test", "fullName": "Test Staff", "password": "password123", "role": "ROLE_SELLER" }
+                """.formatted(username, username);
 
         MvcResult createdRes = mockMvc.perform(post("/api/admin/users")
                         .header("Authorization", "Bearer " + adminToken)

@@ -1,1 +1,217 @@
-<!-- TODO: Bổ sung giao diện giỏ hàng và thanh toán. -->
+<section class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 seller-no-print">
+    <div>
+      <p class="text-uppercase text-primary fw-semibold mb-1">Điểm bán hàng</p>
+      <h1 class="h3 mb-1">Bán hàng tại quầy</h1>
+      <p class="text-secondary mb-0">Chọn biến thể còn hàng, xác nhận thanh toán để tạo hóa đơn.</p>
+    </div>
+    <a class="btn btn-outline-primary" routerLink="/seller/orders">Đơn online cần xử lý</a>
+  </div>
+
+  @if (error()) {
+    <div class="alert alert-danger" role="alert">{{ error() }}</div>
+  }
+  @if (success()) {
+    <div class="alert alert-success" role="status">{{ success() }}</div>
+  }
+
+  <div class="row g-4 align-items-start seller-no-print">
+    <div class="col-xl-7">
+      <div class="card">
+        <div class="card-body">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+              <h2 class="h5 mb-1">Sản phẩm</h2>
+              <span class="small text-secondary">{{ filteredProducts().length }} sản phẩm đang kinh doanh</span>
+            </div>
+            <div class="input-group" style="max-width: 420px">
+              <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
+              <input class="form-control" type="search" placeholder="Tên, SKU, môn thể thao..."
+                     [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)"
+                     aria-label="Tìm sản phẩm theo tên, SKU hoặc môn thể thao">
+            </div>
+          </div>
+
+          @if (loading()) {
+            <div class="text-center py-5" role="status"><span class="spinner-border spinner-border-sm me-2"></span>Đang tải sản phẩm...</div>
+          } @else {
+            <div class="row g-3">
+              @for (product of filteredProducts(); track product.id) {
+                <div class="col-md-6">
+                  <article class="h-100 border rounded-3 p-3 bg-white">
+                    <div class="d-flex justify-content-between gap-3 mb-2">
+                      <div>
+                        <h3 class="h6 mb-1">{{ product.name }}</h3>
+                        <div class="small text-secondary">{{ product.sport }} · {{ product.brand }}</div>
+                      </div>
+                      <span class="badge text-bg-light align-self-start">{{ product.type }}</span>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                      @for (variant of (product.variants ?? []); track variant.id) {
+                        <button type="button" class="btn btn-sm"
+                                [class.btn-outline-primary]="variant.stock > 0"
+                                [class.btn-outline-secondary]="variant.stock <= 0"
+                                [disabled]="variant.stock <= 0 || variant.id == null"
+                                [title]="variant.sku + ' · còn ' + variant.stock"
+                                (click)="addToCart(product, variant)">
+                          {{ variant.sizeLabel }} · {{ price(product, variant) | currency:'VND':'symbol':'1.0-0' }}
+                          <span class="ms-1">({{ variant.stock }})</span>
+                        </button>
+                      } @empty {
+                        <span class="small text-secondary">Sản phẩm chưa có biến thể.</span>
+                      }
+                    </div>
+                  </article>
+                </div>
+              } @empty {
+                <div class="col-12 text-center text-secondary py-5">Không tìm thấy sản phẩm phù hợp.</div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-5">
+      <div class="card mb-3">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+              <h2 class="h5 mb-1">Khách hàng</h2>
+              <span class="small text-secondary">Có thể thanh toán cho khách lẻ</span>
+            </div>
+            @if (selectedCustomer()) {
+              <button class="btn btn-sm btn-outline-secondary" type="button" (click)="clearCustomer()">Bỏ chọn</button>
+            }
+          </div>
+
+          @if (selectedCustomer(); as customer) {
+            <div class="rounded-3 bg-light p-3">
+              <strong>{{ customer.name }}</strong>
+              <div class="small text-secondary">{{ customer.phone }} · Hạng {{ customer.tier || 'STANDARD' }}</div>
+            </div>
+          } @else {
+            <div class="input-group mb-2">
+              <input class="form-control" type="search" placeholder="Tìm theo tên hoặc số điện thoại"
+                     [ngModel]="customerQuery()" (ngModelChange)="customerQuery.set($event)"
+                     (keyup.enter)="searchCustomers()">
+              <button type="button" class="btn btn-outline-primary" [disabled]="loadingCustomers()" (click)="searchCustomers()">Tìm</button>
+            </div>
+            @if (loadingCustomers()) {
+              <div class="small text-secondary py-2">Đang tìm khách hàng...</div>
+            }
+            @if (customers().length > 0) {
+              <div class="list-group mb-2">
+                @for (customer of customers(); track customer.id) {
+                  <button class="list-group-item list-group-item-action text-start" type="button" (click)="selectCustomer(customer)">
+                    <strong>{{ customer.name }}</strong><span class="small text-secondary ms-2">{{ customer.phone }}</span>
+                  </button>
+                }
+              </div>
+            }
+            <button class="btn btn-sm btn-outline-primary" type="button" (click)="showCustomerForm.set(!showCustomerForm())">
+              {{ showCustomerForm() ? 'Đóng biểu mẫu' : 'Tạo nhanh khách hàng' }}
+            </button>
+            @if (showCustomerForm()) {
+              <div class="row g-2 mt-1">
+                <div class="col-12"><input class="form-control" [(ngModel)]="customerForm.name" placeholder="Họ tên *" aria-label="Họ tên khách hàng"></div>
+                <div class="col-md-6"><input class="form-control" [(ngModel)]="customerForm.phone" placeholder="Số điện thoại *" aria-label="Số điện thoại khách hàng"></div>
+                <div class="col-md-6"><input class="form-control" [(ngModel)]="customerForm.address" placeholder="Địa chỉ" aria-label="Địa chỉ khách hàng"></div>
+                <div class="col-12"><button class="btn btn-sm btn-primary" type="button" (click)="createCustomer()">Lưu và chọn khách</button></div>
+              </div>
+            }
+          }
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 mb-0">Giỏ hàng</h2>
+            <span class="badge text-bg-dark">{{ totalQuantity() }} món</span>
+          </div>
+          @if (cart().length === 0) {
+            <div class="text-center text-secondary py-4">Chọn size sản phẩm để thêm vào đơn.</div>
+          } @else {
+            <div class="table-responsive">
+              <table class="table table-sm align-middle">
+                <thead><tr><th>Sản phẩm</th><th style="width: 92px">SL</th><th class="text-end">Thành tiền</th><th></th></tr></thead>
+                <tbody>
+                  @for (line of cart(); track line.variantId) {
+                    <tr>
+                      <td><strong>{{ line.productName }}</strong><div class="small text-secondary">{{ line.sku }} · size {{ line.sizeLabel }} · tồn {{ line.stock }}</div></td>
+                      <td><input class="form-control form-control-sm" type="number" min="1" [max]="line.stock" [ngModel]="line.quantity" (ngModelChange)="changeQuantity(line.variantId, $event)" [attr.aria-label]="'Số lượng ' + line.productName"></td>
+                      <td class="text-end text-nowrap">{{ line.unitPrice * line.quantity | currency:'VND':'symbol':'1.0-0' }}</td>
+                      <td><button class="btn btn-sm btn-outline-danger" type="button" (click)="removeFromCart(line.variantId)" [attr.aria-label]="'Xóa ' + line.productName"><i class="bi bi-trash"></i></button></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+
+          <div class="row g-2 align-items-end mt-2">
+            <div class="col-sm-6">
+              <label for="pos-discount" class="form-label">Giảm giá (₫)</label>
+              <input id="pos-discount" class="form-control" type="number" min="0" [max]="subtotal()" step="1000"
+                     [ngModel]="discountAmount()" (ngModelChange)="setDiscount($event)">
+            </div>
+            <div class="col-sm-6">
+              <label for="pos-payment" class="form-label">Thanh toán</label>
+              <select id="pos-payment" class="form-select" [(ngModel)]="paymentMethod">
+                <option value="CASH">Tiền mặt</option>
+                <option value="TRANSFER">Chuyển khoản</option>
+              </select>
+            </div>
+          </div>
+          <div class="border-top mt-3 pt-3">
+            <div class="d-flex justify-content-between small mb-2"><span>Tạm tính</span><strong>{{ subtotal() | currency:'VND':'symbol':'1.0-0' }}</strong></div>
+            <div class="d-flex justify-content-between small mb-2"><span>Giảm giá</span><strong>-{{ discountAmount() | currency:'VND':'symbol':'1.0-0' }}</strong></div>
+            <div class="d-flex justify-content-between fs-5"><strong>Khách cần trả</strong><strong>{{ total() | currency:'VND':'symbol':'1.0-0' }}</strong></div>
+          </div>
+          <button class="btn btn-primary w-100 mt-3" type="button" [disabled]="cart().length === 0 || submitting() || loading()" (click)="checkout()">
+            @if (submitting()) { <span class="spinner-border spinner-border-sm me-2"></span>Đang tạo hóa đơn... }
+            @else { Xác nhận thanh toán }
+          </button>
+          <p class="small text-secondary text-center mt-2 mb-0">Tồn kho và giá sẽ được kiểm tra lại tại máy chủ.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  @if (receipt(); as order) {
+    <div class="card mt-4 seller-receipt" id="seller-receipt">
+      <div class="card-body p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+          <div>
+            <p class="text-uppercase text-secondary fw-bold small mb-1">SportHub · Hóa đơn bán lẻ</p>
+            <h2 class="h4 mb-1">Thanh toán thành công</h2>
+            <div class="text-secondary">Mã đơn: <strong>{{ order.orderCode }}</strong></div>
+          </div>
+          <button type="button" class="btn btn-outline-primary seller-no-print" (click)="printReceipt()"><i class="bi bi-printer me-1"></i>In hóa đơn</button>
+        </div>
+        <div class="row g-3 mb-3">
+          <div class="col-sm-6"><span class="small text-secondary">Khách hàng</span><div class="fw-semibold">{{ order.recipientName }}</div></div>
+          <div class="col-sm-6"><span class="small text-secondary">Số điện thoại</span><div class="fw-semibold">{{ order.recipientPhone || 'Khách lẻ' }}</div></div>
+          <div class="col-sm-6"><span class="small text-secondary">Thời gian</span><div>{{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</div></div>
+          <div class="col-sm-6"><span class="small text-secondary">Thanh toán</span><div>{{ order.paymentMethod === 'CASH' ? 'Tiền mặt' : 'Chuyển khoản' }}</div></div>
+        </div>
+        <div class="table-responsive">
+          <table class="table align-middle">
+            <thead><tr><th>Sản phẩm</th><th class="text-end">SL</th><th class="text-end">Đơn giá</th><th class="text-end">Thành tiền</th></tr></thead>
+            <tbody>
+              @for (item of order.items; track item.variantId) {
+                <tr><td>{{ item.productName }} · size {{ item.sizeLabel }}</td><td class="text-end">{{ item.quantity }}</td><td class="text-end">{{ item.unitPrice | currency:'VND':'symbol':'1.0-0' }}</td><td class="text-end">{{ item.lineTotal | currency:'VND':'symbol':'1.0-0' }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="ms-auto" style="max-width: 360px">
+          <div class="d-flex justify-content-between"><span>Tạm tính</span><span>{{ order.subtotalAmount | currency:'VND':'symbol':'1.0-0' }}</span></div>
+          <div class="d-flex justify-content-between"><span>Giảm giá</span><span>-{{ order.discountAmount | currency:'VND':'symbol':'1.0-0' }}</span></div>
+          <div class="d-flex justify-content-between fs-5 border-top mt-2 pt-2"><strong>Tổng thanh toán</strong><strong>{{ order.totalAmount | currency:'VND':'symbol':'1.0-0' }}</strong></div>
+        </div>
+      </div>
+    </div>
+  }
+</section>

@@ -29,6 +29,19 @@
     </a>
   </nav>
 
+  <div class="admin-nav-label mt-4">BÁN HÀNG</div>
+  <nav class="admin-nav">
+    <a routerLink="/seller/dashboard" [class.active]="isActive('/seller/dashboard')" [attr.aria-current]="isActive('/seller/dashboard') ? 'page' : null">
+      <i class="bi bi-grid"></i><span>Tổng quan seller</span>
+    </a>
+    <a routerLink="/seller/pos" [class.active]="isActive('/seller/pos')" [attr.aria-current]="isActive('/seller/pos') ? 'page' : null">
+      <i class="bi bi-cart-check"></i><span>Bán tại quầy</span>
+    </a>
+    <a routerLink="/seller/orders" [class.active]="isActive('/seller/orders')" [attr.aria-current]="isActive('/seller/orders') ? 'page' : null">
+      <i class="bi bi-receipt"></i><span>Đơn online</span>
+    </a>
+  </nav>
+
   <div class="admin-sidebar-user">
     <span class="admin-avatar">{{ (auth.getUsername() || 'AD').slice(0, 2).toUpperCase() }}</span>
     <span class="admin-user-copy">

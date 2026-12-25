@@ -25,6 +25,7 @@ public class CatalogService {
     private final ProductVariantRepository variants;
     private final SportRepository sports;
     private final InventoryRepository inventory;
+    private final SalespointCatalogAdapter salespointCatalog;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -32,11 +33,13 @@ public class CatalogService {
     public CatalogService(SportProductRepository products,
                           ProductVariantRepository variants,
                           SportRepository sports,
-                          InventoryRepository inventory) {
+                          InventoryRepository inventory,
+                          SalespointCatalogAdapter salespointCatalog) {
         this.products = products;
         this.variants = variants;
         this.sports = sports;
         this.inventory = inventory;
+        this.salespointCatalog = salespointCatalog;
     }
 
     @Transactional(readOnly = true)
@@ -100,7 +103,9 @@ public class CatalogService {
         SportProduct saved = products.saveAndFlush(product);
         for (ProductVariant variant : saved.getVariants()) {
             saveStock(variant, variant.getStock());
+            salespointCatalog.synchronize(variant);
         }
+        products.saveAndFlush(saved);
         enrichProductStocks(saved);
         return saved;
     }
@@ -159,6 +164,7 @@ public class CatalogService {
                 throw new ApiException(HttpStatus.CONFLICT,
                         "Không thể xóa biến thể (SKU: " + removed.getSku() + ") vì đã được đơn hàng hoặc phiếu nhập tham chiếu.");
             }
+            salespointCatalog.remove(removed);
             inventory.deleteByVariant_Id(removed.getId());
             existing.getVariants().remove(removed);
         }
@@ -166,7 +172,9 @@ public class CatalogService {
         SportProduct saved = products.saveAndFlush(existing);
         for (ProductVariant variant : saved.getVariants()) {
             saveStock(variant, variant.getStock());
+            salespointCatalog.synchronize(variant);
         }
+        products.saveAndFlush(saved);
         enrichProductStocks(saved);
         return saved;
     }
@@ -175,6 +183,7 @@ public class CatalogService {
     public void deactivateProduct(Long id) {
         SportProduct product = products.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy sản phẩm với ID: " + id));
+        product.getVariants().forEach(salespointCatalog::remove);
         product.setActive(false);
     }
 

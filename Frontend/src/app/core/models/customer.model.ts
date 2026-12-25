@@ -5,5 +5,6 @@ export interface Customer {
   email?: string;
   address?: string;
   tier?: string;
+  totalSpent?: number;
   userId?: number;
 }

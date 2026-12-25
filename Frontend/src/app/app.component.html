@@ -1,11 +1,13 @@
-<div class="app-shell" [class.app-shell-admin]="auth.getRole() === 'ROLE_ADMIN'">
-  @if (auth.getRole() === 'ROLE_ADMIN') {
+<div class="app-shell" [class.app-shell-admin]="auth.getRole() === 'ROLE_ADMIN' && !isSellerArea">
+  @if (auth.getRole() === 'ROLE_ADMIN' && !isSellerArea) {
     <app-sidebar />
   }
 
   <div class="app-main-area">
-    <app-navbar />
-    <main class="app-main-content">
+    @if (!isSellerArea) {
+      <app-navbar />
+    }
+    <main class="app-main-content" [class.app-main-content-seller]="isSellerArea">
       <router-outlet />
     </main>
   </div>
