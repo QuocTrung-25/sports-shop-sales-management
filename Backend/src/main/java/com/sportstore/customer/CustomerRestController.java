@@ -2,6 +2,7 @@ package com.sportstore.customer;
 
 import java.util.List;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,9 +30,20 @@ public class CustomerRestController {
 
     @PostMapping
     public ResponseEntity<Customer> create(@RequestBody Customer request) {
+        String name = request.getName() == null ? "" : request.getName().strip();
+        String phone = request.getPhone() == null ? "" : request.getPhone().strip();
+        if (name.isEmpty() || name.length() > 150 || phone.isEmpty() || phone.length() > 20) {
+            return ResponseEntity.badRequest().build();
+        }
+        request.setName(name);
+        request.setPhone(phone);
         request.setId(null);
         request.setUserId(null);
         if (request.getTier() == null || request.getTier().isBlank()) request.setTier("STANDARD");
-        return ResponseEntity.status(HttpStatus.CREATED).body(customers.save(request));
+        try {
+            return ResponseEntity.status(HttpStatus.CREATED).body(customers.save(request));
+        } catch (DataIntegrityViolationException exception) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).build();
+        }
     }
 }

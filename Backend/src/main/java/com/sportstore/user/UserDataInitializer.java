@@ -1,30 +1,38 @@
 package com.sportstore.user;
 
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+import com.sportstore.user.UserManagementService.Registration;
 
 @Component
+@ConditionalOnProperty(name = "sportstore.seed-demo", havingValue = "true")
 public class UserDataInitializer {
 
     @Bean
-    CommandLineRunner seedUsers(UserAccountRepository users) {
+    CommandLineRunner seedUsers(UserAccountRepository users, PasswordEncoder encoder,
+                                UserManagementService userManagement) {
         return args -> {
-            BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
-            seed(users, encoder, "admin", "123456", "ROLE_ADMIN");
-            seed(users, encoder, "seller", "123456", "ROLE_SELLER");
-            seed(users, encoder, "customer", "123456", "ROLE_CUSTOMER");
+            seed(users, encoder, "admin", "123456", AccountRole.ROLE_ADMIN);
+            seed(users, encoder, "seller", "123456", AccountRole.ROLE_SELLER);
+            if (users.findByUsername("customer").isEmpty()) {
+                userManagement.registerCustomer(new Registration("customer", "123456", "customer@example.invalid",
+                        "Khách hàng mẫu", "0000000000"));
+            }
         };
     }
 
-    private void seed(UserAccountRepository users, BCryptPasswordEncoder encoder,
-                      String username, String password, String role) {
+    private void seed(UserAccountRepository users, PasswordEncoder encoder,
+                      String username, String password, AccountRole role) {
         if (users.findByUsername(username).isPresent()) return;
         UserAccount user = new UserAccount();
         user.setUsername(username);
+        user.setEmail(username + "@example.invalid");
+        user.setFullName(username);
         user.setPasswordHash(encoder.encode(password));
-        user.setRole(role);
+        user.setRole(role.name());
         users.save(user);
     }
 }

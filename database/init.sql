@@ -1,3 +1,4 @@
+-- Schema nguyên mẫu dùng ID số. Backend hiện tại dùng database/sport_store.sql.
 CREATE DATABASE IF NOT EXISTS sport_store CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE sport_store;
 
