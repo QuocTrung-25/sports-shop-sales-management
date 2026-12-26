@@ -1,0 +1,62 @@
+<app-navbar />
+<main class="container py-4">
+  <h1 class="h3 mb-4">Quản lý tài khoản</h1>
+  <div class="row g-4">
+    <section class="col-lg-4">
+      <div class="card card-body">
+        <h2 class="h5 mb-3">Tạo tài khoản</h2>
+        @if (formError()) { <div class="alert alert-danger" role="alert">{{ formError() }}</div> }
+        @if (created()) { <div class="alert alert-success" role="status">{{ created() }}</div> }
+        <form [formGroup]="form" (ngSubmit)="submit()">
+          <label class="form-label" for="account-role">Vai trò</label>
+          <select id="account-role" class="form-select mb-3" formControlName="role">
+            @for (role of roles; track role) { <option [value]="role">{{ roleLabels[role] }}</option> }
+          </select>
+          <label class="form-label" for="account-name">Họ và tên</label>
+          <input id="account-name" class="form-control mb-3" formControlName="fullName">
+          <label class="form-label" for="account-email">Email</label>
+          <input id="account-email" class="form-control mb-3" type="email" formControlName="email">
+          <label class="form-label" for="account-phone">Số điện thoại @if (!isBuyer) { <span>(tùy chọn)</span> }</label>
+          <input id="account-phone" class="form-control mb-3" type="tel" formControlName="phone">
+          <label class="form-label" for="account-username">Tên đăng nhập</label>
+          <input id="account-username" class="form-control mb-3" formControlName="username" autocomplete="off">
+          <label class="form-label" for="account-password">Mật khẩu</label>
+          <input id="account-password" class="form-control" type="password" formControlName="password"
+                 autocomplete="new-password" aria-describedby="account-password-hint">
+          <div id="account-password-hint" class="form-text mb-3">Tối thiểu {{ minimumPasswordLength }} ký tự.</div>
+          <button class="btn btn-primary" type="submit" [disabled]="!canSubmit">
+            {{ submitting() ? 'Đang tạo…' : 'Tạo tài khoản' }}
+          </button>
+        </form>
+      </div>
+    </section>
+    <section class="col-lg-8">
+      <h2 class="h5 mb-3">Danh sách tài khoản</h2>
+      @if (loading()) {
+        <p role="status">Đang tải tài khoản…</p>
+      } @else if (listError()) {
+        <p class="alert alert-danger" role="alert">{{ listError() }}</p>
+      } @else {
+        <div class="table-responsive">
+          <table class="table table-hover align-middle">
+            <thead><tr><th>Tài khoản</th><th>Vai trò</th><th>Trạng thái</th></tr></thead>
+            <tbody>
+              @for (user of users(); track user.id) {
+                <tr>
+                  <td>
+                    <div class="fw-semibold">{{ user.fullName }}</div>
+                    <div class="text-body-secondary small">{{ user.username }} · {{ user.email }}</div>
+                  </td>
+                  <td>{{ roleLabels[user.role] }}</td>
+                  <td>{{ user.enabled ? 'Hoạt động' : 'Đã khóa' }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="3" class="text-body-secondary">Chưa có tài khoản.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  </div>
+</main>

@@ -2,15 +2,24 @@
   <div class="card shadow-sm border-0" style="width: 420px">
     <div class="card-body p-4">
       <h1 class="h4 mb-3">Đăng nhập</h1>
-      @if (error()) { <div class="alert alert-danger">{{ error() }}</div> }
+      @if (registrationCompleted) {
+        <div class="alert alert-success" role="status">Đăng ký thành công. Vui lòng đăng nhập bằng tài khoản vừa tạo.</div>
+      } @else if (passwordChanged) {
+        <div class="alert alert-success" role="status">Đổi mật khẩu thành công. Vui lòng đăng nhập lại.</div>
+      }
+      @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
       <form [formGroup]="form" (ngSubmit)="submit()">
-        <label class="form-label">Tài khoản</label>
-        <input class="form-control mb-3" formControlName="username" autocomplete="username">
-        <label class="form-label">Mật khẩu</label>
-        <input type="password" class="form-control mb-3" formControlName="password" autocomplete="current-password">
-        <button class="btn btn-primary w-100" [disabled]="form.invalid">Đăng nhập</button>
+        <label for="login-username" class="form-label">Tên đăng nhập</label>
+        <input id="login-username" class="form-control mb-3" formControlName="username" autocomplete="username">
+        <label for="login-password" class="form-label">Mật khẩu</label>
+        <input id="login-password" type="password" class="form-control mb-3" formControlName="password" autocomplete="current-password">
+        <button type="submit" class="btn btn-primary w-100" [disabled]="form.invalid || submitting()">
+          {{ submitting() ? 'Đang đăng nhập…' : 'Đăng nhập' }}
+        </button>
       </form>
-      <p class="text-center mt-3 mb-0">Chưa có tài khoản? <a routerLink="/register">Đăng ký</a></p>
+      <p class="text-center mt-3 mb-0">Chưa có tài khoản?
+        <a routerLink="/register">Đăng ký</a>
+      </p>
     </div>
   </div>
 </section>

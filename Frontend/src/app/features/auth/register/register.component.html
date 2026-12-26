@@ -2,15 +2,39 @@
   <div class="card shadow-sm border-0" style="width: 460px">
     <div class="card-body p-4">
       <h1 class="h4 mb-3">Đăng ký khách hàng</h1>
-      @if (error()) { <div class="alert alert-danger">{{ error() }}</div> }
+      @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
       <form [formGroup]="form" (ngSubmit)="submit()">
-        <input class="form-control mb-2" formControlName="fullName" placeholder="Họ và tên">
-        <input class="form-control mb-2" formControlName="phone" placeholder="Số điện thoại">
-        <input class="form-control mb-2" formControlName="username" placeholder="Tên đăng nhập">
-        <input type="password" class="form-control mb-3" formControlName="password" placeholder="Mật khẩu">
-        <button class="btn btn-primary w-100" [disabled]="form.invalid">Tạo tài khoản</button>
+        <label for="register-name" class="form-label">Họ và tên</label>
+        <input id="register-name" class="form-control mb-3" formControlName="fullName" autocomplete="name">
+        <label for="register-phone" class="form-label">Số điện thoại</label>
+        <input id="register-phone" type="tel" class="form-control mb-3" formControlName="phone" autocomplete="tel">
+        <label for="register-email" class="form-label">Email</label>
+        <input id="register-email" type="email" class="form-control mb-3" formControlName="email" autocomplete="email">
+        <label for="register-username" class="form-label">Tên đăng nhập</label>
+        <input id="register-username" class="form-control" formControlName="username" autocomplete="username">
+        <div class="form-text mb-3">Tối thiểu 4 ký tự.</div>
+        <label for="register-password" class="form-label">Mật khẩu</label>
+        <input id="register-password" type="password" class="form-control" formControlName="password"
+               autocomplete="new-password" (input)="passwordMismatch.set(false)">
+        <div class="form-text mb-3">Tối thiểu 6 ký tự.</div>
+        <div class="mb-3">
+          <label for="register-confirm-password" class="form-label">Nhập lại mật khẩu</label>
+          <input id="register-confirm-password" type="password" class="form-control" formControlName="confirmPassword"
+                 autocomplete="new-password" (input)="passwordMismatch.set(false)"
+                 [class.is-invalid]="passwordMismatch()"
+                 [attr.aria-invalid]="passwordMismatch() || null"
+                 [attr.aria-describedby]="passwordMismatch() ? 'register-password-confirmation-error' : null">
+          @if (passwordMismatch()) {
+            <div id="register-password-confirmation-error" class="invalid-feedback" role="alert">Mật khẩu nhập lại không khớp.</div>
+          }
+        </div>
+        <button type="submit" class="btn btn-primary w-100" [disabled]="form.invalid || submitting()">
+          {{ submitting() ? 'Đang tạo tài khoản…' : 'Tạo tài khoản' }}
+        </button>
       </form>
-      <p class="text-center mt-3 mb-0"><a routerLink="/login">Quay lại đăng nhập</a></p>
+      <p class="text-center mt-3 mb-0">
+        <a routerLink="/login">Quay lại đăng nhập</a>
+      </p>
     </div>
   </div>
 </section>
