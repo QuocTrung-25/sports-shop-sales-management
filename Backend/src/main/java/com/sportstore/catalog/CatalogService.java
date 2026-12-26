@@ -4,12 +4,16 @@ import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 import com.sportstore.config.ApiException;
 import com.sportstore.inventory.Inventory;
 import com.sportstore.inventory.InventoryRepository;
+import com.sportstore.inventory.InventoryService;
+import com.sportstore.reporting.ReportingPeriodResolver;
+import com.sportstore.reporting.ReportingPeriodResolver.DateRange;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.http.HttpStatus;
@@ -26,6 +30,10 @@ public class CatalogService {
     private final SportRepository sports;
     private final InventoryRepository inventory;
     private final SalespointCatalogAdapter salespointCatalog;
+    private final InventoryService inventoryService;
+    private final SalespointCatalogSyncService salespointCatalogSync;
+    private final ProductSalesRepository productSales;
+    private final ReportingPeriodResolver periodResolver;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -34,12 +42,20 @@ public class CatalogService {
                           ProductVariantRepository variants,
                           SportRepository sports,
                           InventoryRepository inventory,
-                          SalespointCatalogAdapter salespointCatalog) {
+                          SalespointCatalogAdapter salespointCatalog,
+                          InventoryService inventoryService,
+                          SalespointCatalogSyncService salespointCatalogSync,
+                          ProductSalesRepository productSales,
+                          ReportingPeriodResolver periodResolver) {
         this.products = products;
         this.variants = variants;
         this.sports = sports;
         this.inventory = inventory;
         this.salespointCatalog = salespointCatalog;
+        this.inventoryService = inventoryService;
+        this.salespointCatalogSync = salespointCatalogSync;
+        this.productSales = productSales;
+        this.periodResolver = periodResolver;
     }
 
     @Transactional(readOnly = true)
@@ -49,6 +65,21 @@ public class CatalogService {
 
     @Transactional(readOnly = true)
     public List<SportProduct> searchProducts(String name, String type, String sport, String brand, String size, boolean includeInactive) {
+        return searchProducts(name, type, sport, brand, size, includeInactive, null, null, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<SportProduct> searchProducts(
+            String name,
+            String type,
+            String sport,
+            String brand,
+            String size,
+            boolean includeInactive,
+            String sort,
+            String period,
+            java.time.LocalDate from,
+            java.time.LocalDate to) {
         List<SportProduct> matched = products.findAll().stream()
                 .filter(p -> includeInactive || p.isActive())
                 .filter(p -> matches(p.getName(), name))
@@ -59,7 +90,18 @@ public class CatalogService {
                         .anyMatch(v -> v.getSizeLabel() != null && v.getSizeLabel().equalsIgnoreCase(size)))
                 .toList();
         matched.forEach(this::enrichProductStocks);
-        return matched;
+        if (sort == null || sort.isBlank()) return matched;
+        if (!"best_selling".equalsIgnoreCase(sort.trim())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Kiểu sắp xếp sản phẩm không hợp lệ.");
+        }
+
+        DateRange range = periodResolver.resolve(period, from, to);
+        Map<Long, Long> soldByProduct = productSales.getCompletedSalesByProduct(range.from(), range.to());
+        matched.forEach(product -> product.setQuantitySold(soldByProduct.getOrDefault(product.getId(), 0L)));
+        return matched.stream()
+                .sorted(java.util.Comparator.comparingLong(SportProduct::getQuantitySold).reversed()
+                        .thenComparing(SportProduct::getName, String.CASE_INSENSITIVE_ORDER))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -80,30 +122,22 @@ public class CatalogService {
         product.setSportRecord(resolveSport(request.getSport()));
         product.setActive(true);
 
-        Set<String> seenSkus = new HashSet<>();
-        if (request.getVariants() != null) {
-            for (ProductVariant incoming : request.getVariants()) {
-                validateVariantFields(incoming);
-                String sku = incoming.getSku().trim();
-                if (!seenSkus.add(sku.toLowerCase())) {
-                    throw new ApiException(HttpStatus.CONFLICT, "SKU bị trùng trong danh sách biến thể: " + sku);
-                }
-                if (variants.findBySkuIgnoreCase(sku).isPresent()) {
-                    throw new ApiException(HttpStatus.CONFLICT, "SKU đã tồn tại: " + sku);
-                }
-
-                ProductVariant variant = new ProductVariant();
-                copyVariantFields(incoming, variant);
-                variant.setSalespointProductId(null);
-                variant.setProduct(product);
-                product.getVariants().add(variant);
-            }
-        }
-
         SportProduct saved = products.saveAndFlush(product);
+        Set<String> generatedSkus = new HashSet<>();
+        List<ProductVariant> incomingVariants = request.getVariants() != null ? request.getVariants() : List.of();
+        for (ProductVariant incoming : incomingVariants) {
+            validateVariantFields(incoming);
+            ProductVariant variant = new ProductVariant();
+            copyVariantFields(incoming, variant);
+            variant.setSku(generateSku(saved.getId(), incoming.getSizeLabel(), generatedSkus));
+            variant.setSalespointProductId(null);
+            variant.setProduct(saved);
+            saved.getVariants().add(variant);
+        }
+        products.flush();
         for (ProductVariant variant : saved.getVariants()) {
+            salespointCatalogSync.synchronize(saved, variant);
             saveStock(variant, variant.getStock());
-            salespointCatalog.synchronize(variant);
         }
         products.saveAndFlush(saved);
         enrichProductStocks(saved);
@@ -112,7 +146,7 @@ public class CatalogService {
 
     @Transactional
     public SportProduct updateProduct(Long id, SportProduct request) {
-        SportProduct existing = products.findById(id)
+        SportProduct existing = products.findByIdForUpdate(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy sản phẩm với ID: " + id));
         validateProductFields(request);
         copyProductFields(request, existing);
@@ -124,32 +158,19 @@ public class CatalogService {
         }
 
         List<ProductVariant> incomingList = request.getVariants() != null ? request.getVariants() : List.of();
-        Set<String> seenSkus = new HashSet<>();
+        Set<String> generatedSkus = new HashSet<>();
         Set<Long> retainedIds = new HashSet<>();
 
         for (ProductVariant incoming : incomingList) {
             validateVariantFields(incoming);
-            String sku = incoming.getSku().trim();
-            if (!seenSkus.add(sku.toLowerCase())) {
-                throw new ApiException(HttpStatus.CONFLICT, "SKU bị trùng trong danh sách biến thể: " + sku);
-            }
-
             ProductVariant target = incoming.getId() != null ? existingById.get(incoming.getId()) : null;
             if (target != null) {
-                variants.findBySkuIgnoreCase(sku).ifPresent(other -> {
-                    if (!other.getId().equals(target.getId())) {
-                        throw new ApiException(HttpStatus.CONFLICT, "SKU đã tồn tại: " + sku);
-                    }
-                });
                 copyVariantFields(incoming, target);
-                saveStock(target, incoming.getStock());
                 retainedIds.add(target.getId());
             } else {
-                if (variants.findBySkuIgnoreCase(sku).isPresent()) {
-                    throw new ApiException(HttpStatus.CONFLICT, "SKU đã tồn tại: " + sku);
-                }
                 ProductVariant created = new ProductVariant();
                 copyVariantFields(incoming, created);
+                created.setSku(generateSku(id, incoming.getSizeLabel(), generatedSkus));
                 created.setSalespointProductId(null);
                 created.setProduct(existing);
                 existing.getVariants().add(created);
@@ -171,8 +192,8 @@ public class CatalogService {
 
         SportProduct saved = products.saveAndFlush(existing);
         for (ProductVariant variant : saved.getVariants()) {
+            salespointCatalogSync.synchronize(saved, variant);
             saveStock(variant, variant.getStock());
-            salespointCatalog.synchronize(variant);
         }
         products.saveAndFlush(saved);
         enrichProductStocks(saved);
@@ -197,10 +218,7 @@ public class CatalogService {
     }
 
     private void saveStock(ProductVariant variant, int quantity) {
-        Inventory record = inventory.findByVariantIdForUpdate(variant.getId()).orElseGet(Inventory::new);
-        record.setVariant(variant);
-        record.setQuantity(quantity);
-        inventory.save(record);
+        inventoryService.setAbsoluteStock(variant.getId(), quantity, "ADMIN_PRODUCT_UPDATE");
     }
 
     private Sport resolveSport(String name) {
@@ -236,9 +254,6 @@ public class CatalogService {
     }
 
     private void validateVariantFields(ProductVariant variant) {
-        if (variant.getSku() == null || variant.getSku().isBlank()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "SKU biến thể không được để trống.");
-        }
         if (variant.getSizeLabel() == null || variant.getSizeLabel().isBlank()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Kích cỡ biến thể không được để trống.");
         }
@@ -260,10 +275,27 @@ public class CatalogService {
     }
 
     private void copyVariantFields(ProductVariant source, ProductVariant target) {
-        target.setSku(source.getSku().trim());
         target.setSizeLabel(source.getSizeLabel().trim());
         target.setPriceOverride(source.getPriceOverride());
         target.setStock(source.getStock());
+    }
+
+    private String generateSku(Long productId, String sizeLabel, Set<String> generatedSkus) {
+        String sizeToken = sizeLabel.trim().toUpperCase(Locale.ROOT)
+                .replaceAll("[^A-Z0-9._-]+", "-")
+                .replaceAll("-{2,}", "-")
+                .replaceAll("^-|-$", "");
+        if (sizeToken.isEmpty()) sizeToken = "SIZE";
+
+        String baseSku = "SP" + String.format(Locale.ROOT, "%03d", productId) + "-" + sizeToken;
+        String candidate = baseSku;
+        int suffix = 2;
+        while (generatedSkus.contains(candidate.toLowerCase(Locale.ROOT))
+                || variants.findBySkuIgnoreCase(candidate).isPresent()) {
+            candidate = baseSku + "-" + suffix++;
+        }
+        generatedSkus.add(candidate.toLowerCase(Locale.ROOT));
+        return candidate;
     }
 
     private boolean isVariantReferenced(Long variantId) {

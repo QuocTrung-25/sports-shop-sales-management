@@ -53,7 +53,7 @@ public class UserAccount {
     public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
     public String getRole() { return role; }
     public void setRole(String role) { this.role = role; }
-    public boolean isEnabled() { return active; }
+    public boolean isEnabled() { return active && legacyEnabled; }
     public void setEnabled(boolean enabled) {
         this.active = enabled;
         this.legacyEnabled = enabled;

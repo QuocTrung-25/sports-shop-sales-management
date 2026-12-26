@@ -64,26 +64,30 @@
     <button type="button" class="btn btn-sm btn-outline-primary" (click)="addVariant()">+ Thêm biến thể</button>
   </div>
 
-  <div formArrayName="variants" class="d-flex flex-column gap-2">
+  <div formArrayName="variants" class="catalog-variant-grid">
     @for (variantCtrl of variantsArray.controls; track $index) {
-      <div [formGroupName]="$index" class="row g-2 align-items-end border rounded p-2 bg-light">
-        <div class="col-md-3">
-          <label class="form-label small mb-1">SKU <span class="text-danger">*</span></label>
-          <input class="form-control form-control-sm" formControlName="sku" placeholder="SP-01-M">
+      <div [formGroupName]="$index" class="catalog-variant-card">
+        <div>
+          <label class="form-label small mb-1">SKU</label>
+          <input class="form-control form-control-sm" formControlName="sku" readonly
+            [placeholder]="variantCtrl.controls.id.value === null ? 'Hệ thống tự sinh' : ''">
+          @if (variantCtrl.controls.id.value === null) {
+            <small class="text-secondary">SKU sẽ được tạo tự động khi lưu.</small>
+          }
         </div>
-        <div class="col-md-2">
+        <div>
           <label class="form-label small mb-1">Kích cỡ <span class="text-danger">*</span></label>
           <input class="form-control form-control-sm" formControlName="sizeLabel" placeholder="M, 40...">
         </div>
-        <div class="col-md-3">
+        <div>
           <label class="form-label small mb-1">Giá riêng (tuỳ chọn)</label>
           <input type="number" min="0" class="form-control form-control-sm" formControlName="priceOverride" placeholder="Mặc định theo giá cơ bản">
         </div>
-        <div class="col-md-2">
+        <div>
           <label class="form-label small mb-1">Tồn kho</label>
           <input type="number" min="0" class="form-control form-control-sm" formControlName="stock">
         </div>
-        <div class="col-md-2 text-end">
+        <div class="text-end">
           <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="variantsArray.length <= 1" (click)="removeVariant($index)">Xóa</button>
         </div>
       </div>
@@ -91,7 +95,9 @@
   </div>
 
   <div class="mt-3 d-flex gap-2">
-    <button type="submit" class="btn btn-primary">{{ editingProduct ? 'Lưu cập nhật' : 'Thêm sản phẩm' }}</button>
+    <button type="submit" class="btn btn-primary" [disabled]="saving || form.invalid">
+      {{ saving ? 'Đang lưu...' : (editingProduct ? 'Lưu cập nhật' : 'Thêm sản phẩm') }}
+    </button>
     @if (editingProduct) {
       <button type="button" class="btn btn-outline-secondary" (click)="cancel()">Hủy</button>
     }

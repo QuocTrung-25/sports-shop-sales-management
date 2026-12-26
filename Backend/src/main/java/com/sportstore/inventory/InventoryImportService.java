@@ -2,10 +2,16 @@ package com.sportstore.inventory;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
+import com.sportstore.catalog.CatalogService;
 import com.sportstore.catalog.ProductVariant;
+import com.sportstore.catalog.Sport;
+import com.sportstore.catalog.SportProduct;
+import com.sportstore.catalog.SportRepository;
 import com.sportstore.config.ApiException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -16,11 +22,17 @@ public class InventoryImportService {
 
     private final InventoryImportRepository imports;
     private final InventoryService inventoryService;
+    private final CatalogService catalogService;
+    private final SportRepository sports;
 
     public InventoryImportService(InventoryImportRepository imports,
-                                  InventoryService inventoryService) {
+                                  InventoryService inventoryService,
+                                  CatalogService catalogService,
+                                  SportRepository sports) {
         this.imports = imports;
         this.inventoryService = inventoryService;
+        this.catalogService = catalogService;
+        this.sports = sports;
     }
 
     @Transactional(readOnly = true)
@@ -38,11 +50,20 @@ public class InventoryImportService {
         return receipt;
     }
 
+    @Transactional(readOnly = true)
+    public List<String> listSuppliers() {
+        return imports.findDistinctSupplierNames();
+    }
+
     @Transactional
     public InventoryImport createImport(
             ImportRequest request, Long createdById, String createdByName, String headerIdempotencyKey) {
-        if (request == null || request.supplier() == null || request.supplier().isBlank()) {
+        if (request == null || request.supplier() == null || request.supplier().trim().isEmpty()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Nhà cung cấp là bắt buộc.");
+        }
+        String supplier = request.supplier().trim();
+        if (supplier.length() > 200) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Tên nhà cung cấp không được dài quá 200 ký tự.");
         }
         if (request.items() == null || request.items().isEmpty()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Danh sách hàng nhập không được rỗng.");
@@ -51,6 +72,9 @@ public class InventoryImportService {
         String effectiveKey = (headerIdempotencyKey != null && !headerIdempotencyKey.isBlank())
                 ? headerIdempotencyKey.trim()
                 : (request.requestId() != null && !request.requestId().isBlank() ? request.requestId().trim() : null);
+        if (effectiveKey != null && effectiveKey.length() > 100) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Idempotency-Key không được dài quá 100 ký tự.");
+        }
 
         if (effectiveKey != null && imports.findByIdempotencyKey(effectiveKey).isPresent()) {
             throw new ApiException(HttpStatus.CONFLICT, "Phiếu nhập này đã được xử lý trước đó (trùng mã yêu cầu).");
@@ -58,7 +82,7 @@ public class InventoryImportService {
 
         InventoryImport receipt = new InventoryImport();
         receipt.setImportCode("IMP-" + Instant.now().toEpochMilli() + "-" + UUID.randomUUID().toString().substring(0, 4).toUpperCase());
-        receipt.setSupplier(request.supplier().trim());
+        receipt.setSupplier(supplier);
         receipt.setNote(request.note());
         if (createdById == null) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Không xác định được tài khoản lập phiếu.");
@@ -70,8 +94,8 @@ public class InventoryImportService {
         BigDecimal totalCost = BigDecimal.ZERO;
 
         for (ImportItemRequest itemReq : request.items()) {
-            if (itemReq.variantId() == null) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "variantId không được để trống.");
+            if (itemReq == null) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Chi tiết hàng nhập không hợp lệ.");
             }
             if (itemReq.quantity() <= 0) {
                 throw new ApiException(HttpStatus.BAD_REQUEST, "Số lượng nhập phải lớn hơn 0.");
@@ -80,11 +104,11 @@ public class InventoryImportService {
                 throw new ApiException(HttpStatus.BAD_REQUEST, "Đơn giá nhập không được âm.");
             }
 
-            ProductVariant updatedVariant = inventoryService.addStock(
-                    itemReq.variantId(),
-                    itemReq.quantity(),
-                    "IMPORT:" + receipt.getImportCode()
-            );
+            ImportMode mode = itemReq.mode() != null ? itemReq.mode() : ImportMode.EXISTING;
+            ProductVariant updatedVariant = switch (mode) {
+                case EXISTING -> addToExistingVariant(itemReq, receipt);
+                case NEW -> createNewVariant(itemReq);
+            };
 
             BigDecimal subtotal = itemReq.unitCost().multiply(BigDecimal.valueOf(itemReq.quantity()));
             totalCost = totalCost.add(subtotal);
@@ -113,6 +137,90 @@ public class InventoryImportService {
         }
     }
 
+    private ProductVariant addToExistingVariant(ImportItemRequest itemReq, InventoryImport receipt) {
+        if (itemReq.variantId() == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "variantId không được để trống ở chế độ chọn hàng có sẵn.");
+        }
+        return inventoryService.addStock(
+                itemReq.variantId(),
+                itemReq.quantity(),
+                "IMPORT:" + receipt.getImportCode());
+    }
+
+    private ProductVariant createNewVariant(ImportItemRequest itemReq) {
+        NewProductRequest details = itemReq.newProduct();
+        if (details == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Thông tin sản phẩm mới không được để trống.");
+        }
+        if (details.name() == null || details.name().trim().isEmpty() || details.name().trim().length() > 200) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Tên sản phẩm mới là bắt buộc và tối đa 200 ký tự.");
+        }
+        if (details.brand() == null || details.brand().trim().isEmpty() || details.brand().trim().length() > 100) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Thương hiệu là bắt buộc và tối đa 100 ký tự.");
+        }
+        if (details.sportId() == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Môn thể thao là bắt buộc.");
+        }
+        if (details.category() == null || details.category().isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Loại sản phẩm là bắt buộc.");
+        }
+        if (details.basePrice() == null || details.basePrice().compareTo(BigDecimal.ZERO) < 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Giá bán cơ bản không được để trống hoặc âm.");
+        }
+        if (details.sizeLabel() == null || details.sizeLabel().trim().isEmpty()
+                || details.sizeLabel().trim().length() > 30) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Kích cỡ là bắt buộc và tối đa 30 ký tự.");
+        }
+        int threshold = details.minStockThreshold() != null ? details.minStockThreshold() : 5;
+        if (threshold < 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Ngưỡng cảnh báo tồn kho không được âm.");
+        }
+
+        Sport sport = sports.findById(details.sportId())
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "Môn thể thao đã chọn không tồn tại."));
+        SportProduct product = new SportProduct();
+        product.setName(details.name().trim());
+        product.setBrand(details.brand().trim());
+        product.setSport(sport.getName());
+        product.setType(details.category().trim().toUpperCase(Locale.ROOT));
+        product.setBasePrice(details.basePrice());
+
+        ProductVariant variant = new ProductVariant();
+        variant.setSizeLabel(details.sizeLabel().trim());
+        variant.setPriceOverride(details.priceOverride());
+        variant.setStock(itemReq.quantity());
+        product.setVariants(new ArrayList<>(List.of(variant)));
+
+        SportProduct createdProduct = catalogService.createProduct(product);
+        ProductVariant createdVariant = createdProduct.getVariants().get(0);
+        inventoryService.setMinStockThreshold(createdVariant.getId(), threshold);
+        return inventoryService.getVariantInventory(createdVariant.getId());
+    }
+
+    public enum ImportMode {
+        EXISTING, NEW
+    }
+
     public record ImportRequest(String supplier, String note, String requestId, List<ImportItemRequest> items) {}
-    public record ImportItemRequest(Long variantId, int quantity, BigDecimal unitCost) {}
+
+    public record ImportItemRequest(
+            Long variantId,
+            int quantity,
+            BigDecimal unitCost,
+            ImportMode mode,
+            NewProductRequest newProduct) {
+        public ImportItemRequest(Long variantId, int quantity, BigDecimal unitCost) {
+            this(variantId, quantity, unitCost, ImportMode.EXISTING, null);
+        }
+    }
+
+    public record NewProductRequest(
+            String name,
+            String brand,
+            Long sportId,
+            String category,
+            BigDecimal basePrice,
+            String sizeLabel,
+            BigDecimal priceOverride,
+            Integer minStockThreshold) {}
 }

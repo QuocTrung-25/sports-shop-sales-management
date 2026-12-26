@@ -23,7 +23,15 @@
         <div class="row g-3 mb-3">
           <div class="col-md-6">
             <label class="form-label">Nhà cung cấp <span class="text-danger">*</span></label>
-            <input class="form-control" formControlName="supplier" placeholder="VD: Sport Supplier Co.">
+            <input class="form-control" formControlName="supplier" list="supplierOptions" placeholder="Chọn hoặc nhập nhà cung cấp mới">
+            <datalist id="supplierOptions">
+              @for (supplier of suppliers(); track supplier) {
+                <option [value]="supplier"></option>
+              }
+            </datalist>
+            @if (supplierError()) {
+              <small class="text-danger">{{ supplierError() }}</small>
+            }
           </div>
           <div class="col-md-6">
             <label class="form-label">Ghi chú</label>
@@ -35,31 +43,101 @@
           <h3 class="h6 mb-0">Chi tiết hàng nhập</h3>
           <button type="button" class="btn btn-sm btn-outline-primary" (click)="addImportLine()">+ Thêm dòng nhập</button>
         </div>
+        @if (sportsError()) {
+          <div class="alert alert-danger py-2" role="alert">{{ sportsError() }}</div>
+        }
 
-        <div formArrayName="items" class="d-flex flex-column gap-2 mb-3">
+        <div formArrayName="items" class="d-flex flex-column gap-3 mb-3">
           @for (line of importLines.controls; track $index) {
-            <div [formGroupName]="$index" class="row g-2 align-items-end border rounded p-2 bg-light">
-              <div class="col-md-5">
-                <label class="form-label small mb-1">Biến thể (SKU · Sản phẩm · Size)</label>
-                <select class="form-select form-select-sm" formControlName="variantId">
-                  <option [ngValue]="null">-- Chọn biến thể --</option>
-                  @for (variant of variants(); track variant.id) {
-                    <option [ngValue]="variant.id">{{ variant.sku }} - {{ variant.productName }} ({{ variant.sizeLabel }}) [Tồn: {{ variant.stock }}]</option>
-                  }
-                </select>
+            <article [formGroupName]="$index" class="inventory-import-line">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div class="d-flex align-items-center gap-2">
+                  <strong class="small">Hàng #{{ $index + 1 }}</strong>
+                  <div class="btn-group btn-group-sm" role="group" [attr.aria-label]="'Chế độ dòng hàng ' + ($index + 1)">
+                    <button type="button" class="btn"
+                      [class.btn-primary]="line.controls.mode.value === 'EXISTING'"
+                      [class.btn-outline-secondary]="line.controls.mode.value !== 'EXISTING'"
+                      (click)="setLineMode($index, 'EXISTING')">Chọn có sẵn</button>
+                    <button type="button" class="btn"
+                      [class.btn-primary]="line.controls.mode.value === 'NEW'"
+                      [class.btn-outline-secondary]="line.controls.mode.value !== 'NEW'"
+                      (click)="setLineMode($index, 'NEW')">Nhập mới</button>
+                  </div>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-danger"
+                  [disabled]="importLines.length <= 1" (click)="removeImportLine($index)">Xóa dòng</button>
               </div>
-              <div class="col-md-2">
-                <label class="form-label small mb-1">Số lượng</label>
-                <input type="number" min="1" class="form-control form-control-sm" formControlName="quantity">
+
+              <div class="row g-2 align-items-end">
+                @if (line.controls.mode.value === 'EXISTING') {
+                  <div class="col-lg-6">
+                    <label class="form-label small mb-1">Biến thể (SKU · Sản phẩm · Size) <span class="text-danger">*</span></label>
+                    <select class="form-select form-select-sm" formControlName="variantId">
+                      <option [ngValue]="null">-- Chọn biến thể --</option>
+                      @for (variant of variants(); track variant.id) {
+                        <option [ngValue]="variant.id">{{ variant.sku }} - {{ variant.productName }} ({{ variant.sizeLabel }}) [Tồn: {{ variant.stock }}]</option>
+                      }
+                    </select>
+                  </div>
+                } @else {
+                  <div class="col-md-6 col-lg-4">
+                    <label class="form-label small mb-1">Tên sản phẩm <span class="text-danger">*</span></label>
+                    <input class="form-control form-control-sm" formControlName="productName" placeholder="Tên sản phẩm mới">
+                  </div>
+                  <div class="col-md-6 col-lg-4">
+                    <label class="form-label small mb-1">Thương hiệu <span class="text-danger">*</span></label>
+                    <input class="form-control form-control-sm" formControlName="brand" placeholder="Thương hiệu">
+                  </div>
+                  <div class="col-md-6 col-lg-4">
+                    <label class="form-label small mb-1">Môn thể thao <span class="text-danger">*</span></label>
+                    <select class="form-select form-select-sm" formControlName="sportId">
+                      <option [ngValue]="null">-- Chọn môn thể thao --</option>
+                      @for (sport of sports(); track sport.id) {
+                        <option [ngValue]="sport.id">{{ sport.name }}</option>
+                      }
+                    </select>
+                  </div>
+                  <div class="col-md-6 col-lg-3">
+                    <label class="form-label small mb-1">Loại <span class="text-danger">*</span></label>
+                    <select class="form-select form-select-sm" formControlName="category">
+                      <option value="">-- Chọn loại --</option>
+                      <option value="CLOTHING">Quần áo</option>
+                      <option value="BALL">Bóng</option>
+                      <option value="EQUIPMENT">Dụng cụ</option>
+                      <option value="ACCESSORY">Phụ kiện</option>
+                    </select>
+                  </div>
+                  <div class="col-md-6 col-lg-3">
+                    <label class="form-label small mb-1">Giá bán cơ bản <span class="text-danger">*</span></label>
+                    <input type="number" min="0" class="form-control form-control-sm" formControlName="basePrice">
+                  </div>
+                  <div class="col-md-6 col-lg-2">
+                    <label class="form-label small mb-1">Kích cỡ <span class="text-danger">*</span></label>
+                    <input class="form-control form-control-sm" formControlName="sizeLabel" placeholder="M, 40...">
+                  </div>
+                  <div class="col-md-6 col-lg-2">
+                    <label class="form-label small mb-1">Giá riêng</label>
+                    <input type="number" min="0" class="form-control form-control-sm" formControlName="priceOverride" placeholder="Tùy chọn">
+                  </div>
+                  <div class="col-md-6 col-lg-2">
+                    <label class="form-label small mb-1">Ngưỡng cảnh báo</label>
+                    <input type="number" min="0" class="form-control form-control-sm" formControlName="minStockThreshold">
+                  </div>
+                  <div class="col-md-6 col-lg-3">
+                    <label class="form-label small mb-1">SKU</label>
+                    <div class="form-control form-control-sm bg-white text-secondary">Hệ thống tự sinh</div>
+                  </div>
+                }
+                <div class="col-md-6 col-lg-3">
+                  <label class="form-label small mb-1">Số lượng nhập <span class="text-danger">*</span></label>
+                  <input type="number" min="1" class="form-control form-control-sm" formControlName="quantity">
+                </div>
+                <div class="col-md-6 col-lg-3">
+                  <label class="form-label small mb-1">Đơn giá nhập (VNĐ) <span class="text-danger">*</span></label>
+                  <input type="number" min="0" class="form-control form-control-sm" formControlName="unitCost">
+                </div>
               </div>
-              <div class="col-md-3">
-                <label class="form-label small mb-1">Đơn giá nhập (VNĐ)</label>
-                <input type="number" min="0" class="form-control form-control-sm" formControlName="unitCost">
-              </div>
-              <div class="col-md-2 text-end">
-                <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="importLines.length <= 1" (click)="removeImportLine($index)">Xóa dòng</button>
-              </div>
-            </div>
+            </article>
           }
         </div>
 
@@ -67,7 +145,9 @@
           <div class="fs-5 fw-bold">
             Tổng tiền nhập: <span class="text-primary">{{ calculateImportTotal() | currency:'VND':'symbol':'1.0-0' }}</span>
           </div>
-          <button type="submit" class="btn btn-primary">Lưu phiếu nhập &amp; Cộng tồn</button>
+          <button type="submit" class="btn btn-primary" [disabled]="submitting() || importForm.invalid">
+            {{ submitting() ? 'Đang lưu phiếu...' : 'Lưu phiếu nhập &amp; Cộng tồn' }}
+          </button>
         </div>
       </form>
     </div>

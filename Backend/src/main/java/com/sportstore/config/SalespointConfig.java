@@ -1,7 +1,9 @@
 package com.sportstore.config;
 
 import org.springframework.boot.autoconfigure.domain.EntityScan;
+import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.FilterType;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 
 /**
@@ -14,12 +16,22 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 @EntityScan(basePackages = {
         "com.sportstore",
         "org.salespointframework.catalog",
+        "org.salespointframework.inventory",
         "org.salespointframework.quantity",
         "org.salespointframework.support"
 })
 @EnableJpaRepositories(basePackages = {
         "com.sportstore",
-        "org.salespointframework.catalog"
+        "org.salespointframework.catalog",
+        "org.salespointframework.inventory"
 })
+@ComponentScan(
+        basePackages = "org.salespointframework.inventory",
+        useDefaultFilters = false,
+        includeFilters = @ComponentScan.Filter(
+                type = FilterType.REGEX,
+                pattern = "org\\.salespointframework\\.inventory\\.InventoryItemCreationListener"
+        )
+)
 public class SalespointConfig {
 }

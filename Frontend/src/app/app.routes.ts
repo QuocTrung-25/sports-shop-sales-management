@@ -9,6 +9,7 @@ import { CustomersComponent } from './features/customers/customers.component';
 import { AdminUsersComponent } from './features/admin/admin-users.component';
 import { InventoryImportComponent } from './features/inventory/inventory-import.component';
 import { AdminReportComponent } from './features/admin/admin-report.component';
+import { AdminOrdersComponent } from './features/admin/admin-orders.component';
 import { DashboardComponent } from './features/dashboard/dashboard.component';
 import { OrderHistoryComponent } from './features/pos/order-history/order-history.component';
 import { SellerDashboardComponent } from './features/dashboard/seller-dashboard.component';
@@ -17,13 +18,25 @@ import { SellerLayoutComponent } from './features/seller/seller-layout.component
 import { SellerProductsComponent } from './features/seller/seller-products.component';
 import { adminGuard } from './core/guards/admin.guard';
 import { sellerGuard } from './core/guards/seller.guard';
+import { customerShopGuard } from './core/guards/customer-shop.guard';
+import { inject } from '@angular/core';
+import { AuthService } from './core/services/auth.service';
 
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'shop' },
+  {
+    path: '',
+    pathMatch: 'full',
+    redirectTo: () => {
+      const role = inject(AuthService).getRole();
+      if (role === 'ROLE_ADMIN') return '/admin/dashboard';
+      if (role === 'ROLE_SELLER') return '/seller/products';
+      return '/shop';
+    }
+  },
   { path: 'login', component: LoginComponent },
   { path: 'register', loadComponent: () => import('./features/auth/register/register.component').then(m => m.RegisterComponent) },
-  { path: 'shop', component: ShopComponent },
-  { path: 'shop/product/:id', component: ProductDetailComponent },
+  { path: 'shop', component: ShopComponent, canActivate: [customerShopGuard] },
+  { path: 'shop/product/:id', component: ProductDetailComponent, canActivate: [customerShopGuard] },
   { path: 'admin/dashboard', component: DashboardComponent, canActivate: [adminGuard] },
   { path: 'admin/products', component: ProductListComponent, canActivate: [adminGuard] },
   { path: 'admin/products/new', component: ProductListComponent, canActivate: [adminGuard] },
@@ -32,6 +45,7 @@ export const routes: Routes = [
   { path: 'admin/imports', component: InventoryImportComponent, canActivate: [adminGuard] },
   { path: 'admin/users', component: AdminUsersComponent, canActivate: [adminGuard] },
   { path: 'admin/reports', component: AdminReportComponent, canActivate: [adminGuard] },
+  { path: 'admin/orders', component: AdminOrdersComponent, canActivate: [adminGuard] },
   {
     path: 'seller',
     component: SellerLayoutComponent,

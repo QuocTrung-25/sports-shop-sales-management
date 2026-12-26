@@ -10,6 +10,7 @@ export interface SportProduct {
   imageUrl?: string;
   description?: string;
   active?: boolean;
+  quantitySold?: number;
   variants?: ProductVariant[];
 }
 
