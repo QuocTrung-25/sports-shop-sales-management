@@ -31,14 +31,14 @@ public class InventoryRestController {
     }
 
     @GetMapping("/product/{productId}")
-    public ResponseEntity<List<ProductVariant>> getProductInventory(@PathVariable Long productId) {
+    public ResponseEntity<List<ProductVariant>> getProductInventory(@PathVariable String productId) {
         return products.findById(productId)
                 .map(product -> ResponseEntity.ok(product.getVariants()))
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @PutMapping("/{variantId}")
-    public ResponseEntity<ProductVariant> updateStock(@PathVariable Long variantId,
+    public ResponseEntity<ProductVariant> updateStock(@PathVariable String variantId,
                                                        @RequestParam int stock) {
         if (stock < 0) return ResponseEntity.badRequest().build();
         return variants.findById(variantId).map(variant -> {

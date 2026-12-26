@@ -3,14 +3,17 @@ package com.sportstore.catalog;
 import java.math.BigDecimal;
 
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.stereotype.Component;
 
 @Component
+@ConditionalOnProperty(name = "sportstore.seed-demo", havingValue = "true")
 public class CatalogDataInitializer {
 
     @Bean
-    CommandLineRunner seedCatalog(SportProductRepository products) {
+    CommandLineRunner seedCatalog(SportProductRepository products, SportRepository sportRepository,
+                                  BrandRepository brandRepository) {
         return args -> {
             if (products.count() > 0) return;
 
@@ -23,15 +26,17 @@ public class CatalogDataInitializer {
                 "Dây nhảy Speed", "Thảm yoga", "Bóng chuyền Sea",
                 "Áo khoác thể thao", "Giày sneaker Court"
             };
-            String[] types = {"Giày", "Áo", "Vợt", "Dụng cụ", "Giày", "Bóng", "Áo", "Quần", "Phụ kiện", "Phụ kiện", "Phụ kiện", "Bóng", "Phụ kiện", "Phụ kiện", "Phụ kiện", "Dụng cụ", "Dụng cụ", "Bóng", "Áo", "Giày"};
-            String[] sports = {"Chạy bộ", "Bóng đá", "Cầu lông", "Gym", "Cầu lông", "Bóng đá", "Chạy bộ", "Gym", "Tập luyện", "Tennis", "Gym", "Bóng rổ", "Tập luyện", "Bơi", "Bơi", "Gym", "Yoga", "Bóng chuyền", "Tập luyện", "Bóng rổ"};
+            String[] types = {"SHOES", "CLOTHING", "EQUIPMENT", "EQUIPMENT", "SHOES", "BALL", "CLOTHING", "CLOTHING", "ACCESSORY", "ACCESSORY", "ACCESSORY", "BALL", "ACCESSORY", "ACCESSORY", "ACCESSORY", "EQUIPMENT", "EQUIPMENT", "BALL", "CLOTHING", "SHOES"};
+            String[] sports = {"Bóng đá", "Bóng đá", "Cầu lông", "Gym", "Cầu lông", "Bóng đá", "Bóng đá", "Gym", "Tập luyện", "Tennis", "Gym", "Bóng rổ", "Tập luyện", "Bơi", "Bơi", "Gym", "Yoga", "Bóng chuyền", "Tập luyện", "Bóng rổ"};
             String[] brands = {"SportX", "GoalMaster", "AeroPro", "StrongFit", "Swift", "GoalMaster", "SportX", "FlexWear", "PackPro", "TennisX", "StrongFit", "UrbanBall", "Hydro", "AquaX", "AquaX", "JumpFast", "YogaX", "SeaBall", "SportX", "CourtKing"};
 
             for (int i = 0; i < names.length; i++) {
                 SportProduct product = new SportProduct();
                 product.setName(names[i]);
                 product.setType(types[i]);
-                product.setSport(sports[i]);
+                sportRepository.ensureExists(sports[i]);
+                product.assignSport(sportRepository.findByNameIgnoreCase(sports[i]).orElseThrow());
+                brandRepository.ensureExists(brands[i]);
                 product.setBrand(brands[i]);
                 product.setDescription("Sản phẩm " + names[i] + " chất lượng, phù hợp cho luyện tập và thi đấu.");
                 product.setBasePrice(BigDecimal.valueOf(350000L + i * 75000L));

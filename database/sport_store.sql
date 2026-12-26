@@ -3,6 +3,7 @@ CHARACTER SET utf8mb4
 COLLATE utf8mb4_unicode_ci;
 
 USE sport_store;
+SET NAMES utf8mb4;
 
 -- 1. Bảng Tài khoản & Phân quyền (Ánh xạ Salespoint UserAccount)
 CREATE TABLE users (
@@ -39,20 +40,31 @@ CREATE TABLE sports (
     description TEXT
 );
 
+INSERT INTO sports (name) VALUES
+    ('Bóng đá'), ('Bóng rổ'), ('Bóng chuyền'), ('Cầu lông'), ('Tennis'), ('Pickleball');
+
+CREATE TABLE brands (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL UNIQUE
+);
+
+INSERT INTO brands (name) VALUES ('NIKE'), ('ADIDAS'), ('PUMA'), ('MIZUNO'), ('ZOCKER');
+
 -- 4. Bảng Sản phẩm gốc (Ánh xạ Salespoint SportProduct)
 CREATE TABLE products (
     id VARCHAR(36) PRIMARY KEY, -- Hỗ trợ ProductIdentifier
     name VARCHAR(200) NOT NULL,
     brand VARCHAR(100) NOT NULL,
     sport_id BIGINT NOT NULL,
-    category ENUM('CLOTHING', 'BALL', 'EQUIPMENT', 'ACCESSORY') NOT NULL,
+    category ENUM('CLOTHING', 'BALL', 'EQUIPMENT', 'ACCESSORY', 'SHOES') NOT NULL,
     base_price DECIMAL(15, 2) NOT NULL,
     description TEXT,
     image_url VARCHAR(500),
     is_active BOOLEAN NOT NULL DEFAULT TRUE, -- Hỗ trợ ngừng kinh doanh (/admin/products)
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_product_sport FOREIGN KEY (sport_id) REFERENCES sports(id)
+    CONSTRAINT fk_product_sport FOREIGN KEY (sport_id) REFERENCES sports(id),
+    CONSTRAINT fk_product_brand FOREIGN KEY (brand) REFERENCES brands(name) ON UPDATE CASCADE
 );
 
 -- 5. Bảng Biến thể Kích cỡ sản phẩm (S/M/L/XL, Size 5...)
