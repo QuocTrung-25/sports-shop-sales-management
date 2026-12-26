@@ -2,11 +2,12 @@ import { Component, OnInit, signal } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { ProductVariant } from '../../core/models/sport-product.model';
 import { InventoryService } from '../../core/services/inventory.service';
+import { NavbarComponent } from '../../shared/components/navbar/navbar.component';
 
 @Component({
   selector: 'app-inventory',
   standalone: true,
-  imports: [CurrencyPipe],
+  imports: [CurrencyPipe, NavbarComponent],
   templateUrl: './inventory.component.html'
 })
 export class InventoryComponent implements OnInit {

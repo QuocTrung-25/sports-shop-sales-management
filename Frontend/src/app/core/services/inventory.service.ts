@@ -8,9 +8,9 @@ import { ProductVariant } from '../models/sport-product.model';
 export class InventoryService {
   constructor(private readonly http: HttpClient) {}
   getInventory(): Observable<ProductVariant[]> {
-    return this.http.get<ProductVariant[]>(`${environment.apiUrl}/inventory`);
+    return this.http.get<ProductVariant[]>(`${environment.apiUrl}/inventory`, { withCredentials: true });
   }
-  getProductInventory(productId: number): Observable<ProductVariant[]> {
+  getProductInventory(productId: string): Observable<ProductVariant[]> {
     return this.http.get<ProductVariant[]>(`${environment.apiUrl}/inventory/product/${productId}`);
   }
 }

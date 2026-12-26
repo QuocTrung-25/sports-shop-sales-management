@@ -1,9 +1,8 @@
 export interface Customer {
-  id?: number;
+  id?: string;
   name: string;
   phone?: string;
-  email?: string;
   address?: string;
   tier?: string;
-  userId?: number;
+  userId?: string;
 }
