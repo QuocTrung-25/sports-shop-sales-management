@@ -4,8 +4,9 @@ import { FormsModule } from '@angular/forms';
 
 import { ProductVariant, SportProduct } from '../../core/models/sport-product.model';
 import { AuthService } from '../../core/services/auth.service';
-import { InventoryService } from '../../core/services/inventory.service';
+import { InventoryService, LowStockItem } from '../../core/services/inventory.service';
 import { ProductService } from '../../core/services/product.service';
+import { NotificationService } from '../../core/services/notification.service';
 
 @Component({
   selector: 'app-inventory',
@@ -17,12 +18,16 @@ export class InventoryComponent implements OnInit {
   private readonly pageSize = 12;
 
   readonly variants = signal<ProductVariant[]>([]);
+  readonly lowStock = signal<LowStockItem[]>([]);
+  readonly inventoryLoading = signal(true);
   readonly products = signal<SportProduct[]>([]);
   readonly searchTerm = signal('');
   readonly error = signal('');
+  readonly lowStockError = signal('');
   readonly successMessage = signal('');
   readonly currentPage = signal(0);
   readonly stockDrafts = new Map<number, number>();
+  readonly updatingVariantId = signal<number | null>(null);
 
   readonly filteredVariants = computed(() => {
     const q = this.searchTerm().trim().toLowerCase();
@@ -42,7 +47,8 @@ export class InventoryComponent implements OnInit {
   constructor(
     private readonly inventory: InventoryService,
     private readonly productService: ProductService,
-    private readonly auth: AuthService
+    private readonly auth: AuthService,
+    private readonly notifications: NotificationService
   ) {}
 
   get isAdmin(): boolean {
@@ -52,9 +58,11 @@ export class InventoryComponent implements OnInit {
   ngOnInit(): void {
     this.loadInventory();
     this.loadProducts();
+    if (this.isAdmin) this.loadLowStock();
   }
 
   loadInventory(): void {
+    this.inventoryLoading.set(true);
     this.inventory.getInventory().subscribe({
       next: (items) => {
         this.variants.set(items);
@@ -64,8 +72,14 @@ export class InventoryComponent implements OnInit {
             this.stockDrafts.set(item.id, item.stock);
           }
         }
+        this.inventoryLoading.set(false);
       },
-      error: () => this.error.set('Không thể tải danh sách tồn kho.')
+      error: (err) => {
+        this.inventoryLoading.set(false);
+        const message = err?.error?.message || 'Không thể tải danh sách tồn kho.';
+        this.error.set(message);
+        this.notifications.show(message, 'danger');
+      }
     });
   }
 
@@ -73,6 +87,13 @@ export class InventoryComponent implements OnInit {
     this.productService.getProducts().subscribe({
       next: (products) => this.products.set(products),
       error: (err) => this.error.set(err?.error?.message || 'Không thể tải giá sản phẩm.')
+    });
+  }
+
+  loadLowStock(): void {
+    this.inventory.getLowStock().subscribe({
+      next: (items) => this.lowStock.set(items),
+      error: (err) => this.lowStockError.set(err?.error?.message || 'Không thể tải cảnh báo tồn kho thấp.')
     });
   }
 
@@ -105,17 +126,23 @@ export class InventoryComponent implements OnInit {
   }
 
   saveAbsoluteStock(variant: ProductVariant): void {
-    if (variant.id == null) return;
+    if (variant.id == null || this.updatingVariantId() !== null) return;
     const newStock = this.getDraftStock(variant);
     this.error.set('');
     this.successMessage.set('');
+    this.updatingVariantId.set(variant.id);
     this.inventory.updateStock(variant.id, newStock).subscribe({
       next: (updated) => {
+        this.updatingVariantId.set(null);
         this.successMessage.set(`Đã cập nhật tồn kho SKU ${updated.sku} thành ${updated.stock}.`);
+        this.notifications.show(`Đã cập nhật tồn kho SKU ${updated.sku} thành ${updated.stock}.`, 'success');
         this.loadInventory();
       },
       error: (err) => {
-        this.error.set(err?.error?.message || 'Không thể cập nhật tồn kho.');
+        this.updatingVariantId.set(null);
+        const message = err?.error?.message || 'Không thể cập nhật tồn kho.';
+        this.error.set(message);
+        this.notifications.show(message, 'danger');
       }
     });
   }

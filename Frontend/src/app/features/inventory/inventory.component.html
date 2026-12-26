@@ -14,77 +14,116 @@
     <div class="alert alert-success" role="alert">{{ successMessage() }}</div>
   }
 
-  <div class="card card-body shadow-sm mb-4">
-    <div class="row g-2 align-items-center">
-      <div class="col-md-6">
+  <div class="inventory-layout" [class.inventory-layout-admin]="isAdmin">
+    @if (isAdmin) {
+      <section class="card shadow-sm inventory-low-stock-card" aria-labelledby="low-stock-heading">
+        <div class="card-header d-flex justify-content-between align-items-center gap-2">
+          <h2 id="low-stock-heading" class="h6 mb-0">Cảnh báo sắp hết hàng</h2>
+          <span class="badge text-nowrap" [class.text-bg-danger]="lowStock().length > 0" [class.text-bg-success]="lowStock().length === 0">
+            {{ lowStock().length }} biến thể
+          </span>
+        </div>
+        @if (lowStockError()) {
+          <div class="alert alert-danger m-3 mb-0">{{ lowStockError() }}</div>
+        } @else if (lowStock().length > 0) {
+          <div class="table-responsive inventory-table-scroll">
+            <table class="table table-sm table-hover align-middle mb-0 inventory-table inventory-low-stock-table">
+              <thead><tr><th>Sản phẩm</th><th>SKU · Size</th><th class="text-end">Tồn</th><th class="text-end">Ngưỡng</th></tr></thead>
+              <tbody>
+                @for (item of lowStock(); track item.variantId) {
+                  <tr>
+                    <td><span class="inventory-truncate" [title]="item.productName">{{ item.productName }}</span></td>
+                    <td><span class="inventory-truncate" [title]="item.sku + ' · ' + item.sizeLabel">{{ item.sku }} · {{ item.sizeLabel }}</span></td>
+                    <td class="text-end"><span class="badge text-bg-danger">{{ item.quantity }}</span></td>
+                    <td class="text-end">{{ item.minStockThreshold }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="text-secondary p-3 mb-0">Không có biến thể nào dưới ngưỡng tồn tối thiểu.</p>
+        }
+      </section>
+    }
+
+    <section class="card shadow-sm inventory-main-card" aria-label="Danh sách tồn kho">
+      <div class="card-header inventory-search-header">
         <input
-          type="text"
-          class="form-control"
+          type="search"
+          class="form-control form-control-sm"
           placeholder="Tìm theo tên sản phẩm, SKU hoặc kích cỡ..."
+          aria-label="Tìm tồn kho theo tên sản phẩm, SKU hoặc kích cỡ"
           [ngModel]="searchTerm()"
           (ngModelChange)="setSearchTerm($event)">
       </div>
-    </div>
-  </div>
-
-  <div class="table-responsive mb-5">
-    <table class="table table-hover align-middle">
-      <thead class="table-dark">
-        <tr>
-          <th>SKU</th>
-          <th>Sản phẩm</th>
-          <th>Kích cỡ</th>
-          <th class="text-end">Giá</th>
-          <th class="text-end">Tồn kho</th>
-          @if (isAdmin) {
-            <th class="text-end">Cập nhật tồn tuyệt đối</th>
-          }
-        </tr>
-      </thead>
-      <tbody>
-        @for (variant of visibleVariants(); track variant.id) {
-          <tr>
-            <td class="fw-semibold">{{ variant.sku }}</td>
-            <td>{{ variant.productName || ('SP #' + variant.productId) }}</td>
-            <td><span class="badge text-bg-secondary">{{ variant.sizeLabel }}</span></td>
-            <td class="text-end">{{ getPrice(variant) | currency:'VND':'symbol':'1.0-0' }}</td>
-            <td class="text-end">
-              <span class="badge" [class.text-bg-danger]="variant.stock <= 5" [class.text-bg-success]="variant.stock > 5">
-                {{ variant.stock }}
-              </span>
-            </td>
-            @if (isAdmin) {
-              <td class="text-end">
-                <div class="d-inline-flex gap-1 align-items-center">
-                  <input
-                    type="number"
-                    min="0"
-                    class="form-control form-control-sm"
-                    style="width: 90px"
-                    [ngModel]="getDraftStock(variant)"
-                    (ngModelChange)="setDraftStock(variant.id, $event)">
-                  <button type="button" class="btn btn-sm btn-outline-primary" (click)="saveAbsoluteStock(variant)">Lưu</button>
-                </div>
-              </td>
-            }
-          </tr>
-        } @empty {
-          <tr>
-            <td [attr.colspan]="isAdmin ? 6 : 5" class="text-center text-secondary py-4">Không tìm thấy biến thể phù hợp.</td>
-          </tr>
+      @if (inventoryLoading()) {
+        <p class="text-secondary p-3 mb-0" role="status">Đang tải tồn kho...</p>
+      } @else {
+        <div class="table-responsive inventory-table-scroll">
+          <table class="table table-sm table-hover align-middle mb-0 inventory-table inventory-main-table"
+            [class.inventory-admin-table]="isAdmin">
+            <thead class="table-dark">
+              <tr>
+                <th>SKU</th>
+                <th>Sản phẩm</th>
+                <th>Kích cỡ</th>
+                <th class="text-end">Giá</th>
+                <th class="text-end">Tồn</th>
+                @if (isAdmin) {
+                  <th class="text-end">Cập nhật tồn tuyệt đối</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (variant of visibleVariants(); track variant.id) {
+                <tr>
+                  <td><span class="inventory-truncate fw-semibold" [title]="variant.sku">{{ variant.sku }}</span></td>
+                  <td><span class="inventory-truncate" [title]="variant.productName || ('SP #' + variant.productId)">{{ variant.productName || ('SP #' + variant.productId) }}</span></td>
+                  <td><span class="badge text-bg-secondary" [title]="variant.sizeLabel">{{ variant.sizeLabel }}</span></td>
+                  <td class="text-end text-nowrap">{{ getPrice(variant) | currency:'VND':'symbol':'1.0-0' }}</td>
+                  <td class="text-end">
+                    <span class="badge" [class.text-bg-danger]="variant.stock <= 5" [class.text-bg-success]="variant.stock > 5">
+                      {{ variant.stock }}
+                    </span>
+                  </td>
+                  @if (isAdmin) {
+                    <td class="text-end">
+                      <div class="d-inline-flex gap-1 align-items-center inventory-stock-update">
+                        <input
+                          type="number"
+                          min="0"
+                          class="form-control form-control-sm"
+                          [ngModel]="getDraftStock(variant)"
+                          (ngModelChange)="setDraftStock(variant.id, $event)">
+                        <button type="button" class="btn btn-sm btn-outline-primary"
+                          [disabled]="updatingVariantId() !== null" (click)="saveAbsoluteStock(variant)">
+                          {{ updatingVariantId() === variant.id ? 'Đang lưu...' : 'Lưu' }}
+                        </button>
+                      </div>
+                    </td>
+                  }
+                </tr>
+              } @empty {
+                <tr>
+                  <td [attr.colspan]="isAdmin ? 6 : 5" class="text-center text-secondary py-4">Không tìm thấy biến thể phù hợp.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (pageCount() > 1) {
+          <div class="card-footer d-flex flex-column align-items-center gap-2">
+            <span class="small text-secondary">
+              Trang {{ currentPage() + 1 }} / {{ pageCount() }} · Tối đa 12 biến thể mỗi trang
+            </span>
+            <div class="btn-group btn-group-sm" aria-label="Phân trang danh sách tồn kho">
+              <button type="button" class="btn btn-outline-secondary" [disabled]="currentPage() === 0" (click)="goToPage(currentPage() - 1)">Trước</button>
+              <button type="button" class="btn btn-outline-secondary" [disabled]="currentPage() + 1 >= pageCount()" (click)="goToPage(currentPage() + 1)">Sau</button>
+            </div>
+          </div>
         }
-      </tbody>
-    </table>
+      }
+    </section>
   </div>
-  @if (pageCount() > 1) {
-    <div class="d-flex flex-column align-items-center gap-2 mt-3">
-      <span class="small text-secondary">
-        Trang {{ currentPage() + 1 }} / {{ pageCount() }} · Tối đa 12 biến thể mỗi trang
-      </span>
-      <div class="btn-group btn-group-sm" aria-label="Phân trang danh sách tồn kho">
-        <button type="button" class="btn btn-outline-secondary" [disabled]="currentPage() === 0" (click)="goToPage(currentPage() - 1)">Trước</button>
-        <button type="button" class="btn btn-outline-secondary" [disabled]="currentPage() + 1 >= pageCount()" (click)="goToPage(currentPage() + 1)">Sau</button>
-      </div>
-    </div>
-  }
 </section>
