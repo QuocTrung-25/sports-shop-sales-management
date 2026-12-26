@@ -44,10 +44,11 @@
             <select class="form-select" formControlName="role">
               <option value="ROLE_SELLER">Nhân viên bán hàng (ROLE_SELLER)</option>
               <option value="ROLE_ADMIN">Quản trị viên (ROLE_ADMIN)</option>
-              <option value="ROLE_CUSTOMER">Khách hàng (ROLE_CUSTOMER)</option>
             </select>
           </div>
-          <button type="submit" class="btn btn-primary w-100">Tạo tài khoản</button>
+          <button type="submit" class="btn btn-primary w-100" [disabled]="creating()">
+            {{ creating() ? 'Đang tạo...' : 'Tạo tài khoản' }}
+          </button>
         </form>
       </div>
     </div>
@@ -55,7 +56,12 @@
     <div class="col-lg-7">
       <div class="card shadow-sm">
         <div class="card-header bg-dark text-white">
-          <h2 class="h6 mb-0">Danh sách tài khoản</h2>
+          <div class="d-flex justify-content-between align-items-center gap-3">
+            <h2 class="h6 mb-0">Danh sách tài khoản</h2>
+            <input class="form-control form-control-sm" style="max-width: 240px" type="search"
+              placeholder="Tìm tài khoản hoặc vai trò..." [value]="searchTerm()"
+              (input)="setSearchTerm($any($event.target).value)" aria-label="Tìm tài khoản">
+          </div>
         </div>
         <div class="table-responsive">
           <table class="table table-hover align-middle mb-0">
@@ -69,6 +75,9 @@
               </tr>
             </thead>
             <tbody>
+              @if (loading()) {
+                <tr><td colspan="5" class="text-center text-secondary py-4">Đang tải tài khoản...</td></tr>
+              } @else {
               @for (user of visibleUsers(); track user.id) {
                 <tr>
                   <td>#{{ user.id }}</td>
@@ -85,6 +94,7 @@
                       class="btn btn-sm"
                       [class.btn-outline-danger]="user.enabled"
                       [class.btn-outline-success]="!user.enabled"
+                      [disabled]="updatingUserId() !== null"
                       (click)="toggleStatus(user)">
                       {{ user.enabled ? 'Khóa' : 'Mở khóa' }}
                     </button>
@@ -92,8 +102,9 @@
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="5" class="text-center text-secondary py-4">Chưa có tài khoản nào.</td>
+                  <td colspan="5" class="text-center text-secondary py-4">Không tìm thấy tài khoản phù hợp.</td>
                 </tr>
+              }
               }
             </tbody>
           </table>
