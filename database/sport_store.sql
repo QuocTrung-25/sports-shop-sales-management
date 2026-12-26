@@ -3,6 +3,7 @@ CHARACTER SET utf8mb4
 COLLATE utf8mb4_unicode_ci;
 
 USE sport_store;
+SET NAMES utf8mb4;
 
 -- 1. Bảng Tài khoản & Phân quyền (Ánh xạ Salespoint UserAccount)
 CREATE TABLE users (
@@ -40,20 +41,30 @@ CREATE TABLE sports (
     description TEXT
 );
 
+INSERT INTO sports (name) VALUES
+    ('Bóng đá'), ('Bóng rổ'), ('Bóng chuyền'), ('Cầu lông'), ('Tennis'), ('Pickleball');
+
+CREATE TABLE brands (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL UNIQUE
+);
+INSERT INTO brands (name) VALUES ('ADIDAS'), ('JOOLA'), ('KAMITO'), ('MIZUNO'), ('NIKE'), ('PUMA'), ('WIKA'), ('ZOCKER');
+
 -- 4. Bảng Sản phẩm gốc (Ánh xạ Salespoint SportProduct)
 CREATE TABLE products (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(200) NOT NULL,
     brand VARCHAR(100) NOT NULL,
     sport_id BIGINT NOT NULL,
-    category ENUM('CLOTHING', 'BALL', 'EQUIPMENT', 'ACCESSORY') NOT NULL,
+    category ENUM('CLOTHING', 'BALL', 'EQUIPMENT', 'ACCESSORY', 'SHOES') NOT NULL,
     base_price DECIMAL(15, 2) NOT NULL,
     description TEXT,
     image_url VARCHAR(500),
     is_active BOOLEAN NOT NULL DEFAULT TRUE, -- Hỗ trợ ngừng kinh doanh (/admin/products)
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_product_sport FOREIGN KEY (sport_id) REFERENCES sports(id)
+    CONSTRAINT fk_product_sport FOREIGN KEY (sport_id) REFERENCES sports(id),
+    CONSTRAINT fk_product_brand FOREIGN KEY (brand) REFERENCES brands(name) ON UPDATE CASCADE
 );
 
 -- 5. Bảng Biến thể Kích cỡ sản phẩm (S/M/L/XL, Size 5...)
@@ -121,6 +132,7 @@ CREATE TABLE cart_items (
     cart_id BIGINT NOT NULL,
     variant_id BIGINT NOT NULL,
     quantity INT NOT NULL CHECK (quantity > 0),
+    is_selected BOOLEAN NOT NULL DEFAULT TRUE,
     CONSTRAINT fk_cart_item_cart FOREIGN KEY (cart_id) REFERENCES carts(id) ON DELETE CASCADE,
     CONSTRAINT fk_cart_item_variant FOREIGN KEY (variant_id) REFERENCES product_variants(id) ON DELETE CASCADE,
     UNIQUE KEY uk_cart_variant (cart_id, variant_id)

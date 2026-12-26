@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -41,6 +42,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -262,6 +264,74 @@ class AdminIntegrationTest {
         item.setUnitPrice(BigDecimal.valueOf(1000));
         order.addItem(item);
         return orderRepository.saveAndFlush(order);
+    }
+
+    @Test
+    void buyerSessionCartCheckoutAndSellerConfirmationShareTheSameOrder() throws Exception {
+        ProductVariant ordered = findFixtureVariant("40");
+        ProductVariant unselected = findFixtureVariant("41");
+        inventoryService.setAbsoluteStock(ordered.getId(), 10, "BUYER_TEST");
+        inventoryService.setAbsoluteStock(unselected.getId(), 10, "BUYER_TEST");
+        mockMvc.perform(get("/api/cart")).andExpect(status().isUnauthorized());
+
+        var loginToken = mockMvc.perform(get("/api/auth/csrf")).andExpect(status().isOk()).andReturn();
+        var session = (MockHttpSession) loginToken.getRequest().getSession(false);
+        JsonNode csrf = objectMapper.readTree(loginToken.getResponse().getContentAsString());
+        String login = objectMapper.writeValueAsString(new LoginPayload("buyer", "123456"));
+        mockMvc.perform(post("/api/auth/login").session(session).header("X-Auth-Mode", "session")
+                        .contentType(MediaType.APPLICATION_JSON).content(login))
+                .andExpect(status().isForbidden());
+        var signedIn = mockMvc.perform(post("/api/auth/login").session(session).header("X-Auth-Mode", "session")
+                        .header(csrf.get("headerName").asText(), csrf.get("token").asText())
+                        .contentType(MediaType.APPLICATION_JSON).content(login))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("ROLE_CUSTOMER")).andReturn();
+        session = (MockHttpSession) signedIn.getRequest().getSession(false);
+        mockMvc.perform(get("/api/cart").session(session).header("X-Expected-Account", "another-buyer"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/cart").session(session).header("Authorization", "Bearer invalid"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/cart").session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+
+        csrf = objectMapper.readTree(mockMvc.perform(get("/api/auth/csrf").session(session))
+                .andReturn().getResponse().getContentAsString());
+        String header = csrf.get("headerName").asText();
+        String token = csrf.get("token").asText();
+        mockMvc.perform(post("/api/cart/items").session(session).header(header, token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"variantId\":" + ordered.getId() + ",\"quantity\":2}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].quantity").value(2));
+        var cart = mockMvc.perform(post("/api/cart/items").session(session).header(header, token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"variantId\":" + unselected.getId() + ",\"quantity\":1}"))
+                .andExpect(status().isOk()).andReturn();
+        long uncheckedId = objectMapper.readTree(cart.getResponse().getContentAsString()).get("items").get(1).get("id").asLong();
+        mockMvc.perform(patch("/api/cart/items/" + uncheckedId).session(session).header(header, token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"selected\":false}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[1].selected").value(false));
+
+        String checkout = """
+                {"requestId":"%s","recipientName":"Buyer","recipientPhone":"0990990123",
+                 "shippingAddress":"Demo","note":"Gọi trước","paymentMethod":"TRANSFER",
+                 "items":[{"variantId":%d,"quantity":2}]}
+                """.formatted(UUID.randomUUID(), ordered.getId());
+        var placed = mockMvc.perform(post("/api/orders").session(session).header(header, token)
+                        .contentType(MediaType.APPLICATION_JSON).content(checkout))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.paymentMethod").value("TRANSFER")).andReturn();
+        long orderId = objectMapper.readTree(placed.getResponse().getContentAsString()).get("id").asLong();
+        mockMvc.perform(post("/api/orders").session(session).header(header, token)
+                        .contentType(MediaType.APPLICATION_JSON).content(checkout))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(orderId));
+        mockMvc.perform(get("/api/cart").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.items[0].id").value(uncheckedId))
+                .andExpect(jsonPath("$.items[0].selected").value(false));
+        assertThat(inventoryService.getStock(ordered.getId())).isEqualTo(10);
+
+        mockMvc.perform(post("/api/orders/" + orderId + "/confirm").header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONFIRMED"));
+        mockMvc.perform(get("/api/orders/" + orderId).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONFIRMED"));
+        assertThat(inventoryService.getStock(ordered.getId())).isEqualTo(8);
     }
 
     @Test

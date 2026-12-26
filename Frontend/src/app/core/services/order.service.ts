@@ -2,13 +2,20 @@ import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Order, OrderFilters, PosOrderRequest } from '../models/order.model';
+import { AuthService } from './auth.service';
+import { OnlineOrder, OnlineOrderRequest, Order, OrderFilters, PosOrderRequest } from '../models/order.model';
 
 @Injectable({ providedIn: 'root' })
 export class OrderService {
   private readonly url = `${environment.apiUrl}/orders`;
 
-  constructor(private readonly http: HttpClient) {}
+  constructor(private readonly http: HttpClient, private readonly auth: AuthService) {}
+
+  placeOnlineOrder(request: OnlineOrderRequest): Observable<OnlineOrder> {
+    const session = this.auth.session();
+    return this.auth.writeWithSession<OnlineOrder>('POST', '/orders', request,
+      session ? this.auth.accountHeaders(session) : undefined);
+  }
 
   search(filters: OrderFilters = {}): Observable<Order[]> {
     let params = new HttpParams();

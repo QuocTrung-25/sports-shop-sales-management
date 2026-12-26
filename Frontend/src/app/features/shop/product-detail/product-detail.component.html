@@ -1,0 +1,64 @@
+<section class="container py-5">
+  <a routerLink="/shop" class="btn btn-link px-0 mb-3">&larr; Quay lại cửa hàng</a>
+  @if (product(); as item) {
+    <div class="row g-5">
+      <div class="col-md-6"><img [src]="item.imageUrl || 'https://placehold.co/600x600'" class="img-fluid rounded shadow-sm" [alt]="item.name"></div>
+      <div class="col-md-6">
+        <div class="text-secondary">{{ item.brand }} | {{ item.sport }}</div>
+        <h1 class="h2">{{ item.name }}</h1>
+        <p class="text-secondary product-description">{{ item.description }}</p>
+        @if (price() !== null) {
+          <p class="h4 text-primary">{{ price() | currency:'VND':'symbol':'1.0-2' }}</p>
+        }
+        <h3 class="h6 mt-4">Chọn kích cỡ</h3>
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          @for (variant of variants(); track variant.id) {
+            <button type="button" class="btn" [attr.aria-pressed]="selected()?.id === variant.id"
+              [class.btn-primary]="selected()?.id === variant.id"
+              [class.btn-outline-secondary]="selected()?.id !== variant.id"
+              (click)="selectSize(variant)">
+              {{ variant.sizeLabel }} @if (variant.stock <= 0) { <span> (Hết hàng)</span> }
+            </button>
+          }
+        </div>
+        @if (selected(); as variant) {
+          @if (variant.stock <= 0) {
+            <p class="alert alert-secondary">Kích cỡ {{ variant.sizeLabel }} đã hết hàng.</p>
+          } @else if (price() === null || price()! < 0) {
+            <p class="alert alert-secondary">Kích cỡ này chưa có giá bán.</p>
+          } @else if (auth.session() && auth.getRole() !== 'ROLE_CUSTOMER') {
+            <p>Hãy dùng tài khoản khách hàng để thêm sản phẩm vào giỏ.</p>
+          } @else {
+            <p>Còn <strong>{{ variant.stock }}</strong> sản phẩm tại kích cỡ {{ variant.sizeLabel }}.</p>
+            @if (addableStock()) {
+              <label for="product-quantity" class="form-label">Số lượng</label>
+              <input id="product-quantity" type="number" min="1" step="1" [max]="addableStock()"
+                     class="form-control mb-2" [(ngModel)]="quantity">
+              @if (!validQuantity()) {
+                <p class="text-danger small mb-0">Nhập số nguyên từ 1 đến {{ addableStock() }}.</p>
+              }
+              <button type="button" class="btn btn-primary mt-2"
+                      [disabled]="cart.busy() || (!!auth.session() && !validQuantity())" (click)="addToCart()">
+                Thêm vào giỏ hàng
+              </button>
+            } @else {
+              <p>Số lượng trong giỏ đã bằng tồn kho.</p>
+            }
+          }
+        } @else {
+          <p class="alert alert-secondary">Sản phẩm chưa có biến thể để đặt hàng.</p>
+        }
+        @if (feedback()) {
+          <p class="mt-3" [class.text-success]="added()" [class.text-danger]="!added()" role="status">
+            {{ feedback() }}
+            @if (added()) { <a routerLink="/shop/cart" class="ms-2">Xem giỏ hàng</a> }
+          </p>
+        }
+      </div>
+    </div>
+  } @else if (loading()) {
+    <p role="status">Đang tải sản phẩm…</p>
+  } @else if (error()) {
+    <p class="alert alert-danger" role="alert">{{ error() }}</p>
+  }
+</section>

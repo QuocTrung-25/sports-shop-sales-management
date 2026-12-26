@@ -1,0 +1,146 @@
+<main class="container py-4">
+  <a routerLink="/shop" class="d-inline-block mb-3">&larr; Tiếp tục mua sắm</a>
+  <h1 class="h2 mb-4">Giỏ hàng</h1>
+
+  @if (placedOrder(); as order) {
+    <div class="alert alert-success" role="status">
+      Đơn <strong>{{ order.orderCode }}</strong> đã được gửi.
+      Trạng thái <strong>{{ statusLabels[order.status] }}</strong>.
+      Thanh toán <strong>{{ paymentLabels[order.paymentMethod] }}</strong>.
+      Tổng tiền <strong>{{ order.totalAmount | currency:'VND':'symbol':'1.0-2' }}</strong>.
+    </div>
+  }
+  @if (error()) { <p class="alert alert-danger" role="alert">{{ error() }}</p> }
+  @if (cart.error()) {
+    <div class="alert alert-warning" role="alert">
+      {{ cart.error() }}
+      <button type="button" class="btn btn-sm btn-outline-dark ms-2" [disabled]="cart.busy() || submitting()"
+              (click)="cart.refresh()">Tải lại giỏ</button>
+    </div>
+  }
+
+  @if (cart.busy() && !cart.ready()) {
+    <p role="status">Đang tải giỏ hàng…</p>
+  } @else if (cart.lines().length) {
+    <div class="row g-4">
+      <section class="col-lg-8" aria-label="Sản phẩm trong giỏ">
+        @if (hasStockIssues()) {
+          <p class="alert alert-warning" role="alert">Một số sản phẩm đã chọn không đủ hàng. Hãy đổi kích cỡ, giảm số lượng hoặc bỏ chọn để tiếp tục.</p>
+        }
+        <ul class="list-unstyled d-grid gap-3 mb-0">
+          @for (line of cart.lines(); track line.variantId) {
+            @let sizes = sizesFor(line);
+            <li class="cart-item card">
+              <input #selected type="checkbox" class="form-check-input mt-0 cart-item-check"
+                     [attr.aria-label]="'Chọn ' + line.productName + ' ' + line.sizeLabel"
+                     [checked]="line.selected" [disabled]="cart.busy() || submitting()"
+                     (change)="selectLine(line, selected)">
+              <a class="cart-item-image rounded" [routerLink]="['/shop/product', line.productId]"
+                 [queryParams]="{ size: line.sizeLabel }" [attr.aria-label]="line.productName">
+                @if (line.imageUrl) {
+                  <img [src]="line.imageUrl" alt="" loading="lazy">
+                } @else {
+                  <i class="bi bi-image text-secondary" aria-hidden="true"></i>
+                }
+              </a>
+              <div class="cart-item-info">
+                <a class="fw-semibold text-body text-decoration-none" [routerLink]="['/shop/product', line.productId]"
+                   [queryParams]="{ size: line.sizeLabel }">{{ line.productName }}</a>
+                @if (sizes.length) {
+                  <select #sizeSelect class="form-select form-select-sm w-auto mt-2"
+                          [attr.aria-label]="'Kích cỡ ' + line.productName"
+                          [disabled]="cart.busy() || submitting()" (change)="changeSize(line, sizeSelect)">
+                    <option [value]="line.variantId" selected>{{ line.sizeLabel }}</option>
+                    @for (variant of sizes; track variant.id) {
+                      <option [value]="variant.id" [disabled]="variant.stock < line.quantity">
+                        {{ variant.sizeLabel }}{{ variant.stock === 0 ? ' (Hết hàng)' : '' }}
+                      </option>
+                    }
+                  </select>
+                } @else {
+                  <span class="d-table badge text-bg-light mt-2">{{ line.sizeLabel }}</span>
+                }
+                <div class="fw-bold text-primary mt-2">{{ line.unitPrice | currency:'VND':'symbol':'1.0-2' }}</div>
+                @if (line.quantity > line.stock) {
+                  <div class="text-danger small">{{ line.stock > 0 ? 'Còn ' + line.stock : 'Hết hàng hoặc ngừng bán' }}</div>
+                }
+              </div>
+              <div class="cart-item-actions">
+                <div class="input-group input-group-sm cart-quantity">
+                  <button type="button" class="btn btn-outline-secondary"
+                          [attr.aria-label]="'Giảm số lượng ' + line.productName"
+                          [disabled]="cart.busy() || submitting() || line.quantity <= 1 || line.stock < 1"
+                          (click)="stepQuantity(line, -1)">−</button>
+                  <label class="visually-hidden" [for]="'quantity-' + line.variantId">Số lượng {{ line.productName }} {{ line.sizeLabel }}</label>
+                  <input #quantityInput [id]="'quantity-' + line.variantId" type="number" inputmode="numeric"
+                         min="1" step="1" [max]="line.stock" [value]="line.quantity" class="form-control text-center"
+                         [disabled]="cart.busy() || submitting() || line.stock < 1" (change)="updateQuantity(line, quantityInput)">
+                  <button type="button" class="btn btn-outline-secondary"
+                          [attr.aria-label]="'Tăng số lượng ' + line.productName"
+                          [disabled]="cart.busy() || submitting() || line.quantity >= line.stock"
+                          (click)="stepQuantity(line, 1)">+</button>
+                </div>
+                @if (line.quantity > 1) {
+                  <div class="small">Thành tiền <strong>{{ line.lineTotal | currency:'VND':'symbol':'1.0-2' }}</strong></div>
+                }
+                <button type="button" class="btn btn-sm btn-link link-danger text-decoration-none p-0" [disabled]="cart.busy() || submitting()"
+                        [attr.aria-label]="'Xóa ' + line.productName + ' ' + line.sizeLabel" (click)="remove(line)">Xóa</button>
+              </div>
+            </li>
+          }
+        </ul>
+      </section>
+
+      <section class="col-lg-4" aria-labelledby="checkout-heading">
+        <div class="card">
+          <div class="card-body">
+            <h2 id="checkout-heading" class="h5">Thông tin nhận hàng</h2>
+            <p class="d-flex justify-content-between gap-2 my-3">
+              <span>Tạm tính sản phẩm đã chọn</span>
+              <strong>{{ cart.selectedTotal() | currency:'VND':'symbol':'1.0-2' }}</strong>
+            </p>
+            @if (auth.getRole() === 'ROLE_CUSTOMER') {
+              <form [formGroup]="shipping" (ngSubmit)="submit()">
+                <fieldset [disabled]="submitting()">
+                  <label for="recipient-name" class="form-label">Họ và tên người nhận</label>
+                  <input id="recipient-name" class="form-control mb-3" autocomplete="shipping name"
+                         formControlName="recipientName" maxlength="150" required>
+                  <label for="recipient-phone" class="form-label">Số điện thoại</label>
+                  <input id="recipient-phone" type="tel" class="form-control mb-3" autocomplete="shipping tel"
+                         formControlName="recipientPhone" maxlength="20" required>
+                  <label for="shipping-address" class="form-label">Địa chỉ giao hàng</label>
+                  <textarea id="shipping-address" class="form-control mb-3" rows="3" autocomplete="shipping street-address"
+                            formControlName="shippingAddress" maxlength="255" required></textarea>
+                  <label for="shipping-note" class="form-label">Ghi chú (không bắt buộc)</label>
+                  <textarea id="shipping-note" class="form-control mb-3" rows="2" formControlName="note" maxlength="500"></textarea>
+
+                  <fieldset class="mb-3">
+                    <legend class="fs-6 fw-semibold">Phương thức thanh toán</legend>
+                    <div class="form-check mb-1">
+                      <input id="payment-cod" type="radio" class="form-check-input" formControlName="paymentMethod" value="COD">
+                      <label for="payment-cod" class="form-check-label">{{ paymentLabels.COD }}</label>
+                    </div>
+                    <div class="form-check">
+                      <input id="payment-transfer" type="radio" class="form-check-input" formControlName="paymentMethod" value="TRANSFER">
+                      <label for="payment-transfer" class="form-check-label">{{ paymentLabels.TRANSFER }}</label>
+                    </div>
+                  </fieldset>
+                </fieldset>
+                <button type="submit" class="btn btn-primary w-100"
+                        [disabled]="shipping.invalid || submitting() || cart.busy() || hasStockIssues() || !cart.selectedLines().length">
+                  {{ submitting() ? 'Đang gửi đơn…' : 'Đặt hàng' }}
+                </button>
+              </form>
+            } @else if (auth.session()) {
+              <p class="mb-0">Hãy đăng xuất và dùng tài khoản khách hàng để đặt hàng.</p>
+            } @else {
+              <a class="btn btn-primary w-100" routerLink="/login" [queryParams]="{ returnTo: '/shop/cart' }">Đăng nhập để đặt hàng</a>
+            }
+          </div>
+        </div>
+      </section>
+    </div>
+  } @else if (cart.ready() && !placedOrder()) {
+    <p class="text-secondary">Giỏ hàng của bạn đang trống.</p>
+  }
+</main>

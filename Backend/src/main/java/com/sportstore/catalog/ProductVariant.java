@@ -49,6 +49,7 @@ public class ProductVariant {
     public void setSku(String sku) { this.sku = sku; }
     public String getSizeLabel() { return sizeLabel; }
     public void setSizeLabel(String sizeLabel) { this.sizeLabel = sizeLabel; }
+    public BigDecimal salePrice() { return priceOverride == null ? product.getBasePrice() : priceOverride; }
     public BigDecimal getPriceOverride() { return priceOverride; }
     public void setPriceOverride(BigDecimal priceOverride) { this.priceOverride = priceOverride; }
     public String getSalespointProductId() { return salespointProductId; }

@@ -23,11 +23,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CatalogService {
 
-    private static final Set<String> CATEGORIES = Set.of("CLOTHING", "BALL", "EQUIPMENT", "ACCESSORY");
+    private static final Set<String> CATEGORIES = Set.of("CLOTHING", "BALL", "EQUIPMENT", "ACCESSORY", "SHOES");
 
     private final SportProductRepository products;
     private final ProductVariantRepository variants;
     private final SportRepository sports;
+    private final BrandRepository brands;
     private final InventoryRepository inventory;
     private final SalespointCatalogAdapter salespointCatalog;
     private final InventoryService inventoryService;
@@ -41,6 +42,7 @@ public class CatalogService {
     public CatalogService(SportProductRepository products,
                           ProductVariantRepository variants,
                           SportRepository sports,
+                          BrandRepository brands,
                           InventoryRepository inventory,
                           SalespointCatalogAdapter salespointCatalog,
                           InventoryService inventoryService,
@@ -50,6 +52,7 @@ public class CatalogService {
         this.products = products;
         this.variants = variants;
         this.sports = sports;
+        this.brands = brands;
         this.inventory = inventory;
         this.salespointCatalog = salespointCatalog;
         this.inventoryService = inventoryService;
@@ -65,7 +68,8 @@ public class CatalogService {
 
     @Transactional(readOnly = true)
     public List<SportProduct> searchProducts(String name, String type, String sport, String brand, String size, boolean includeInactive) {
-        return searchProducts(name, type, sport, brand, size, includeInactive, null, null, null, null);
+        return searchProducts(name, type, sport, brand == null ? List.of() : List.of(brand), size,
+                includeInactive, null, null, null, null, null, null);
     }
 
     @Transactional(readOnly = true)
@@ -73,21 +77,26 @@ public class CatalogService {
             String name,
             String type,
             String sport,
-            String brand,
+            List<String> brands,
             String size,
             boolean includeInactive,
             String sort,
             String period,
             java.time.LocalDate from,
-            java.time.LocalDate to) {
+            java.time.LocalDate to,
+            BigDecimal minPrice,
+            BigDecimal maxPrice) {
+        if ((minPrice != null && minPrice.signum() < 0) || (maxPrice != null && maxPrice.signum() < 0)
+                || (minPrice != null && maxPrice != null && minPrice.compareTo(maxPrice) > 0)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Khoảng giá không hợp lệ.");
+        }
         List<SportProduct> matched = products.findAll().stream()
                 .filter(p -> includeInactive || p.isActive())
                 .filter(p -> matches(p.getName(), name))
                 .filter(p -> matchesExact(p.getType(), type))
                 .filter(p -> matchesExact(p.getSport(), sport))
-                .filter(p -> matchesExact(p.getBrand(), brand))
-                .filter(p -> size == null || size.isBlank() || p.getVariants().stream()
-                        .anyMatch(v -> v.getSizeLabel() != null && v.getSizeLabel().equalsIgnoreCase(size)))
+                .filter(p -> brands == null || brands.isEmpty() || brands.stream().anyMatch(brand -> matchesExact(p.getBrand(), brand)))
+                .filter(p -> matchesVariant(p, size, minPrice, maxPrice))
                 .toList();
         matched.forEach(this::enrichProductStocks);
         if (sort == null || sort.isBlank()) return matched;
@@ -229,6 +238,20 @@ public class CatalogService {
                 .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "Môn thể thao không tồn tại trong danh mục."));
     }
 
+    private boolean matchesVariant(SportProduct product, String size, BigDecimal min, BigDecimal max) {
+        if ((size == null || size.isBlank()) && min == null && max == null) return true;
+        if (product.getVariants().isEmpty()) {
+            return (size == null || size.isBlank()) && matchesPrice(product.getBasePrice(), min, max);
+        }
+        return product.getVariants().stream().anyMatch(variant ->
+                matchesExact(variant.getSizeLabel(), size) && matchesPrice(variant.salePrice(), min, max));
+    }
+
+    private boolean matchesPrice(BigDecimal price, BigDecimal min, BigDecimal max) {
+        return price != null && (min == null || price.compareTo(min) >= 0)
+                && (max == null || price.compareTo(max) <= 0);
+    }
+
     private boolean matches(String value, String filter) {
         return filter == null || filter.isBlank()
                 || (value != null && value.toLowerCase().contains(filter.toLowerCase()));
@@ -268,7 +291,9 @@ public class CatalogService {
     private void copyProductFields(SportProduct source, SportProduct target) {
         target.setName(source.getName().trim());
         target.setType(source.getType().trim().toUpperCase());
-        target.setBrand(source.getBrand().trim());
+        String brand = source.getBrand().trim();
+        brands.ensureExists(brand);
+        target.setBrand(brand);
         target.setBasePrice(source.getBasePrice());
         target.setImageUrl(source.getImageUrl());
         target.setDescription(source.getDescription());

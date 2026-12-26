@@ -31,6 +31,19 @@ export interface Order {
   items: OrderItem[];
 }
 
+export type OrderPaymentMethod = 'COD' | 'TRANSFER';
+export type OnlineOrder = Omit<Order, 'paymentMethod'> & { paymentMethod: OrderPaymentMethod };
+
+export interface OnlineOrderRequest {
+  requestId: string;
+  recipientName: string;
+  recipientPhone: string;
+  shippingAddress: string;
+  note: string;
+  paymentMethod: OrderPaymentMethod;
+  items: { variantId: number; quantity: number }[];
+}
+
 export interface PosOrderItemRequest {
   variantId: number;
   quantity: number;

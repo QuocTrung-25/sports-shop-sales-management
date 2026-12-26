@@ -14,6 +14,12 @@ import org.springframework.data.repository.query.Param;
 public interface OrderRepository extends JpaRepository<StoreOrder, Long> {
 
     @EntityGraph(attributePaths = "items")
+    List<StoreOrder> findByCustomerIdAndChannelOrderByCreatedAtDescIdDesc(Long customerId, OrderChannel channel);
+
+    @EntityGraph(attributePaths = "items")
+    Optional<StoreOrder> findByIdAndCustomerIdAndChannel(Long id, Long customerId, OrderChannel channel);
+
+    @EntityGraph(attributePaths = "items")
     Optional<StoreOrder> findByOrderCode(String orderCode);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

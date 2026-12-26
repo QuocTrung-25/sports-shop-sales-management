@@ -1,6 +1,7 @@
 package com.sportstore.catalog;
 
 import java.util.List;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import org.springframework.format.annotation.DateTimeFormat;
@@ -34,7 +35,9 @@ public class CatalogRestController {
             @RequestParam(required = false) String type,
             @RequestParam(required = false) String sport,
             @RequestParam(required = false) String size,
-            @RequestParam(required = false) String brand,
+            @RequestParam(required = false) List<String> brand,
+            @RequestParam(required = false) BigDecimal minPrice,
+            @RequestParam(required = false) BigDecimal maxPrice,
             @RequestParam(required = false) String sort,
             @RequestParam(required = false) String period,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -44,7 +47,7 @@ public class CatalogRestController {
         boolean isAdmin = authentication != null && authentication.getAuthorities().stream()
                 .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
         return catalogService.searchProducts(name, type, sport, brand, size, includeInactive && isAdmin,
-                        sort, period, from, to)
+                        sort, period, from, to, minPrice, maxPrice)
                 .stream()
                 .map(SportProductResponse::from)
                 .toList();

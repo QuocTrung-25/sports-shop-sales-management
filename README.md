@@ -2,7 +2,7 @@
 
 Ứng dụng quản lý cửa hàng đồ thể thao, gồm REST API viết bằng Spring Boot và giao diện Angular. Backend đọc sản phẩm, người dùng, tồn kho, phiếu nhập và đơn hàng từ MySQL `sport_store`.
 
-> **Phân hệ Admin:** Quản lý sản phẩm/biến thể, tồn kho và nhập kho, tài khoản, dashboard và báo cáo doanh thu đã kết nối API. Các luồng Buyer/Seller không nằm trong phạm vi hoàn thiện này.
+> **Nhánh tích hợp:** Admin quản lý danh mục và tồn kho, Buyer mua hàng trực tuyến, Seller xử lý đơn chờ và bán tại quầy.
 
 ## Công nghệ
 
@@ -55,7 +55,9 @@ Chạy file duy nhất `database/sport_store.sql` bằng MySQL Workbench hoặc 
 mysql -u root -p < database/sport_store.sql
 ```
 
-File tạo schema mới, không phải migration và không nên chạy trên database đã có dữ liệu. Database hiện tại đã được chuyển sang ID số tự tăng; không cần chạy lại file này.
+File tạo schema mới, không phải migration và không nên chạy trên database đã có dữ liệu. Với database ID số đã dùng cho `feature/dev`, áp dụng lần lượt `add_shoes_category.sql`, `add_catalog_sports.sql`, `add_catalog_brands.sql` và `add_cart_item_selection.sql` trong `database/migrations`. Có thể nạp `database/demo_products.sql` để thử cửa hàng.
+
+Database UUID của nhánh Buyer cũ cần giữ ở schema riêng. Để chạy bản tích hợp song song, tạo schema ID số dưới tên khác (đổi tên trong các dòng `CREATE DATABASE` và `USE` của bản sao script), rồi trỏ `DB_URL` tới schema đó.
 
 ### 2. Cấu hình Backend
 
@@ -65,6 +67,7 @@ Backend đọc các biến môi trường:
 |---|---|---|
 | `DB_USERNAME` | `root` | Tài khoản MySQL |
 | `DB_PASSWORD` | rỗng | Mật khẩu MySQL |
+| `DB_URL` | `jdbc:mysql://localhost:3306/sport_store?useSSL=false&serverTimezone=UTC` | Địa chỉ schema tích hợp |
 
 Địa chỉ MySQL mặc định là `localhost:3306/sport_store`; API chạy ở cổng `8080`. Hibernate đặt `ddl-auto=none`; cần chạy SQL trước khi khởi động, và backend không tự thay đổi schema. Có thể cấu hình các biến môi trường trước khi chạy. Ví dụ PowerShell:
 
@@ -257,7 +260,7 @@ Gửi cùng một `POST /api/inventory-imports` hai lần với chung header `Id
 ## Bảo mật và lưu ý
 
 - Frontend có `adminGuard` và `sellerGuard` để giới hạn điều hướng giao diện. Đây **không** phải biện pháp bảo vệ API.
-- Backend xác thực JWT và phân quyền các API quản trị theo role; frontend tự gửi token trong request.
+- Angular xác thực bằng cookie phiên và CSRF; các client API dùng Bearer JWT vẫn được hỗ trợ. Xem [tài liệu Buyer](docs/buyer-api.md) để thử giỏ và đặt hàng.
 - CORS cho phép `http://localhost:4200` và `http://127.0.0.1:4200`.
 - Đổi khóa JWT mặc định và cấu hình thông tin MySQL qua biến môi trường trước khi triển khai thật.
 

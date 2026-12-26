@@ -1,27 +1,44 @@
 package com.sportstore.config;
 
-import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
-import org.springframework.security.config.Customizer;
-import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
-import org.springframework.security.config.http.SessionCreationPolicy;
+import java.util.Set;
+
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.core.annotation.Order;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.web.SecurityFilterChain;
+
+import com.sportstore.user.UserAccountRepository;
+import com.sportstore.user.AccountRole;
+import com.sportstore.user.UserAccount;
 
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
-
-    private final JwtAuthenticationFilter jwtFilter;
-
-    public SecurityConfig(JwtAuthenticationFilter jwtFilter) {
-        this.jwtFilter = jwtFilter;
-    }
 
     @Bean
     PasswordEncoder passwordEncoder() {
@@ -29,39 +46,98 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        return http
+    AuthenticationManager authenticationManager(UserAccountRepository users, PasswordEncoder encoder) {
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
+        provider.setPasswordEncoder(encoder);
+        provider.setUserDetailsService(username -> users.findByUsernameIgnoreCase(username)
+                .map(account -> User.withUsername(account.getUsername())
+                        .password(account.getPasswordHash())
+                        .authorities(account.getRole())
+                        .disabled(!account.isEnabled())
+                        .build())
+                .orElseThrow(() -> new UsernameNotFoundException(username)));
+        return new ProviderManager(provider);
+    }
+
+    @Bean
+    SecurityContextRepository securityContextRepository() {
+        return new HttpSessionSecurityContextRepository();
+    }
+
+    @Bean
+    FilterRegistrationBean<JwtAuthenticationFilter> jwtRegistration(JwtAuthenticationFilter jwt) {
+        var registration = new FilterRegistrationBean<>(jwt);
+        registration.setEnabled(false);
+        return registration;
+    }
+
+    @Bean
+    @Order(1)
+    SecurityFilterChain bearerSecurity(HttpSecurity http, JwtAuthenticationFilter jwt,
+                                       UserAccountRepository users) throws Exception {
+        http.securityMatcher(request -> {
+                    String header = request.getHeader("Authorization");
+                    return header != null && header.startsWith("Bearer ");
+                })
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(csrf -> csrf.disable())
-                .cors(Customizer.withDefaults())
-                .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .exceptionHandling(ex -> ex
-                        .authenticationEntryPoint((req, res, authEx) -> {
-                            res.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                            res.setContentType("application/json;charset=UTF-8");
-                            res.getWriter().write("{\"status\":401,\"message\":\"Chưa xác thực hoặc phiên đăng nhập đã hết hạn.\"}");
-                        })
-                        .accessDeniedHandler((req, res, deniedEx) -> {
-                            res.setStatus(HttpServletResponse.SC_FORBIDDEN);
-                            res.setContentType("application/json;charset=UTF-8");
-                            res.getWriter().write("{\"status\":403,\"message\":\"Bạn không có quyền truy cập tài nguyên này.\"}");
-                        })
-                )
-                .authorizeHttpRequests(authorize -> authorize
+                .addFilterBefore(jwt, UsernamePasswordAuthenticationFilter.class);
+        return configureAccess(http, users).build();
+    }
+
+    @Bean
+    @Order(2)
+    SecurityFilterChain browserSecurity(HttpSecurity http, SecurityContextRepository contexts,
+                                        UserAccountRepository users) throws Exception {
+        http.securityContext(context -> context.securityContextRepository(contexts))
+                .csrf(csrf -> csrf.requireCsrfProtectionMatcher(request -> {
+                    if (!CsrfFilter.DEFAULT_CSRF_MATCHER.matches(request)) return false;
+                    String path = request.getServletPath();
+                    if (path.isEmpty()) path = request.getRequestURI().substring(request.getContextPath().length());
+                    boolean credentials = path.equals("/api/auth/login") || path.equals("/api/auth/register");
+                    return !credentials || "session".equals(request.getHeader("X-Auth-Mode"));
+                }))
+                .logout(logout -> logout.logoutUrl("/api/auth/logout")
+                        .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)));
+        return configureAccess(http, users).build();
+    }
+
+    private HttpSecurity configureAccess(HttpSecurity http, UserAccountRepository users) throws Exception {
+        var buyer = activeRole(users, Set.of(AccountRole.ROLE_CUSTOMER.name()));
+        var admin = activeRole(users, Set.of(AccountRole.ROLE_ADMIN.name()));
+        var staff = activeRole(users, Set.of(AccountRole.ROLE_ADMIN.name(), AccountRole.ROLE_SELLER.name()));
+        return http.cors(Customizer.withDefaults())
+                .requestCache(cache -> cache.disable())
+                .exceptionHandling(errors -> errors.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                .authorizeHttpRequests(rules -> rules
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers("/api/auth/login", "/api/auth/register").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/products", "/api/products/**", "/api/sports").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/inventory", "/api/inventory/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/products").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/api/products/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/products/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/api/inventory/**").hasRole("ADMIN")
-                        .requestMatchers("/api/inventory-imports/**").hasRole("ADMIN")
-                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/api/orders/**").hasAnyRole("ADMIN", "SELLER")
-                        .requestMatchers("/api/customers/**", "/api/seller/**").hasAnyRole("ADMIN", "SELLER")
-                        .anyRequest().authenticated()
-                )
-                .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
-                .build();
+                        .requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/csrf").permitAll()
+                        .requestMatchers("/api/auth/session", "/api/auth/profile", "/api/auth/password").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/products", "/api/products/**", "/api/sports", "/api/brands",
+                                "/api/inventory/product/**").permitAll()
+                        .requestMatchers("/api/cart/**").access(buyer)
+                        .requestMatchers(HttpMethod.POST, "/api/orders", "/api/orders/*/payments").access(buyer)
+                        .requestMatchers(HttpMethod.PATCH, "/api/orders/*/cancel").access(buyer)
+                        .requestMatchers(HttpMethod.GET, "/api/orders/me").access(buyer)
+                        .requestMatchers(HttpMethod.GET, "/api/orders/*").authenticated()
+                        .requestMatchers("/api/admin/**", "/api/inventory-imports/**", "/api/products/**").access(admin)
+                        .requestMatchers(HttpMethod.PUT, "/api/inventory/**").access(admin)
+                        .requestMatchers("/api/orders/**", "/api/customers/**", "/api/seller/**", "/api/inventory/**").access(staff)
+                        .anyRequest().authenticated());
+    }
+
+    private static AuthorizationManager<RequestAuthorizationContext> activeRole(UserAccountRepository users,
+                                                                                Set<String> allowedRoles) {
+        return (currentAuthentication, context) -> {
+            Authentication session = currentAuthentication.get();
+            if (session == null || !session.isAuthenticated()) return new AuthorizationDecision(false);
+            String role = session.getAuthorities().stream().map(GrantedAuthority::getAuthority)
+                    .filter(allowedRoles::contains).findFirst().orElse(null);
+            boolean allowed = role != null && users.findByUsername(session.getName())
+                    .filter(UserAccount::isEnabled)
+                    .map(UserAccount::getRole)
+                    .filter(role::equals).isPresent();
+            return new AuthorizationDecision(allowed);
+        };
     }
 }

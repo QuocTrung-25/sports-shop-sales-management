@@ -9,6 +9,7 @@ import { AuthService } from '../../core/services/auth.service';
   templateUrl: './seller-layout.component.html'
 })
 export class SellerLayoutComponent {
+  error = '';
   constructor(public readonly auth: AuthService, private readonly router: Router) {}
 
   get pageTitle(): string {
@@ -23,7 +24,9 @@ export class SellerLayoutComponent {
   }
 
   logout(): void {
-    this.auth.logout();
-    this.router.navigate(['/login']);
+    this.auth.logout().subscribe({
+      next: () => this.router.navigate(['/login']),
+      error: () => { this.error = 'Không thể đăng xuất. Vui lòng thử lại.'; }
+    });
   }
 }

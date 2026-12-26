@@ -67,7 +67,7 @@ public class OrderService {
                         from != null ? from.atStartOfDay() : null,
                         to != null ? to.atTime(LocalTime.MAX) : null,
                         search)
-                .stream().map(this::toResponse).toList();
+                .stream().map(OrderService::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
@@ -366,7 +366,7 @@ public class OrderService {
         }
     }
 
-    private OrderResponse toResponse(StoreOrder order) {
+    static OrderResponse toResponse(StoreOrder order) {
         List<OrderResponse.OrderItemResponse> items = order.getItems().stream()
                 .map(item -> new OrderResponse.OrderItemResponse(
                         item.getVariantId(),

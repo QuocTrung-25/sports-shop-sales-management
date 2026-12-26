@@ -1,6 +1,14 @@
 package com.sportstore.order;
 
 import java.time.LocalDate;
+
+import static com.sportstore.user.UserManagementService.EXPECTED_ACCOUNT_HEADER;
+import static com.sportstore.user.UserManagementService.requireSessionAccount;
+
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 
 import org.springframework.format.annotation.DateTimeFormat;
@@ -21,9 +29,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class OrderRestController {
 
     private final OrderService orderService;
+    private final BuyerOrderService buyerOrders;
 
-    public OrderRestController(OrderService orderService) {
+    public OrderRestController(OrderService orderService, BuyerOrderService buyerOrders) {
         this.orderService = orderService;
+        this.buyerOrders = buyerOrders;
     }
 
     @GetMapping
@@ -37,8 +47,42 @@ public class OrderRestController {
     }
 
     @GetMapping("/{id}")
-    public OrderResponse get(@PathVariable Long id) {
+    public OrderResponse get(@PathVariable Long id, Authentication authentication) {
+        if (authentication.getAuthorities().stream().anyMatch(a -> "ROLE_CUSTOMER".equals(a.getAuthority()))) {
+            return buyerOrders.get(authentication.getName(), id);
+        }
         return orderService.getOrder(id);
+    }
+
+    @GetMapping("/me")
+    public List<OrderResponse> myOrders(Authentication authentication) {
+        return buyerOrders.list(authentication.getName());
+    }
+
+    @PostMapping
+    public ResponseEntity<OrderResponse> place(@RequestBody BuyerOrderService.Request request,
+                                                Authentication authentication,
+                                                @RequestHeader(name = EXPECTED_ACCOUNT_HEADER, required = false) String expectedAccount) {
+        String username = requireSessionAccount(authentication.getName(), expectedAccount);
+        return ResponseEntity.status(HttpStatus.CREATED).body(buyerOrders.place(username, request));
+    }
+
+    @PatchMapping("/{id}/cancel")
+    public OrderResponse cancelBuyer(@PathVariable Long id, Authentication authentication) {
+        return buyerOrders.cancel(authentication.getName(), id);
+    }
+
+    @PostMapping("/{id}/payments")
+    public BuyerOrderService.PaymentResult payment(@PathVariable Long id, @RequestBody PaymentRequest request,
+                                                     Authentication authentication) {
+        return buyerOrders.payment(authentication.getName(), id, request.method());
+    }
+
+    public record PaymentRequest(String method) {}
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ProblemDetail> buyerError(ResponseStatusException exception) {
+        return ResponseEntity.status(exception.getStatusCode()).body(exception.getBody());
     }
 
     @PostMapping("/pos")

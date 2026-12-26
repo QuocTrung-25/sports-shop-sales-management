@@ -27,10 +27,18 @@ export class ProductService {
     return this.http.get<SportOption[]>(`${environment.apiUrl}/sports`);
   }
 
-  search(filters: Record<string, string>): Observable<SportProduct[]> {
-    const params = Object.fromEntries(
-      Object.entries(filters).filter(([, value]) => value && value.trim() !== '')
-    );
+  getBrands(): Observable<string[]> {
+    return this.http.get<string[]>(`${environment.apiUrl}/brands`);
+  }
+
+  search(filters: Record<string, string | number | string[] | null | undefined>): Observable<SportProduct[]> {
+    const params = Object.fromEntries(Object.entries(filters).flatMap(([key, value]) => {
+      const values = (Array.isArray(value) ? value : [value])
+        .filter(item => item != null)
+        .map(item => String(item).trim())
+        .filter(Boolean);
+      return values.length ? [[key, values]] : [];
+    }));
     return this.http.get<SportProduct[]>(`${environment.apiUrl}/products`, { params });
   }
 

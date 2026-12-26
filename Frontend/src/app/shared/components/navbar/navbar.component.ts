@@ -1,6 +1,8 @@
-import { Component } from '@angular/core';
+import { Component, ElementRef, HostListener, ViewChild, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { finalize } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
+import { CartService } from '../../../core/services/cart.service';
 
 @Component({
   selector: 'app-navbar',
@@ -9,28 +11,35 @@ import { AuthService } from '../../../core/services/auth.service';
   templateUrl: './navbar.component.html'
 })
 export class NavbarComponent {
-  constructor(public readonly auth: AuthService, private readonly router: Router) {}
+  @ViewChild('accountMenu') private accountMenu?: ElementRef<HTMLElement>;
+  @ViewChild('accountTrigger') private accountTrigger?: ElementRef<HTMLButtonElement>;
+  readonly accountMenuOpen = signal(false);
+  readonly loggingOut = signal(false);
+  readonly error = signal('');
 
-  get pageLabel(): string {
-    switch (this.router.url.split(/[?#]/)[0]) {
-      case '/admin/dashboard': return 'Tổng quan';
-      case '/admin/products': return 'Sản phẩm';
-      case '/admin/inventory': return 'Tồn kho';
-      case '/admin/imports': return 'Nhập kho';
-      case '/admin/users': return 'Nhân viên';
-      case '/admin/reports': return 'Báo cáo';
-      case '/admin/orders': return 'Đơn hàng';
-      case '/seller/dashboard': return 'Tổng quan bán hàng';
-      case '/seller/pos': return 'Bán hàng tại quầy';
-      case '/seller/orders': return 'Đơn online';
-      case '/seller/products': return 'Tra cứu tồn kho';
-      case '/seller/customers': return 'Khách hàng';
-      default: return 'Tổng quan';
+  constructor(readonly auth: AuthService, readonly cart: CartService, private readonly router: Router) {}
+
+  @HostListener('document:click', ['$event.target'])
+  closeOnOutsideClick(target: Node | null): void {
+    if (this.accountMenuOpen() && target && !this.accountMenu?.nativeElement.contains(target)) {
+      this.accountMenuOpen.set(false);
     }
   }
 
+  closeOnEscape(event: Event): void {
+    if (!this.accountMenuOpen()) return;
+    event.preventDefault();
+    this.accountMenuOpen.set(false);
+    this.accountTrigger?.nativeElement.focus();
+  }
+
   logout(): void {
-    this.auth.logout();
-    this.router.navigate(['/login']);
+    this.accountMenuOpen.set(false);
+    this.error.set('');
+    this.loggingOut.set(true);
+    this.auth.logout().pipe(finalize(() => this.loggingOut.set(false))).subscribe({
+      next: () => this.router.navigateByUrl('/shop'),
+      error: () => this.error.set('Không thể đăng xuất. Vui lòng thử lại.')
+    });
   }
 }
