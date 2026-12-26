@@ -127,6 +127,7 @@ CREATE TABLE cart_items (
     cart_id VARCHAR(36) NOT NULL,
     variant_id VARCHAR(36) NOT NULL,
     quantity INT NOT NULL CHECK (quantity > 0),
+    is_selected BOOLEAN NOT NULL DEFAULT TRUE,
     CONSTRAINT fk_cart_item_cart FOREIGN KEY (cart_id) REFERENCES carts(id) ON DELETE CASCADE,
     CONSTRAINT fk_cart_item_variant FOREIGN KEY (variant_id) REFERENCES product_variants(id) ON DELETE CASCADE,
     UNIQUE KEY uk_cart_variant (cart_id, variant_id)
