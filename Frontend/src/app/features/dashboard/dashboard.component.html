@@ -1,11 +1,11 @@
 <section class="container py-4 admin-dashboard">
-  <div class="mb-4">
+  <div class="mb-3">
     <p class="text-uppercase text-secondary fw-semibold mb-1">Bảng điều khiển</p>
     <h1 class="h3 mb-1">Tổng quan cửa hàng</h1>
     <p class="text-secondary mb-0">Truy cập nhanh các khu vực quản lý SportHub.</p>
   </div>
 
-  <div class="admin-welcome-banner mb-4">
+  <div class="admin-welcome-banner dashboard-welcome-banner mb-3">
     <div>
       <span class="admin-welcome-eyebrow"><i class="bi bi-stars"></i> SPORTHUB WORKSPACE</span>
       <h2>Chào mừng trở lại, {{ username }}!</h2>
@@ -14,41 +14,200 @@
     <i class="bi bi-trophy-fill admin-welcome-icon" aria-hidden="true"></i>
   </div>
 
-  <div class="row g-3">
-    <div class="col-sm-6 col-xl-4">
-      <a class="admin-shortcut-card" routerLink="/admin/products">
-        <span class="admin-shortcut-icon"><i class="bi bi-box-seam"></i></span>
-        <span><strong>Quản lý sản phẩm</strong><small>Danh mục và thông tin sản phẩm</small></span>
-        <i class="bi bi-arrow-up-right ms-auto"></i>
-      </a>
-    </div>
-    <div class="col-sm-6 col-xl-4">
-      <a class="admin-shortcut-card" routerLink="/admin/inventory">
-        <span class="admin-shortcut-icon"><i class="bi bi-house-door"></i></span>
-        <span><strong>Tồn kho</strong><small>Theo dõi số lượng hàng hóa</small></span>
-        <i class="bi bi-arrow-up-right ms-auto"></i>
-      </a>
-    </div>
-    <div class="col-sm-6 col-xl-4">
-      <a class="admin-shortcut-card" routerLink="/admin/imports">
-        <span class="admin-shortcut-icon"><i class="bi bi-download"></i></span>
-        <span><strong>Nhập kho</strong><small>Tạo phiếu nhập và cập nhật tồn</small></span>
-        <i class="bi bi-arrow-up-right ms-auto"></i>
-      </a>
-    </div>
-    <div class="col-sm-6 col-xl-4">
-      <a class="admin-shortcut-card" routerLink="/admin/users">
-        <span class="admin-shortcut-icon"><i class="bi bi-people"></i></span>
-        <span><strong>Nhân viên</strong><small>Tài khoản và quyền truy cập</small></span>
-        <i class="bi bi-arrow-up-right ms-auto"></i>
-      </a>
-    </div>
-    <div class="col-sm-6 col-xl-4">
-      <a class="admin-shortcut-card" routerLink="/admin/reports">
-        <span class="admin-shortcut-icon"><i class="bi bi-graph-up"></i></span>
-        <span><strong>Báo cáo doanh thu</strong><small>Xem báo cáo theo khoảng ngày</small></span>
-        <i class="bi bi-arrow-up-right ms-auto"></i>
-      </a>
-    </div>
+  @if (summaryError()) {
+    <div class="alert alert-danger" role="alert">{{ summaryError() }}</div>
+  }
+
+  <div class="dashboard-kpi-grid mb-4">
+    <article class="card card-body shadow-sm dashboard-kpi-card">
+      <span class="text-secondary">Doanh thu hoàn tất</span>
+      @if (summaryLoading()) {
+        <span class="placeholder-glow"><span class="placeholder col-8"></span></span>
+      } @else {
+        @if (summary(); as data) {
+          <strong class="fs-4">{{ data.totalRevenue | currency:'VND':'symbol':'1.0-0' }}</strong>
+          <small class="text-secondary">Tổng từ các đơn hoàn tất</small>
+        } @else {
+          <strong class="fs-4">—</strong>
+        }
+      }
+    </article>
+    <article class="card card-body shadow-sm dashboard-kpi-card">
+      <span class="text-secondary">Đơn hoàn tất</span>
+      @if (summaryLoading()) {
+        <span class="placeholder-glow"><span class="placeholder col-5"></span></span>
+      } @else {
+        @if (summary(); as data) {
+          <strong class="fs-4">{{ data.completedOrders }}</strong>
+          <small class="text-secondary">Đơn hàng đã hoàn tất</small>
+        } @else {
+          <strong class="fs-4">—</strong>
+        }
+      }
+    </article>
+    <article class="card card-body shadow-sm dashboard-kpi-card">
+      <span class="text-secondary">Tiền hàng tồn kho</span>
+      @if (summaryLoading()) {
+        <span class="placeholder-glow"><span class="placeholder col-7"></span></span>
+      } @else {
+        @if (summary(); as data) {
+          <strong class="fs-4 text-danger">{{ data.estimatedProfit | currency:'VND':'symbol':'1.0-0' }}</strong>
+          <small class="text-secondary">Doanh thu trừ tổng chi phí nhập</small>
+        } @else {
+          <strong class="fs-4">—</strong>
+        }
+      }
+    </article>
+    <article class="card card-body shadow-sm dashboard-kpi-card">
+      <span class="text-secondary">Cảnh báo tồn thấp</span>
+      @if (lowStockLoading()) {
+        <span class="placeholder-glow"><span class="placeholder col-4"></span></span>
+      } @else if (lowStockError()) {
+        <strong class="fs-4 text-secondary">—</strong>
+      } @else {
+        <strong class="fs-4" [class.text-danger]="(lowStock()?.length ?? 0) > 0">{{ lowStock()?.length ?? 0 }}</strong>
+        <small class="text-secondary">Biến thể cần bổ sung</small>
+      }
+    </article>
+  </div>
+
+  <div class="dashboard-middle-grid mb-4">
+    <section class="card shadow-sm dashboard-chart-card" aria-labelledby="dashboard-chart-heading">
+      <div class="card-header dashboard-card-heading">
+        <div>
+          <h2 id="dashboard-chart-heading" class="h6 mb-1">Doanh thu, mua vào &amp; tiền hàng tồn kho</h2>
+          <p class="small text-secondary mb-0">{{ periodLabel() }} · Đơn hoàn tất trừ chi phí nhập</p>
+        </div>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Kỳ biểu đồ tổng quan">
+          <button type="button" class="btn" [class.btn-primary]="chartPeriod() === 'MONTH'" [class.btn-outline-secondary]="chartPeriod() !== 'MONTH'" (click)="selectChartPeriod('MONTH')">Tháng</button>
+          <button type="button" class="btn" [class.btn-primary]="chartPeriod() === 'YEAR'" [class.btn-outline-secondary]="chartPeriod() !== 'YEAR'" (click)="selectChartPeriod('YEAR')">Năm</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="dashboard-chart-legend mb-2">
+          <span><i class="dashboard-chart-swatch dashboard-chart-revenue"></i>Doanh thu</span>
+          <span><i class="dashboard-chart-swatch dashboard-chart-purchase"></i>Mua vào</span>
+          <span><i class="dashboard-chart-swatch dashboard-chart-profit"></i>Tiền hàng tồn kho</span>
+        </div>
+        @if (reportLoading()) {
+          <p class="text-secondary mb-0" role="status">Đang tải biểu đồ...</p>
+        } @else if (reportError()) {
+          <div class="alert alert-danger mb-0" role="alert">{{ reportError() }}</div>
+        } @else if (chartHasData()) {
+          <div class="dashboard-chart-scroll">
+            <svg class="dashboard-chart-svg" viewBox="0 0 900 270" role="img" aria-label="Biểu đồ doanh thu, mua vào và tiền hàng tồn kho">
+              <line x1="0" y1="220" x2="900" y2="220" stroke="#cbd5e1" stroke-width="1" />
+              @for (bar of chartBars(); track bar.label + $index) {
+                <rect [attr.x]="bar.revenueX" [attr.y]="bar.revenueY" [attr.width]="bar.barWidth"
+                  [attr.height]="bar.revenueHeight" rx="3" [attr.fill]="bar.revenueFill">
+                  <title>{{ 'Doanh thu · ' + bar.label + ': ' + vnd(bar.revenue) }}</title>
+                </rect>
+                <rect [attr.x]="bar.purchaseX" [attr.y]="bar.purchaseY" [attr.width]="bar.barWidth"
+                  [attr.height]="bar.purchaseHeight" rx="3" [attr.fill]="bar.purchaseFill">
+                  <title>{{ 'Mua vào · ' + bar.label + ': ' + vnd(bar.purchaseCost) }}</title>
+                </rect>
+                <rect [attr.x]="bar.profitX" [attr.y]="bar.profitY" [attr.width]="bar.barWidth"
+                  [attr.height]="bar.profitHeight" rx="3" [attr.fill]="bar.profitFill">
+                  <title>{{ 'Tiền hàng tồn kho · ' + bar.label + ': ' + vnd(bar.profit) }}</title>
+                </rect>
+                @if (bar.showLabel) {
+                  <text [attr.x]="bar.labelX" y="248" text-anchor="middle" class="dashboard-chart-label">{{ bar.label }}</text>
+                }
+              }
+            </svg>
+          </div>
+        } @else {
+          <div class="dashboard-empty-state">Chưa có dữ liệu doanh thu trong kỳ này.</div>
+        }
+      </div>
+    </section>
+
+    <section class="card shadow-sm dashboard-pending-card" aria-labelledby="pending-orders-heading">
+      <div class="card-header dashboard-card-heading">
+        <h2 id="pending-orders-heading" class="h6 mb-0">Đơn hàng cần xử lý</h2>
+        <a routerLink="/admin/orders" class="dashboard-text-link">Xem tất cả →</a>
+      </div>
+      @if (summaryLoading()) {
+        <p class="text-secondary p-3 mb-0" role="status">Đang tải đơn hàng...</p>
+      } @else {
+        @if (summary(); as data) {
+          @if (data.pendingOrders.length > 0) {
+            <ul class="list-group list-group-flush">
+              @for (order of data.pendingOrders; track order.id) {
+                <li class="list-group-item dashboard-pending-order">
+                  <div class="min-w-0">
+                    <strong class="d-block text-truncate" [title]="order.orderCode">{{ order.orderCode }}</strong>
+                    <small class="text-secondary d-block text-truncate" [title]="order.customerName">{{ order.customerName }}</small>
+                    <span class="small fw-semibold">{{ order.totalAmount | currency:'VND':'symbol':'1.0-0' }}</span>
+                  </div>
+                  <span class="badge text-bg-warning">PENDING</span>
+                </li>
+              }
+            </ul>
+          } @else {
+            <div class="dashboard-empty-state">Không có đơn ONLINE chờ xử lý.</div>
+          }
+        } @else {
+          <div class="dashboard-empty-state">Không thể tải danh sách đơn hàng.</div>
+        }
+      }
+    </section>
+  </div>
+
+  <div class="dashboard-bottom-grid">
+    <section class="card shadow-sm dashboard-low-stock-card" aria-labelledby="dashboard-low-stock-heading">
+      <div class="card-header dashboard-card-heading">
+        <h2 id="dashboard-low-stock-heading" class="h6 mb-0">Cảnh báo sắp hết hàng</h2>
+        <a routerLink="/admin/imports" class="btn btn-sm report-lime-button">Nhập kho ngay</a>
+      </div>
+      @if (lowStockLoading()) {
+        <p class="text-secondary p-3 mb-0" role="status">Đang tải cảnh báo tồn kho...</p>
+      } @else if (lowStockError()) {
+        <div class="alert alert-danger m-3 mb-0" role="alert">{{ lowStockError() }}</div>
+      } @else if (lowStockTop().length > 0) {
+        <ul class="list-group list-group-flush">
+          @for (item of lowStockTop(); track item.variantId) {
+            <li class="list-group-item dashboard-low-stock-item">
+              <div class="min-w-0">
+                <strong class="dashboard-truncate" [title]="item.productName">{{ item.productName }}</strong>
+                <small class="d-block text-secondary dashboard-truncate" [title]="'SKU: ' + item.sku">SKU: {{ item.sku }}</small>
+              </div>
+              <span class="dashboard-stock-quantity">{{ item.quantity }}</span>
+              <span class="badge" [class.text-bg-danger]="stockLevelIsCritical(item)" [class.text-bg-warning]="!stockLevelIsCritical(item)">
+                {{ stockLevelLabel(item) }}
+              </span>
+            </li>
+          }
+        </ul>
+      } @else {
+        <div class="dashboard-empty-state">Không có biến thể nào dưới ngưỡng tồn tối thiểu.</div>
+      }
+    </section>
+
+    <section class="card shadow-sm dashboard-shortcuts-card" aria-labelledby="quick-access-heading">
+      <div class="card-header"><h2 id="quick-access-heading" class="h6 mb-0">Truy cập nhanh</h2></div>
+      <div class="dashboard-quick-grid">
+        <a class="admin-shortcut-card" routerLink="/admin/products">
+          <span class="admin-shortcut-icon"><i class="bi bi-box-seam"></i></span>
+          <strong>Sản phẩm</strong><i class="bi bi-arrow-up-right ms-auto"></i>
+        </a>
+        <a class="admin-shortcut-card" routerLink="/admin/inventory">
+          <span class="admin-shortcut-icon"><i class="bi bi-house-door"></i></span>
+          <strong>Tồn kho</strong><i class="bi bi-arrow-up-right ms-auto"></i>
+        </a>
+        <a class="admin-shortcut-card" routerLink="/admin/imports">
+          <span class="admin-shortcut-icon"><i class="bi bi-download"></i></span>
+          <strong>Nhập kho</strong><i class="bi bi-arrow-up-right ms-auto"></i>
+        </a>
+        <a class="admin-shortcut-card" routerLink="/admin/users">
+          <span class="admin-shortcut-icon"><i class="bi bi-people"></i></span>
+          <strong>Nhân viên</strong><i class="bi bi-arrow-up-right ms-auto"></i>
+        </a>
+        <a class="admin-shortcut-card" routerLink="/admin/reports">
+          <span class="admin-shortcut-icon"><i class="bi bi-graph-up"></i></span>
+          <strong>Báo cáo</strong><i class="bi bi-arrow-up-right ms-auto"></i>
+        </a>
+      </div>
+    </section>
   </div>
 </section>
