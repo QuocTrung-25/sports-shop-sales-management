@@ -1,0 +1,14 @@
+<div class="app-toast-container" aria-live="polite" aria-atomic="false">
+  @for (notification of notifications.notifications(); track notification.id) {
+    <div class="toast show app-toast border-0"
+      [class.text-bg-success]="notification.kind === 'success'"
+      [class.text-bg-danger]="notification.kind === 'danger'"
+      role="status">
+      <div class="d-flex">
+        <div class="toast-body">{{ notification.message }}</div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto"
+          (click)="notifications.dismiss(notification.id)" aria-label="Đóng thông báo"></button>
+      </div>
+    </div>
+  }
+</div>
