@@ -8,7 +8,12 @@
     </div>
     <div class="col-md-3">
       <label class="form-label" for="type">Loại</label>
-      <input id="type" class="form-control" formControlName="type">
+      <select id="type" class="form-select" formControlName="type">
+        <option value="">Chọn loại</option>
+        @for (type of types; track type.value) {
+          <option [value]="type.value">{{ type.label }}</option>
+        }
+      </select>
     </div>
     <div class="col-md-3">
       <label class="form-label" for="sport">Môn thể thao</label>

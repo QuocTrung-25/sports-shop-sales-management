@@ -1,7 +1,7 @@
 import { Component, EventEmitter, Output } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 
-import { SportProduct } from '../../../core/models/sport-product.model';
+import { PRODUCT_TYPES, SportProduct } from '../../../core/models/sport-product.model';
 
 @Component({
   selector: 'app-product-form',
@@ -12,6 +12,7 @@ import { SportProduct } from '../../../core/models/sport-product.model';
 export class ProductFormComponent {
 
   @Output() readonly productCreated = new EventEmitter<SportProduct>();
+  readonly types = PRODUCT_TYPES;
 
   readonly form = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: Validators.required }),

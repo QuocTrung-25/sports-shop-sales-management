@@ -1,0 +1,33 @@
+<app-navbar />
+<main class="container py-4">
+  <div class="card mx-auto" style="max-width: 680px">
+    <div class="card-body p-4">
+      @if (isContact) {
+        <h1 class="h3 mb-4">Liên hệ</h1>
+        @if (contact.email || contact.phone || contact.address) {
+          <dl class="row mb-0">
+            @if (contact.phone) {
+              <dt class="col-sm-4">Điện thoại</dt>
+              <dd class="col-sm-8"><a [href]="'tel:' + phoneNumber">{{ contact.phone }}</a></dd>
+            }
+            @if (contact.email) {
+              <dt class="col-sm-4">Email</dt>
+              <dd class="col-sm-8 text-break"><a [href]="'mailto:' + contact.email">{{ contact.email }}</a></dd>
+            }
+            @if (contact.address) {
+              <dt class="col-sm-4">Địa chỉ</dt>
+              <dd class="col-sm-8">{{ contact.address }}</dd>
+            }
+          </dl>
+        } @else {
+          <p class="text-body-secondary mb-0">Thông tin liên hệ của cửa hàng đang được cập nhật.</p>
+        }
+      } @else {
+        <h1 class="h3 mb-3">Giới thiệu SPORT STORE</h1>
+        <p>SPORT STORE là cửa hàng trực tuyến dành cho quần áo, bóng và dụng cụ tập luyện thể thao.</p>
+        <p>Bạn có thể tìm theo môn thể thao, thương hiệu và kích cỡ, xem tình trạng còn hàng rồi đặt mua trực tuyến.</p>
+        <a class="btn btn-primary" routerLink="/shop/products">Xem danh mục</a>
+      }
+    </div>
+  </div>
+</main>

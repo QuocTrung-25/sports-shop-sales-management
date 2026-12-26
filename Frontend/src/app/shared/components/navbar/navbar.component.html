@@ -1,1 +1,68 @@
-<!-- TODO: Bổ sung giao diện navbar. -->
+<header class="navbar navbar-expand bg-dark navbar-dark">
+  <div class="container flex-wrap gap-2">
+    <a class="navbar-brand fw-bold" routerLink="/shop">SPORT STORE</a>
+    <nav class="navbar-nav col-12 col-lg-auto order-3 order-lg-0 flex-row flex-wrap column-gap-2"
+         aria-label="Điều hướng cửa hàng">
+      <a class="nav-link px-0 px-lg-2" routerLink="/shop" routerLinkActive="active"
+         [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">Trang chủ</a>
+      <a class="nav-link px-0 px-lg-2" routerLink="/shop/products" routerLinkActive="active"
+         ariaCurrentWhenActive="page">Danh mục sản phẩm</a>
+      <a class="nav-link px-0 px-lg-2" routerLink="/contact" routerLinkActive="active"
+         ariaCurrentWhenActive="page">Liên hệ</a>
+      <a class="nav-link px-0 px-lg-2" routerLink="/about" routerLinkActive="active"
+         ariaCurrentWhenActive="page">Giới thiệu</a>
+    </nav>
+    <nav class="ms-auto d-flex flex-wrap gap-3 align-items-center" aria-label="Tài khoản cửa hàng">
+      @if (!auth.session() || auth.getRole() === 'ROLE_CUSTOMER') {
+        <a class="nav-link text-white" routerLink="/shop/cart">
+          <i class="bi bi-cart3" aria-hidden="true"></i> Giỏ hàng
+          @if (auth.session() && cart.count()) { <span class="badge text-bg-danger">{{ cart.count() }}</span> }
+        </a>
+      }
+      @if (auth.session(); as session) {
+        @switch (session.role) {
+          @case ('ROLE_ADMIN') {
+            <a class="nav-link text-white" routerLink="/admin/products">Sản phẩm</a>
+            <a class="nav-link text-white" routerLink="/admin/users">Tài khoản</a>
+          }
+          @case ('ROLE_SELLER') {
+            <a class="nav-link text-white" routerLink="/seller/pos">Tồn kho</a>
+            <a class="nav-link text-white" routerLink="/seller/customers">Khách hàng</a>
+          }
+        }
+        <div #accountMenu class="dropdown" (keydown.escape)="closeOnEscape($event)">
+          <button #accountTrigger type="button"
+                  class="btn btn-outline-light btn-sm dropdown-toggle d-inline-flex align-items-center gap-2"
+                  aria-controls="account-actions" [attr.aria-expanded]="accountMenuOpen()"
+                  [disabled]="loggingOut()" (click)="accountMenuOpen.set(!accountMenuOpen())">
+            <i class="bi bi-person-circle fs-5" aria-hidden="true"></i>
+            <span class="text-truncate" style="max-width: min(48vw, 14rem)">Xin chào, {{ session.username }}</span>
+          </button>
+          <ul id="account-actions" class="dropdown-menu top-100 end-0 mt-2" [class.show]="accountMenuOpen()">
+            <li>
+              <a class="dropdown-item" routerLink="/account/profile" (click)="accountMenuOpen.set(false)">
+                Hồ sơ cá nhân
+              </a>
+            </li>
+            <li>
+              <a class="dropdown-item" routerLink="/account/password" (click)="accountMenuOpen.set(false)">
+                Đổi mật khẩu
+              </a>
+            </li>
+            <li><hr class="dropdown-divider"></li>
+            <li>
+              <button class="dropdown-item text-danger" type="button" (click)="logout()" [disabled]="loggingOut()">
+                Đăng xuất
+              </button>
+            </li>
+          </ul>
+        </div>
+      } @else {
+        <a class="nav-link text-white" routerLink="/login">Đăng nhập</a>
+      }
+    </nav>
+  </div>
+</header>
+@if (error()) {
+  <p class="container text-danger mt-2 mb-0" role="alert">{{ error() }}</p>
+}

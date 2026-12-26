@@ -1,5 +1,5 @@
 export interface SportProduct {
-  id?: number;
+  id?: string;
   name: string;
   type: string;
   sport: string;
@@ -14,9 +14,21 @@ export interface SportProduct {
 }
 
 export interface ProductVariant {
-  id?: number;
+  id?: string;
   sku: string;
   sizeLabel: string;
-  priceOverride: number;
+  priceOverride: number | null;
   stock: number;
+}
+
+export const PRODUCT_TYPES = [
+  { value: 'CLOTHING', label: 'Trang phục' },
+  { value: 'BALL', label: 'Bóng' },
+  { value: 'EQUIPMENT', label: 'Dụng cụ' },
+  { value: 'ACCESSORY', label: 'Phụ kiện' },
+  { value: 'SHOES', label: 'Giày' }
+];
+
+export function variantPrice(product: SportProduct, variant: ProductVariant): number | null {
+  return variant.priceOverride ?? product.basePrice ?? product.price ?? null;
 }

@@ -1,0 +1,194 @@
+<app-navbar />
+
+@if (!catalogOnly) {
+  <section class="bg-primary text-white py-5">
+    <div class="container">
+      <h1 class="display-6 fw-bold">Nâng tầm phong cách thể thao</h1>
+      <p class="mb-0">Sản phẩm chính hãng - nhiều size - sẵn sàng giao hàng</p>
+    </div>
+  </section>
+}
+
+<main class="container py-4">
+  @if (catalogOnly) {
+    <h1 class="h3 mb-4">Danh mục sản phẩm</h1>
+    <form (ngSubmit)="search()">
+      <div class="d-flex gap-2 mb-4">
+        <label class="visually-hidden" for="catalog-name">Tên sản phẩm</label>
+        <input id="catalog-name" class="form-control" name="name" [(ngModel)]="name" placeholder="Tìm theo tên sản phẩm">
+        <button type="submit" class="btn btn-primary text-nowrap" [disabled]="loading()">Tìm kiếm</button>
+      </div>
+
+      <div class="row g-4">
+        <aside class="col-md-4 col-xl-3" aria-label="Bộ lọc sản phẩm">
+          <div class="card card-body">
+            <h2 class="h6 mb-3">Bộ lọc sản phẩm</h2>
+            <fieldset class="mb-3">
+              <legend class="fs-6 fw-semibold">Khoảng giá (nghìn đồng)</legend>
+              <div class="row g-2">
+                <div class="col-6">
+                  <label for="catalog-min-price" class="form-label small">Từ</label>
+                  <input id="catalog-min-price" type="number" class="form-control" name="minPrice" min="0" step="1"
+                         [(ngModel)]="minPriceInThousands" (ngModelChange)="priceError.set('')" aria-label="Giá từ"
+                         [attr.aria-describedby]="priceError() ? 'catalog-price-unit catalog-price-error' : 'catalog-price-unit'">
+                </div>
+                <div class="col-6">
+                  <label for="catalog-max-price" class="form-label small">Đến</label>
+                  <input id="catalog-max-price" type="number" class="form-control" name="maxPrice" min="0" step="1"
+                         [(ngModel)]="maxPriceInThousands" (ngModelChange)="priceError.set('')" aria-label="Giá đến"
+                         [attr.aria-describedby]="priceError() ? 'catalog-price-unit catalog-price-error' : 'catalog-price-unit'">
+                </div>
+              </div>
+              <p id="catalog-price-unit" class="form-text mb-0">1 = 1.000 VNĐ</p>
+              @if (priceError()) {
+                <p id="catalog-price-error" class="small text-danger mt-2 mb-0" role="alert">{{ priceError() }}</p>
+              }
+            </fieldset>
+
+            <div class="mb-3">
+              <label for="catalog-type" class="form-label fw-semibold">Loại sản phẩm</label>
+              <select id="catalog-type" class="form-select" name="type" [ngModel]="type" (ngModelChange)="setType($event)">
+                <option value="">Tất cả</option>
+                @for (type of types; track type.value) {
+                  <option [value]="type.value">{{ type.label }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="mb-3">
+              <label for="catalog-sport" class="form-label fw-semibold">Môn thể thao</label>
+              <ng-container [ngTemplateOutlet]="sportFilter"></ng-container>
+            </div>
+
+            <fieldset class="mb-3">
+              <legend class="fs-6 fw-semibold">Chọn thương hiệu</legend>
+              <div class="overflow-auto" style="max-height: 12rem">
+                @for (brand of brands(); track brand; let index = $index) {
+                  <div class="form-check py-1">
+                    <input #brandInput type="checkbox" class="form-check-input" [id]="'catalog-brand-' + index"
+                           [checked]="selectedBrands.includes(brand)" (change)="setBrand(brand, brandInput.checked)">
+                    <label class="form-check-label" [for]="'catalog-brand-' + index">{{ brand }}</label>
+                  </div>
+                }
+              </div>
+              @if (brandsError()) {
+                <p class="form-text text-danger mb-0" role="status">{{ brandsError() }}</p>
+              }
+            </fieldset>
+
+            <div class="mb-4">
+              <label for="product-size-filter" class="form-label fw-semibold">Kích cỡ</label>
+              <ng-container [ngTemplateOutlet]="sizeFilter"></ng-container>
+            </div>
+
+            <div class="d-grid gap-2">
+              <button type="submit" class="btn btn-primary" [disabled]="loading()">Áp dụng bộ lọc</button>
+              <button type="button" class="btn btn-outline-secondary" [disabled]="loading()" (click)="clearFilters()">
+                Xóa bộ lọc
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        <section class="col-md-8 col-xl-9" aria-label="Kết quả tìm kiếm">
+          <ng-container [ngTemplateOutlet]="productResults"></ng-container>
+        </section>
+      </div>
+    </form>
+  } @else {
+    <form class="row g-3 mb-4" (ngSubmit)="search()">
+      <div class="col-md-3"><input class="form-control" name="name" [(ngModel)]="name" placeholder="Tên sản phẩm" aria-label="Tên sản phẩm"></div>
+      <div class="col-md-2">
+        <select class="form-select" name="type" [ngModel]="type" (ngModelChange)="setType($event)" aria-label="Loại sản phẩm">
+          <option value="">Mọi loại</option>
+          @for (type of types; track type.value) {
+            <option [value]="type.value">{{ type.label }}</option>
+          }
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label for="catalog-sport" class="visually-hidden">Môn thể thao</label>
+        <ng-container [ngTemplateOutlet]="sportFilter"></ng-container>
+      </div>
+      <div class="col-md-2">
+        <label for="shop-brand" class="visually-hidden">Thương hiệu</label>
+        <select id="shop-brand" class="form-select" name="brand" [(ngModel)]="brand" [disabled]="!brands().length">
+          <option value="">Mọi thương hiệu</option>
+          @for (option of brands(); track option) {
+            <option [value]="option">{{ option }}</option>
+          }
+        </select>
+        @if (brandsError()) {
+          <p class="form-text text-danger mb-0" role="status">{{ brandsError() }}</p>
+        }
+      </div>
+      <div class="col-md-2">
+        <label for="product-size-filter" class="visually-hidden">Kích cỡ</label>
+        <ng-container [ngTemplateOutlet]="sizeFilter"></ng-container>
+      </div>
+      <div class="col-md-1"><button type="submit" class="btn btn-primary w-100" [disabled]="loading()">Lọc</button></div>
+    </form>
+    <ng-container [ngTemplateOutlet]="productResults"></ng-container>
+  }
+</main>
+
+<ng-template #sportFilter>
+  <select id="catalog-sport" class="form-select" name="sport" [(ngModel)]="sport" [disabled]="!sports().length">
+    <option value="">Mọi môn thể thao</option>
+    @for (option of sports(); track option) {
+      <option [value]="option">{{ option }}</option>
+    }
+  </select>
+  @if (sportsError()) {
+    <p class="form-text text-danger mb-0" role="status">{{ sportsError() }}</p>
+  }
+</ng-template>
+
+<ng-template #sizeFilter>
+  <select id="product-size-filter" class="form-select" name="size" [(ngModel)]="size"
+          [disabled]="sizeOptions.length === 0">
+    <option value="">
+      @if (!type) {
+        Chọn loại sản phẩm trước
+      } @else if (sizeOptions.length === 0) {
+        Không có bộ lọc kích cỡ
+      } @else {
+        Mọi kích cỡ
+      }
+    </option>
+    @for (option of sizeOptions; track option) {
+      <option [value]="option">{{ option }}</option>
+    }
+  </select>
+</ng-template>
+
+<ng-template #productResults>
+  @if (loading()) {
+    <p role="status">Đang tải sản phẩm…</p>
+  } @else if (error()) {
+    <p class="alert alert-danger" role="alert">{{ error() }}</p>
+  } @else if (!cards().length) {
+    <p class="text-secondary">Không tìm thấy sản phẩm phù hợp.</p>
+  }
+  <div class="row g-4">
+    @for (card of cards(); track card.product.id) {
+      <div class="col-sm-6" [class.col-lg-3]="!catalogOnly" [class.col-xl-4]="catalogOnly">
+        <article class="card h-100 shadow-sm border-0">
+          <img [src]="card.product.imageUrl || 'https://placehold.co/600x600'" class="card-img-top" [alt]="card.product.name">
+          <div class="card-body">
+            <div class="text-secondary small">{{ card.product.brand }} | {{ card.product.sport }}</div>
+            <h2 class="h6 mt-1">{{ card.product.name }}</h2>
+            <div class="d-flex justify-content-between align-items-center">
+              <strong class="text-primary">{{ card.price | currency:'VND':'symbol':'1.0-2' }}</strong>
+              <span class="badge" [class.text-bg-success]="card.inStock" [class.text-bg-secondary]="!card.inStock">
+                {{ card.inStock ? 'Còn hàng' : 'Hết hàng' }}
+              </span>
+            </div>
+            <a class="btn btn-outline-primary w-100 mt-3" [routerLink]="['/shop/product', card.product.id]"
+               [queryParams]="card.size ? { size: card.size } : null">Xem chi tiết</a>
+          </div>
+        </article>
+      </div>
+    }
+  </div>
+</ng-template>
