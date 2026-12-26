@@ -23,7 +23,7 @@ export class LoginComponent {
     const value = this.form.getRawValue();
     this.auth.login(value.username, value.password).subscribe({
       next: (session) => {
-        if (session.role === 'ROLE_ADMIN') this.router.navigate(['/admin/products']);
+        if (session.role === 'ROLE_ADMIN') this.router.navigate(['/admin/dashboard']);
         else if (session.role === 'ROLE_SELLER') this.router.navigate(['/seller/products']);
         else this.router.navigate(['/shop']);
       },

@@ -1,0 +1,43 @@
+<section class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <p class="text-uppercase text-secondary fw-semibold mb-1">Quản trị hệ thống</p>
+      <h1 class="h3 mb-0">Đơn hàng cần xử lý</h1>
+    </div>
+    <a routerLink="/admin/dashboard" class="btn btn-outline-secondary btn-sm">← Tổng quan</a>
+  </div>
+
+  @if (error()) {
+    <div class="alert alert-danger" role="alert">{{ error() }}</div>
+  }
+
+  <section class="card shadow-sm">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <h2 class="h6 mb-0">Đơn ONLINE đang chờ xử lý</h2>
+      <span class="badge text-bg-warning">{{ orders().length }} đơn</span>
+    </div>
+    @if (loading()) {
+      <p class="text-secondary p-3 mb-0" role="status">Đang tải đơn hàng...</p>
+    } @else if (orders().length > 0) {
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr><th>Mã đơn</th><th>Khách hàng</th><th class="text-end">Tổng tiền</th><th class="text-end">Trạng thái</th></tr>
+          </thead>
+          <tbody>
+            @for (order of orders(); track order.id) {
+              <tr>
+                <td class="fw-semibold">{{ order.orderCode }}</td>
+                <td>{{ order.customerName }}</td>
+                <td class="text-end">{{ order.totalAmount | currency:'VND':'symbol':'1.0-0' }}</td>
+                <td class="text-end"><span class="badge text-bg-warning">{{ order.status }}</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="text-secondary p-3 mb-0">Không có đơn ONLINE nào đang chờ xử lý.</p>
+    }
+  </section>
+</section>
