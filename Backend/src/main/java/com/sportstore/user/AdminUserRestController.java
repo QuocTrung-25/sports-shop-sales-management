@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/admin/users")
@@ -23,11 +24,13 @@ public class AdminUserRestController {
     }
 
     @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public List<UserManagementService.UserSummary> listUsers() {
         return userManagementService.listUsers();
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<UserManagementService.UserSummary> createUser(
             @RequestBody UserManagementService.CreateUserRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -35,6 +38,7 @@ public class AdminUserRestController {
     }
 
     @PatchMapping("/{id}/status")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<UserManagementService.UserSummary> updateStatus(
             @PathVariable Long id,
             @RequestBody UpdateStatusRequest request) {
