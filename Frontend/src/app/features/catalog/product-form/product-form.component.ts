@@ -22,6 +22,7 @@ export class ProductFormComponent implements OnChanges, OnInit {
 
   @Input() editingProduct: SportProduct | null = null;
   @Input() serverError = '';
+  @Input() saving = false;
   @Output() readonly productSaved = new EventEmitter<SportProduct>();
   @Output() readonly cancelled = new EventEmitter<void>();
 
@@ -96,7 +97,7 @@ export class ProductFormComponent implements OnChanges, OnInit {
   addVariant(variant?: ProductVariant): void {
     this.variantsArray.push(new FormGroup({
       id: new FormControl<number | null>(variant?.id ?? null),
-      sku: new FormControl(variant?.sku ?? '', { nonNullable: true, validators: Validators.required }),
+      sku: new FormControl(variant?.sku ?? '', { nonNullable: true }),
       sizeLabel: new FormControl(variant?.sizeLabel ?? '', { nonNullable: true, validators: Validators.required }),
       priceOverride: new FormControl<number | null>(variant?.priceOverride ?? null, [Validators.min(0)]),
       stock: new FormControl(variant?.stock ?? 0, { nonNullable: true, validators: [Validators.required, Validators.min(0)] })
@@ -118,7 +119,7 @@ export class ProductFormComponent implements OnChanges, OnInit {
     const raw = this.form.getRawValue();
     const variants: ProductVariant[] = raw.variants.map(v => ({
       ...(v.id != null ? { id: v.id } : {}),
-      sku: v.sku.trim(),
+      sku: v.id != null ? v.sku.trim() : '',
       sizeLabel: v.sizeLabel.trim(),
       priceOverride: v.priceOverride != null && v.priceOverride !== ('' as unknown) ? Number(v.priceOverride) : null,
       stock: Number(v.stock)
