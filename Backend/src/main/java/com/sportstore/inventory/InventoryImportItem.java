@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.sportstore.catalog.ProductVariant;
+import org.hibernate.annotations.ColumnDefault;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -40,6 +41,7 @@ public class InventoryImportItem {
     @Column(name = "unit_cost", nullable = false, precision = 15, scale = 2)
     private BigDecimal unitCost;
 
+    @ColumnDefault("0")
     @Column(nullable = false, precision = 15, scale = 2, insertable = false, updatable = false)
     private BigDecimal subtotal;
 

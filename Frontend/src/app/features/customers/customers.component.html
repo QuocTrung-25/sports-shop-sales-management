@@ -1,22 +1,88 @@
 <section class="container py-4">
-  <div class="d-flex justify-content-between align-items-center mb-3">
-    <h1 class="h3">Quản lý khách hàng</h1>
+  <div class="mb-4">
+    <p class="text-uppercase text-primary fw-semibold mb-1">Bán hàng</p>
+    <h1 class="h3 mb-1">Khách hàng</h1>
+    <p class="text-secondary mb-0">Tra cứu theo tên hoặc số điện thoại, tạo hồ sơ tại quầy và xem lịch sử mua hàng.</p>
   </div>
-  <div class="row g-2 mb-4">
-    <div class="col-md-8"><input class="form-control" [(ngModel)]="query" placeholder="Tìm theo tên hoặc số điện thoại" (keyup.enter)="search()"></div>
-    <div class="col-md-4"><button class="btn btn-primary w-100" (click)="search()">Tìm kiếm</button></div>
-  </div>
-  <div class="card mb-4"><div class="card-body">
-    <h2 class="h6">Thêm khách mới</h2>
-    <div class="row g-2">
-      <div class="col-md-3"><input class="form-control" [(ngModel)]="form.name" placeholder="Họ tên"></div>
-      <div class="col-md-3"><input class="form-control" [(ngModel)]="form.phone" placeholder="Số điện thoại"></div>
-      <div class="col-md-3"><input class="form-control" [(ngModel)]="form.email" placeholder="Email"></div>
-      <div class="col-md-2"><input class="form-control" [(ngModel)]="form.address" placeholder="Địa chỉ"></div>
-      <div class="col-md-1"><button class="btn btn-success w-100" (click)="create()">Thêm</button></div>
+
+  @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+  @if (success()) { <div class="alert alert-success" role="status">{{ success() }}</div> }
+
+  <div class="card mb-4">
+    <div class="card-header"><h2 class="h5 mb-0">Tạo khách hàng tại quầy</h2></div>
+    <div class="card-body">
+      <div class="row g-3 align-items-end">
+        <div class="col-md-4"><label for="customer-name" class="form-label">Họ tên *</label><input id="customer-name" class="form-control" [(ngModel)]="form.name" maxlength="150"></div>
+        <div class="col-md-3"><label for="customer-phone" class="form-label">Số điện thoại *</label><input id="customer-phone" class="form-control" [(ngModel)]="form.phone" maxlength="20" inputmode="tel"></div>
+        <div class="col-md-3"><label for="customer-address" class="form-label">Địa chỉ</label><input id="customer-address" class="form-control" [(ngModel)]="form.address"></div>
+        <div class="col-md-2"><button class="btn btn-primary w-100" type="button" [disabled]="saving()" (click)="create()">
+          @if (saving()) { <span class="spinner-border spinner-border-sm me-1"></span>Đang lưu } @else { Tạo hồ sơ }
+        </button></div>
+      </div>
+      <div class="small text-secondary mt-2">Hồ sơ mới mặc định hạng STANDARD và không gắn tài khoản đăng nhập.</div>
     </div>
-  </div></div>
-  <table class="table table-striped"><thead><tr><th>Tên</th><th>SĐT</th><th>Email</th><th>Hạng</th></tr></thead>
-    <tbody>@for (customer of customers(); track customer.id) {<tr><td>{{ customer.name }}</td><td>{{ customer.phone }}</td><td>{{ customer.email }}</td><td>{{ customer.tier }}</td></tr>}</tbody>
-  </table>
+  </div>
+
+  <div class="row g-4 align-items-start">
+    <div class="col-xl-7">
+      <div class="card">
+        <div class="card-body">
+          <div class="d-flex gap-2 mb-3">
+            <input class="form-control" [(ngModel)]="query" placeholder="Tên hoặc số điện thoại" (keyup.enter)="search()" aria-label="Tìm khách hàng">
+            <button class="btn btn-dark" type="button" [disabled]="loading()" (click)="search()">Tìm</button>
+          </div>
+          @if (loading()) {
+            <div class="text-center text-secondary py-4" role="status"><span class="spinner-border spinner-border-sm me-2"></span>Đang tải khách hàng...</div>
+          } @else {
+            <div class="table-responsive border-0 shadow-none">
+              <table class="table table-hover align-middle">
+                <thead><tr><th>Khách hàng</th><th>Số điện thoại</th><th>Hạng</th><th>Tổng chi tiêu</th><th></th></tr></thead>
+                <tbody>
+                  @for (customer of customers(); track customer.id) {
+                    <tr [class.table-active]="selectedCustomer()?.id === customer.id">
+                      <td class="fw-semibold">{{ customer.name }}</td>
+                      <td>{{ customer.phone }}</td>
+                      <td><span class="badge text-bg-light">{{ customer.tier || 'STANDARD' }}</span></td>
+                      <td>{{ (customer.totalSpent || 0) | currency:'VND':'symbol':'1.0-0' }}</td>
+                      <td><button class="btn btn-sm btn-outline-primary" type="button" (click)="loadHistory(customer)">Lịch sử</button></td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="5" class="text-center text-secondary py-4">Không tìm thấy khách hàng.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-5">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="h5 mb-0">{{ selectedCustomer() ? 'Lịch sử mua hàng' : 'Chi tiết khách hàng' }}</h2>
+        </div>
+        <div class="card-body">
+          @if (selectedCustomer(); as customer) {
+            <div class="mb-3"><strong>{{ customer.name }}</strong><div class="small text-secondary">{{ customer.phone }} · {{ customer.tier || 'STANDARD' }}</div></div>
+            @if (loadingOrders()) {
+              <div class="text-center text-secondary py-4"><span class="spinner-border spinner-border-sm me-2"></span>Đang tải lịch sử...</div>
+            } @else {
+              @for (order of customerOrders(); track order.id) {
+                <article class="border rounded-3 p-3 mb-2">
+                  <div class="d-flex justify-content-between gap-2"><strong>{{ order.orderCode }}</strong><span class="badge text-bg-light">{{ order.status }}</span></div>
+                  <div class="small text-secondary mt-1">{{ order.channel === 'POS' ? 'Tại quầy' : 'Online' }} · {{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</div>
+                  <div class="d-flex justify-content-between mt-2"><span>{{ order.items.length }} dòng sản phẩm</span><strong>{{ order.totalAmount | currency:'VND':'symbol':'1.0-0' }}</strong></div>
+                </article>
+              } @empty {
+                <div class="text-center text-secondary py-4">Khách hàng chưa có đơn hàng.</div>
+              }
+            }
+          } @else {
+            <div class="text-center text-secondary py-4">Chọn khách hàng để xem lịch sử mua.</div>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
 </section>

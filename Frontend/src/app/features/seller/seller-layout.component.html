@@ -1,0 +1,43 @@
+<div class="seller-layout">
+  <aside class="seller-sidebar" aria-label="Điều hướng Seller">
+    <a class="seller-brand" routerLink="/seller/dashboard">
+      <span class="seller-brand-mark"><i class="bi bi-lightning-charge-fill"></i></span>
+      <span><strong>SPORTHUB</strong><small>SELLER WORKSPACE</small></span>
+    </a>
+
+    <p class="seller-nav-label">BÁN HÀNG</p>
+    <nav class="seller-nav">
+      <a routerLink="/seller/dashboard" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+        <i class="bi bi-grid"></i><span>Tổng quan</span>
+      </a>
+      <a routerLink="/seller/pos" routerLinkActive="active">
+        <i class="bi bi-cart-check"></i><span>Bán tại quầy</span>
+      </a>
+      <a routerLink="/seller/orders" routerLinkActive="active">
+        <i class="bi bi-receipt"></i><span>Đơn online</span>
+      </a>
+      <a routerLink="/seller/customers" routerLinkActive="active">
+        <i class="bi bi-people"></i><span>Khách hàng</span>
+      </a>
+      <a routerLink="/seller/products" routerLinkActive="active">
+        <i class="bi bi-box-seam"></i><span>Sản phẩm và tồn kho</span>
+      </a>
+    </nav>
+
+    <div class="seller-sidebar-user">
+      <span class="seller-avatar">{{ (auth.getUsername() || 'SE').slice(0, 2).toUpperCase() }}</span>
+      <span class="seller-user-copy"><strong>{{ auth.getUsername() || 'Nhân viên' }}</strong><small>Nhân viên bán hàng</small></span>
+    </div>
+  </aside>
+
+  <div class="seller-workspace">
+    <header class="seller-header">
+      <div><span class="seller-eyebrow">SELLER WORKSPACE</span><h1>{{ pageTitle }}</h1></div>
+      <div class="seller-header-actions">
+        <span class="seller-header-user">{{ auth.getUsername() }}</span>
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="logout()">Đăng xuất</button>
+      </div>
+    </header>
+    <main class="seller-page-content"><router-outlet /></main>
+  </div>
+</div>

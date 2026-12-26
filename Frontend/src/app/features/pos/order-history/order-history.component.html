@@ -1,1 +1,111 @@
-<!-- TODO: Bổ sung giao diện lịch sử đơn hàng. -->
+<section class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <p class="text-uppercase text-primary fw-semibold mb-1">Bán hàng</p>
+      <h1 class="h3 mb-1">Đơn hàng online</h1>
+      <p class="text-secondary mb-0">Duyệt đơn sẽ trừ kho; hủy đơn đã xác nhận sẽ hoàn kho.</p>
+    </div>
+    <a class="btn btn-primary" routerLink="/seller/pos">Mở POS</a>
+  </div>
+
+  @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+  @if (notice()) { <div class="alert alert-success" role="status">{{ notice() }}</div> }
+
+  <div class="card mb-4">
+    <div class="card-body">
+      <div class="row g-2 align-items-end">
+        <div class="col-lg-4">
+          <label for="order-search" class="form-label">Tìm đơn</label>
+          <input id="order-search" class="form-control" [(ngModel)]="query" (keyup.enter)="load()" placeholder="Mã đơn, tên khách hoặc số điện thoại">
+        </div>
+        <div class="col-sm-6 col-lg-2">
+          <label for="order-status" class="form-label">Trạng thái</label>
+          <select id="order-status" class="form-select" [(ngModel)]="status">
+            <option value="">Tất cả</option>
+            <option value="PENDING">Chờ xác nhận</option>
+            <option value="CONFIRMED">Đã xác nhận</option>
+            <option value="COMPLETED">Hoàn tất</option>
+            <option value="CANCELLED">Đã hủy</option>
+          </select>
+        </div>
+        <div class="col-sm-6 col-lg-2"><label for="order-from" class="form-label">Từ ngày</label><input id="order-from" class="form-control" type="date" [(ngModel)]="from"></div>
+        <div class="col-sm-6 col-lg-2"><label for="order-to" class="form-label">Đến ngày</label><input id="order-to" class="form-control" type="date" [(ngModel)]="to"></div>
+        <div class="col-sm-6 col-lg-2"><button type="button" class="btn btn-dark w-100" [disabled]="loading()" (click)="load()">Lọc đơn</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4 align-items-start">
+    <div class="col-xl-8">
+      <div class="card">
+        <div class="card-body p-0">
+          @if (loading()) {
+            <div class="text-center py-5" role="status"><span class="spinner-border spinner-border-sm me-2"></span>Đang tải đơn hàng...</div>
+          } @else {
+            <div class="table-responsive border-0 shadow-none">
+              <table class="table table-hover align-middle">
+                <thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Ngày tạo</th><th>Trạng thái</th><th class="text-end">Tổng tiền</th><th></th></tr></thead>
+                <tbody>
+                  @for (order of orders(); track order.id) {
+                    <tr [class.table-active]="selectedOrder()?.id === order.id">
+                      <td class="fw-semibold text-nowrap">{{ order.orderCode }}</td>
+                      <td>{{ order.recipientName }}<div class="small text-secondary">{{ order.recipientPhone }}</div></td>
+                      <td class="text-nowrap">{{ order.createdAt | date:'dd/MM/yy HH:mm' }}</td>
+                      <td><span class="badge" [class.text-bg-warning]="order.status === 'PENDING'" [class.text-bg-primary]="order.status === 'CONFIRMED'" [class.text-bg-success]="order.status === 'COMPLETED'" [class.text-bg-secondary]="order.status === 'CANCELLED'">{{ statusLabel(order.status) }}</span></td>
+                      <td class="text-end text-nowrap">{{ order.totalAmount | currency:'VND':'symbol':'1.0-0' }}</td>
+                      <td><button class="btn btn-sm btn-outline-primary" type="button" (click)="select(order)">Chi tiết</button></td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="6" class="text-center text-secondary py-5">Không có đơn hàng phù hợp.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-4">
+      @if (selectedOrder(); as order) {
+        <div class="card">
+          <div class="card-body">
+            <div class="d-flex justify-content-between gap-2 mb-3">
+              <div><p class="small text-secondary mb-1">Chi tiết đơn</p><h2 class="h5 mb-0">{{ order.orderCode }}</h2></div>
+              <span class="badge text-bg-dark align-self-start">{{ statusLabel(order.status) }}</span>
+            </div>
+            <dl class="row small mb-3">
+              <dt class="col-5">Người nhận</dt><dd class="col-7">{{ order.recipientName }}</dd>
+              <dt class="col-5">Điện thoại</dt><dd class="col-7">{{ order.recipientPhone || '—' }}</dd>
+              <dt class="col-5">Địa chỉ</dt><dd class="col-7">{{ order.shippingAddress || '—' }}</dd>
+              <dt class="col-5">Thanh toán</dt><dd class="col-7">{{ order.paymentMethod }}</dd>
+              <dt class="col-5">Thời gian</dt><dd class="col-7">{{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</dd>
+            </dl>
+            <div class="border-top pt-2">
+              @for (item of order.items; track item.variantId) {
+                <div class="d-flex justify-content-between gap-2 py-2 border-bottom small">
+                  <span>{{ item.productName }} · size {{ item.sizeLabel }} × {{ item.quantity }}</span>
+                  <strong class="text-nowrap">{{ item.lineTotal | currency:'VND':'symbol':'1.0-0' }}</strong>
+                </div>
+              }
+              <div class="d-flex justify-content-between mt-3"><strong>Tổng tiền</strong><strong>{{ order.totalAmount | currency:'VND':'symbol':'1.0-0' }}</strong></div>
+            </div>
+            @if (order.status === 'PENDING') {
+              <div class="d-grid gap-2 mt-3">
+                <button class="btn btn-primary" type="button" [disabled]="actioningId() === order.id" (click)="confirm(order)">Xác nhận và trừ kho</button>
+                <button class="btn btn-outline-danger" type="button" [disabled]="actioningId() === order.id" (click)="reject(order)">Từ chối đơn</button>
+              </div>
+            } @else if (order.status === 'CONFIRMED') {
+              <div class="d-grid gap-2 mt-3">
+                <button class="btn btn-primary" type="button" [disabled]="actioningId() === order.id" (click)="complete(order)">Xác nhận đã giao</button>
+                <button class="btn btn-outline-danger" type="button" [disabled]="actioningId() === order.id" (click)="cancel(order)">Hủy và hoàn kho</button>
+              </div>
+            }
+          </div>
+        </div>
+      } @else {
+        <div class="card"><div class="card-body text-center text-secondary py-5">Chọn một đơn để xem chi tiết và thao tác.</div></div>
+      }
+    </div>
+  </div>
+</section>

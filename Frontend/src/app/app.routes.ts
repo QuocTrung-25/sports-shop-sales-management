@@ -10,6 +10,11 @@ import { AdminUsersComponent } from './features/admin/admin-users.component';
 import { InventoryImportComponent } from './features/inventory/inventory-import.component';
 import { AdminReportComponent } from './features/admin/admin-report.component';
 import { DashboardComponent } from './features/dashboard/dashboard.component';
+import { OrderHistoryComponent } from './features/pos/order-history/order-history.component';
+import { SellerDashboardComponent } from './features/dashboard/seller-dashboard.component';
+import { CartCheckoutComponent } from './features/pos/cart-checkout/cart-checkout.component';
+import { SellerLayoutComponent } from './features/seller/seller-layout.component';
+import { SellerProductsComponent } from './features/seller/seller-products.component';
 import { adminGuard } from './core/guards/admin.guard';
 import { sellerGuard } from './core/guards/seller.guard';
 
@@ -27,8 +32,19 @@ export const routes: Routes = [
   { path: 'admin/imports', component: InventoryImportComponent, canActivate: [adminGuard] },
   { path: 'admin/users', component: AdminUsersComponent, canActivate: [adminGuard] },
   { path: 'admin/reports', component: AdminReportComponent, canActivate: [adminGuard] },
-  { path: 'seller/products', component: InventoryComponent, canActivate: [sellerGuard] },
-  { path: 'seller/customers', component: CustomersComponent, canActivate: [sellerGuard] },
-  { path: 'seller/pos', component: InventoryComponent, canActivate: [sellerGuard] },
+  {
+    path: 'seller',
+    component: SellerLayoutComponent,
+    canActivate: [sellerGuard],
+    canActivateChild: [sellerGuard],
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+      { path: 'dashboard', component: SellerDashboardComponent },
+      { path: 'products', component: SellerProductsComponent },
+      { path: 'customers', component: CustomersComponent },
+      { path: 'pos', component: CartCheckoutComponent },
+      { path: 'orders', component: OrderHistoryComponent }
+    ]
+  },
   { path: '**', redirectTo: 'shop' }
 ];

@@ -3,6 +3,7 @@ import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Customer } from '../models/customer.model';
+import { Order } from '../models/order.model';
 
 @Injectable({ providedIn: 'root' })
 export class CustomerService {
@@ -12,5 +13,9 @@ export class CustomerService {
   }
   create(customer: Customer): Observable<Customer> {
     return this.http.post<Customer>(`${environment.apiUrl}/customers`, customer);
+  }
+
+  getOrders(customerId: number): Observable<Order[]> {
+    return this.http.get<Order[]>(`${environment.apiUrl}/customers/${customerId}/orders`);
   }
 }

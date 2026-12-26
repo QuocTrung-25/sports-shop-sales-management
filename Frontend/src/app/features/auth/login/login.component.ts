@@ -24,7 +24,7 @@ export class LoginComponent {
     this.auth.login(value.username, value.password).subscribe({
       next: (session) => {
         if (session.role === 'ROLE_ADMIN') this.router.navigate(['/admin/products']);
-        else if (session.role === 'ROLE_SELLER') this.router.navigate(['/seller/products']);
+        else if (session.role === 'ROLE_SELLER') this.router.navigate(['/seller/dashboard']);
         else this.router.navigate(['/shop']);
       },
       error: () => this.error.set('Sai tài khoản hoặc mật khẩu.')

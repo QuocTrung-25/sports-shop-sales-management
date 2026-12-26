@@ -18,6 +18,9 @@
         <a class="nav-link" routerLink="/shop" routerLinkActive="active">Cửa hàng</a>
 
         @if (auth.getRole() === 'ROLE_SELLER') {
+          <a class="nav-link" routerLink="/seller/dashboard" routerLinkActive="active">Tổng quan</a>
+          <a class="nav-link" routerLink="/seller/pos" routerLinkActive="active">POS</a>
+          <a class="nav-link" routerLink="/seller/orders" routerLinkActive="active">Đơn online</a>
           <a class="nav-link" routerLink="/seller/products" routerLinkActive="active">Tra cứu kho</a>
           <a class="nav-link" routerLink="/seller/customers" routerLinkActive="active">Khách hàng</a>
         }
