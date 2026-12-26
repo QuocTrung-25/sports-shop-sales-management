@@ -8,6 +8,7 @@ import { InventoryComponent } from './features/inventory/inventory.component';
 import { CustomersComponent } from './features/customers/customers.component';
 import { adminGuard } from './core/guards/admin.guard';
 import { authGuard } from './core/guards/auth.guard';
+import { buyerGuard } from './core/guards/buyer.guard';
 import { sellerGuard } from './core/guards/seller.guard';
 
 export const routes: Routes = [
@@ -18,6 +19,7 @@ export const routes: Routes = [
   { path: 'account/password', canActivate: [authGuard], loadComponent: () => import('./features/auth/change-password/change-password.component').then(m => m.ChangePasswordComponent) },
   { path: 'shop', component: ShopComponent },
   { path: 'shop/products', component: ShopComponent, data: { catalogOnly: true } },
+  { path: 'shop/cart', canActivate: [buyerGuard], loadComponent: () => import('./features/shop/cart/cart.component').then(m => m.CartComponent) },
   { path: 'shop/product/:id', component: ProductDetailComponent },
   { path: 'contact', data: { section: 'contact' }, loadComponent: () => import('./features/store-info/store-info.component').then(m => m.StoreInfoComponent) },
   { path: 'about', data: { section: 'about' }, loadComponent: () => import('./features/store-info/store-info.component').then(m => m.StoreInfoComponent) },
