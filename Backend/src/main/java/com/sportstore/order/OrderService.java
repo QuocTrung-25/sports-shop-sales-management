@@ -113,6 +113,15 @@ public class OrderService {
         return toResponse(order);
     }
 
+    @Transactional(readOnly = true)
+    public OrderResponse getStaffOrder(Long id, String username) {
+        StoreOrder order = orders.findById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng với ID: " + id));
+        UserAccount staff = requireActiveUser(username);
+        requireOrderScope(order, staff, true);
+        return toResponse(order);
+    }
+
     @Transactional
     public OrderResponse createPosOrder(PosOrderRequest request, String username, String idempotencyKey) {
         if (request == null || request.items() == null || request.items().isEmpty()) {
@@ -215,6 +224,7 @@ public class OrderService {
         StoreOrder order = requireLockedOrder(id);
         requireOnlineStatus(order, OrderStatus.PENDING);
         UserAccount seller = requireActiveUser(username);
+        requireOrderScope(order, seller, true);
         Map<Long, Integer> quantities = quantitiesFromOrder(order);
 
         List<ProductVariant> lockedVariants = lockVariants(quantities);
@@ -234,6 +244,7 @@ public class OrderService {
         StoreOrder order = requireLockedOrder(id);
         requireOnlineStatus(order, OrderStatus.PENDING);
         UserAccount seller = requireActiveUser(username);
+        requireOrderScope(order, seller, true);
         order.setStatus(OrderStatus.CANCELLED);
         order.setSellerId(seller.getId());
         order.setUpdatedAt(LocalDateTime.now());
@@ -245,6 +256,7 @@ public class OrderService {
         StoreOrder order = requireLockedOrder(id);
         requireOnlineStatus(order, OrderStatus.CONFIRMED);
         UserAccount seller = requireActiveUser(username);
+        requireOrderScope(order, seller, false);
         Map<Long, Integer> quantities = quantitiesFromOrder(order);
         List<ProductVariant> lockedVariants = lockVariants(quantities);
         for (ProductVariant variant : lockedVariants) {
@@ -261,6 +273,7 @@ public class OrderService {
         StoreOrder order = requireLockedOrder(id);
         requireOnlineStatus(order, OrderStatus.CONFIRMED);
         UserAccount seller = requireActiveUser(username);
+        requireOrderScope(order, seller, false);
         order.setStatus(OrderStatus.COMPLETED);
         order.setSellerId(seller.getId());
         order.setUpdatedAt(LocalDateTime.now());
@@ -292,9 +305,20 @@ public class OrderService {
         if (username == null || username.isBlank()) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Không xác định được nhân viên đang đăng nhập.");
         }
-        return users.findByUsername(username)
+        return users.findByUsernameIgnoreCase(username)
                 .filter(UserAccount::isEnabled)
+                .filter(user -> "ROLE_SELLER".equals(user.getRole()) || "ROLE_ADMIN".equals(user.getRole()))
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Tài khoản nhân viên không hoạt động."));
+    }
+
+    private void requireOrderScope(StoreOrder order, UserAccount staff, boolean allowUnassignedPending) {
+        if ("ROLE_ADMIN".equals(staff.getRole())) return;
+        if (staff.getId().equals(order.getSellerId())) return;
+        boolean claimable = allowUnassignedPending && order.getSellerId() == null
+                && order.getChannel() == OrderChannel.ONLINE && order.getStatus() == OrderStatus.PENDING;
+        if (!claimable) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Đơn hàng nằm ngoài phạm vi xử lý của bạn.");
+        }
     }
 
     private Map<Long, Integer> aggregateItems(List<PosOrderItemRequest> items) {

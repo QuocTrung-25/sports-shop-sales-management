@@ -37,8 +37,10 @@ public class OrderRestController {
     }
 
     @GetMapping("/{id}")
-    public OrderResponse get(@PathVariable Long id) {
-        return orderService.getOrder(id);
+    public OrderResponse get(@PathVariable Long id, Authentication authentication) {
+        boolean admin = authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+        return admin ? orderService.getOrder(id) : orderService.getStaffOrder(id, authentication.getName());
     }
 
     @PostMapping("/pos")
