@@ -27,6 +27,7 @@
     <div class="col-xl-7">
       <div class="card">
         <div class="card-body">
+          <div class="small text-secondary mb-2">Khách hàng có đơn Online đang chờ hoặc đơn đã được Seller này xử lý · {{ totalElements() }} hồ sơ</div>
           <div class="d-flex gap-2 mb-3">
             <input class="form-control" [(ngModel)]="query" placeholder="Tên hoặc số điện thoại" (keyup.enter)="search()" aria-label="Tìm khách hàng">
             <button class="btn btn-dark" type="button" [disabled]="loading()" (click)="search()">Tìm</button>
@@ -52,6 +53,9 @@
                 </tbody>
               </table>
             </div>
+            <app-seller-pagination [page]="page() + 1" [pageCount]="totalPages()" [totalElements]="totalElements()"
+                                   [size]="pageSize()" (pageChange)="search($event - 1)"
+                                   (sizeChange)="changePageSize($event)" />
           }
         </div>
       </div>
@@ -77,6 +81,10 @@
               } @empty {
                 <div class="text-center text-secondary py-4">Khách hàng chưa có đơn hàng.</div>
               }
+              <app-seller-pagination [page]="historyPage() + 1" [pageCount]="historyTotalPages()"
+                                     [totalElements]="historyTotalElements()" [size]="historyPageSize()"
+                                     (pageChange)="loadHistory(customer, $event - 1)"
+                                     (sizeChange)="changeHistoryPageSize($event)" />
             }
           } @else {
             <div class="text-center text-secondary py-4">Chọn khách hàng để xem lịch sử mua.</div>
