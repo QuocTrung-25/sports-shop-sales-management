@@ -1,7 +1,5 @@
 package com.sportstore.order;
 
-import static com.sportstore.user.UserManagementService.requireSessionAccount;
-
 import java.security.Principal;
 import java.time.LocalDate;
 import java.util.Set;
@@ -49,7 +47,7 @@ public class SellerOnlineOrderRestController {
                                             @RequestParam(defaultValue = "desc") String direction) {
         Pageable pageable = PageRequestFactory.create(page, size, sortBy, direction,
                 "createdAt", Set.of("id", "createdAt", "orderCode", "totalAmount", "status"));
-        return orders.searchSellerOrders(requireSessionAccount(principal, null), channel, status,
+        return orders.searchSellerOrders(currentAccount(principal).getId(), channel, status,
                 customerId, from, to, q, pageable);
     }
 
@@ -64,7 +62,12 @@ public class SellerOnlineOrderRestController {
     }
 
     private String staffUsername(Principal principal) {
-        return accounts.findById(requireSessionAccount(principal, null)).filter(UserAccount::isEnabled).map(UserAccount::getUsername)
+        return currentAccount(principal).getUsername();
+    }
+
+    private UserAccount currentAccount(Principal principal) {
+        if (principal == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        return accounts.findByUsername(principal.getName()).filter(UserAccount::isEnabled)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
     }
 

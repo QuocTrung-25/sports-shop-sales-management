@@ -94,7 +94,7 @@ public class OrderService {
         Page<OrderResponse> page = new PageImpl<>(ids.getContent().stream()
                 .map(byId::get)
                 .filter(java.util.Objects::nonNull)
-                .map(OrderService::toResponse)
+                .map(this::toResponse)
                 .toList(), pageable, ids.getTotalElements());
         return PageResponse.from(page);
     }
@@ -313,7 +313,7 @@ public class OrderService {
         if (username == null || username.isBlank()) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Không xác định được nhân viên đang đăng nhập.");
         }
-        return users.findByUsernameIgnoreCase(username)
+        return users.findByUsername(username)
                 .filter(UserAccount::isEnabled)
                 .filter(user -> "ROLE_SELLER".equals(user.getRole()) || "ROLE_ADMIN".equals(user.getRole()))
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Tài khoản nhân viên không hoạt động."));

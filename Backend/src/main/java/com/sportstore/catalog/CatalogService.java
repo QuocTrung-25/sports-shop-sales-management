@@ -268,6 +268,10 @@ public class CatalogService {
         return filter == null || filter.isBlank() || (value != null && value.equalsIgnoreCase(filter));
     }
 
+    private String clean(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
     private void validateProductFields(SportProduct request) {
         if (request == null || request.getName() == null || request.getName().isBlank()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Tên sản phẩm là bắt buộc.");

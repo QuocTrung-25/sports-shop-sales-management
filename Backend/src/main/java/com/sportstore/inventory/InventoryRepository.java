@@ -1,5 +1,6 @@
 package com.sportstore.inventory;
 
+import java.util.List;
 import java.util.Optional;
 
 import jakarta.persistence.LockModeType;
