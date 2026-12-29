@@ -2,8 +2,16 @@ package com.sportstore.customer;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 
 import com.sportstore.config.ApiException;
+import com.sportstore.common.PageResponse;
+import com.sportstore.order.OrderChannel;
+import com.sportstore.order.OrderStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -23,6 +31,25 @@ public class CustomerService {
         if (query == null || query.isBlank()) return customers.findAll();
         String value = query.trim();
         return customers.findByFullNameContainingIgnoreCaseOrPhoneContaining(value, value);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<Customer> searchSellerCustomers(Long sellerId, String query, Pageable pageable) {
+        String search = query == null || query.isBlank() ? null : query.trim();
+        Page<Long> ids = customers.searchSellerCustomerIds(sellerId, OrderChannel.ONLINE,
+                OrderStatus.PENDING, search, pageable);
+        if (ids.isEmpty()) {
+            return new PageResponse<>(List.of(), ids.getNumber(), ids.getSize(),
+                    ids.getTotalElements(), ids.getTotalPages());
+        }
+
+        Map<Long, Customer> byId = new HashMap<>();
+        customers.findAllByIdIn(ids.getContent()).forEach(customer -> byId.put(customer.getId(), customer));
+        Page<Customer> page = new PageImpl<>(ids.getContent().stream()
+                .map(byId::get)
+                .filter(java.util.Objects::nonNull)
+                .toList(), pageable, ids.getTotalElements());
+        return PageResponse.from(page);
     }
 
     @Transactional
