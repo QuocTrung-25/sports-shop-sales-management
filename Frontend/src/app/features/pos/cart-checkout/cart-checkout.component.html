@@ -22,13 +22,15 @@
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <div>
               <h2 class="h5 mb-1">Sản phẩm</h2>
-              <span class="small text-secondary">{{ filteredProducts().length }} sản phẩm đang kinh doanh</span>
+              <span class="small text-secondary">{{ productTotalElements() }} sản phẩm · trang {{ productPage() + 1 }} / {{ productTotalPages() }}</span>
             </div>
             <div class="input-group" style="max-width: 420px">
               <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
               <input class="form-control" type="search" placeholder="Tên, SKU, môn thể thao..."
                      [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)"
+                     (keyup.enter)="loadProducts(0)"
                      aria-label="Tìm sản phẩm theo tên, SKU hoặc môn thể thao">
+              <button type="button" class="btn btn-outline-primary" [disabled]="loading()" (click)="loadProducts(0)">Tìm</button>
             </div>
           </div>
 
@@ -67,6 +69,10 @@
                 <div class="col-12 text-center text-secondary py-5">Không tìm thấy sản phẩm phù hợp.</div>
               }
             </div>
+            <app-seller-pagination [page]="productPage() + 1" [pageCount]="productTotalPages()"
+                                   [totalElements]="productTotalElements()" [size]="productPageSize()"
+                                   (pageChange)="loadProducts($event - 1)"
+                                   (sizeChange)="changeProductPageSize($event)" />
           }
         </div>
       </div>
@@ -108,6 +114,10 @@
                   </button>
                 }
               </div>
+              <app-seller-pagination [page]="customerPage() + 1" [pageCount]="customerTotalPages()"
+                                     [totalElements]="customerTotalElements()" [size]="customerPageSize()"
+                                     (pageChange)="searchCustomers($event - 1)"
+                                     (sizeChange)="changeCustomerPageSize($event)" />
             }
             <button class="btn btn-sm btn-outline-primary" type="button" (click)="showCustomerForm.set(!showCustomerForm())">
               {{ showCustomerForm() ? 'Đóng biểu mẫu' : 'Tạo nhanh khách hàng' }}

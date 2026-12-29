@@ -8,6 +8,7 @@ import { SportProduct, ProductVariant } from '../../../core/models/sport-product
 import { CustomerService } from '../../../core/services/customer.service';
 import { OrderService } from '../../../core/services/order.service';
 import { ProductService } from '../../../core/services/product.service';
+import { SellerPaginationComponent } from '../../seller/seller-pagination.component';
 
 interface PosCartLine {
   variantId: number;
@@ -23,7 +24,7 @@ interface PosCartLine {
 @Component({
   selector: 'app-cart-checkout',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink],
+  imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink, SellerPaginationComponent],
   templateUrl: './cart-checkout.component.html'
 })
 export class CartCheckoutComponent implements OnInit {
@@ -40,18 +41,16 @@ export class CartCheckoutComponent implements OnInit {
   readonly success = signal('');
   readonly searchTerm = signal('');
   readonly customerQuery = signal('');
+  readonly productPage = signal(0);
+  readonly productPageSize = signal(10);
+  readonly productTotalElements = signal(0);
+  readonly productTotalPages = signal(0);
+  readonly customerPage = signal(0);
+  readonly customerPageSize = signal(10);
+  readonly customerTotalElements = signal(0);
+  readonly customerTotalPages = signal(0);
 
-  readonly filteredProducts = computed(() => {
-    const query = this.searchTerm().trim().toLocaleLowerCase();
-    const products = this.products();
-    if (!query) return products;
-    return products.filter(product =>
-      product.name.toLocaleLowerCase().includes(query) ||
-      product.sport.toLocaleLowerCase().includes(query) ||
-      product.brand.toLocaleLowerCase().includes(query) ||
-      (product.variants || []).some(variant => variant.sku.toLocaleLowerCase().includes(query))
-    );
-  });
+  readonly filteredProducts = computed(() => this.products());
   readonly subtotal = computed(() => this.cart().reduce((sum, line) => sum + line.unitPrice * line.quantity, 0));
   readonly totalQuantity = computed(() => this.cart().reduce((sum, line) => sum + line.quantity, 0));
   readonly discountAmount = signal(0);
@@ -71,18 +70,31 @@ export class CartCheckoutComponent implements OnInit {
     this.loadProducts();
   }
 
-  loadProducts(): void {
+  loadProducts(page = 0): void {
     this.loading.set(true);
-    this.productService.getProducts().subscribe({
-      next: products => {
-        this.products.set(products.filter(product => product.active !== false));
+    this.productService.searchSellerPage({
+      q: this.searchTerm().trim(), page, size: this.productPageSize(), sortBy: 'name', direction: 'asc'
+    }).subscribe({
+      next: result => {
+        this.products.set(result.content);
+        this.productPage.set(result.page);
+        this.productTotalElements.set(result.totalElements);
+        this.productTotalPages.set(result.totalPages);
         this.loading.set(false);
       },
       error: err => {
+        this.products.set([]);
+        this.productTotalElements.set(0);
+        this.productTotalPages.set(0);
         this.error.set(err?.error?.message || 'Không thể tải danh sách sản phẩm.');
         this.loading.set(false);
       }
     });
+  }
+
+  changeProductPageSize(size: number): void {
+    this.productPageSize.set(size);
+    this.loadProducts(0);
   }
 
   price(product: SportProduct, variant: ProductVariant): number {
@@ -140,18 +152,29 @@ export class CartCheckoutComponent implements OnInit {
     this.discountAmount.set(Number(value) || 0);
   }
 
-  searchCustomers(): void {
+  searchCustomers(page = 0): void {
     this.loadingCustomers.set(true);
-    this.customerService.search(this.customerQuery().trim()).subscribe({
-      next: customers => {
-        this.customers.set(customers);
+    this.customerService.searchSeller(this.customerQuery().trim(), page, this.customerPageSize()).subscribe({
+      next: result => {
+        this.customers.set(result.content);
+        this.customerPage.set(result.page);
+        this.customerTotalElements.set(result.totalElements);
+        this.customerTotalPages.set(result.totalPages);
         this.loadingCustomers.set(false);
       },
       error: err => {
+        this.customers.set([]);
+        this.customerTotalElements.set(0);
+        this.customerTotalPages.set(0);
         this.error.set(err?.error?.message || 'Không thể tìm khách hàng.');
         this.loadingCustomers.set(false);
       }
     });
+  }
+
+  changeCustomerPageSize(size: number): void {
+    this.customerPageSize.set(size);
+    this.searchCustomers(0);
   }
 
   selectCustomer(customer: Customer): void {
