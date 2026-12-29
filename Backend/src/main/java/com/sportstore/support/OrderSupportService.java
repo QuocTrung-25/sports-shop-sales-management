@@ -1,0 +1,103 @@
+package com.sportstore.support;
+
+import java.time.Instant;
+import java.util.List;
+
+import com.sportstore.customer.Customer;
+import com.sportstore.customer.CustomerRepository;
+import com.sportstore.order.OrderRepository;
+import com.sportstore.order.PurchaseOrder;
+import com.sportstore.user.AccountRole;
+import com.sportstore.user.UserAccount;
+import com.sportstore.user.UserAccountRepository;
+import com.sportstore.user.UserManagementService;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+public class OrderSupportService {
+    private final OrderSupportRepository messages;
+    private final OrderRepository orders;
+    private final CustomerRepository customers;
+    private final UserManagementService users;
+    private final UserAccountRepository accounts;
+
+    public OrderSupportService(OrderSupportRepository messages, OrderRepository orders, CustomerRepository customers,
+                               UserManagementService users, UserAccountRepository accounts) {
+        this.messages = messages;
+        this.orders = orders;
+        this.customers = customers;
+        this.users = users;
+        this.accounts = accounts;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Conversation> inbox(String accountId) {
+        requireStaff(accountId);
+        return messages.findConversations("ONLINE").stream()
+                .map(row -> new Conversation(row.getOrderId(), row.getOrderCode(), row.getLastMessageAt()))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public History history(String accountId, String orderId, boolean staff) {
+        UserAccount user = staff ? requireStaff(accountId) : users.requireBuyer(accountId);
+        PurchaseOrder order = requireOrder(user, orderId, staff, false);
+        List<Message> history = messages.findByOrderIdOrderByIdAsc(orderId).stream()
+                .map(OrderSupportService::response).toList();
+        return new History(history, cancelled(order));
+    }
+
+    @Transactional
+    public Message send(String accountId, String orderId, boolean staff, String content) {
+        UserAccount sender = staff ? requireStaff(accountId) : users.requireBuyer(accountId);
+        PurchaseOrder order = requireOrder(sender, orderId, staff, true);
+        if (cancelled(order)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Đơn đã hủy. Bạn chỉ có thể xem lại tin nhắn.");
+        }
+        String text = content == null ? "" : content.strip();
+        if (text.isEmpty() || text.length() > 1000) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nhập tin nhắn từ 1 đến 1.000 ký tự.");
+        }
+        return response(messages.save(new OrderSupportMessage(orderId, sender.getId(), staff, text)));
+    }
+
+    private PurchaseOrder requireOrder(UserAccount user, String orderId, boolean staff, boolean lock) {
+        if (staff) {
+            PurchaseOrder order = (lock ? orders.findByIdForUpdate(orderId) : orders.findById(orderId))
+                    .orElseThrow(OrderSupportService::missing);
+            if (!"ONLINE".equals(order.getChannel()) || !messages.existsByOrderId(orderId)) throw missing();
+            return order;
+        }
+
+        String customerId = customers.findByUserId(user.getId()).map(Customer::getId)
+                .orElseThrow(OrderSupportService::missing);
+        return (lock ? orders.lockOnlineOrder(orderId, customerId) : orders.findByIdAndCustomerIdAndChannel(orderId, customerId, "ONLINE"))
+                .orElseThrow(OrderSupportService::missing);
+    }
+
+    private static boolean cancelled(PurchaseOrder order) {
+        return "CANCELLED".equals(order.getStatus());
+    }
+
+    private UserAccount requireStaff(String accountId) {
+        return accounts.findById(accountId).filter(UserAccount::isEnabled)
+                .filter(account -> AccountRole.ROLE_SELLER.name().equals(account.getRole())
+                        || AccountRole.ROLE_ADMIN.name().equals(account.getRole()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+    }
+
+    private static ResponseStatusException missing() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng hoặc cuộc trò chuyện.");
+    }
+
+    private static Message response(OrderSupportMessage message) {
+        return new Message(message.getId(), message.isFromStaff(), message.getContent(), message.getCreatedAt());
+    }
+
+    public record Conversation(String orderId, String orderCode, Instant lastMessageAt) {}
+    public record History(List<Message> messages, boolean cancelled) {}
+    public record Message(Long id, boolean fromStaff, String content, Instant createdAt) {}
+}
