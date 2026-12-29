@@ -1,68 +1,110 @@
-<header class="navbar navbar-expand bg-dark navbar-dark">
-  <div class="container flex-wrap gap-2">
-    <a class="navbar-brand fw-bold" routerLink="/shop">SPORT STORE</a>
-    <nav class="navbar-nav col-12 col-lg-auto order-3 order-lg-0 flex-row flex-wrap column-gap-2"
-         aria-label="Điều hướng cửa hàng">
-      <a class="nav-link px-0 px-lg-2" routerLink="/shop" routerLinkActive="active"
-         [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">Trang chủ</a>
-      <a class="nav-link px-0 px-lg-2" routerLink="/shop/products" routerLinkActive="active"
-         ariaCurrentWhenActive="page">Danh mục sản phẩm</a>
-      <a class="nav-link px-0 px-lg-2" routerLink="/contact" routerLinkActive="active"
-         ariaCurrentWhenActive="page">Liên hệ</a>
-      <a class="nav-link px-0 px-lg-2" routerLink="/about" routerLinkActive="active"
-         ariaCurrentWhenActive="page">Giới thiệu</a>
+<header class="store-navbar">
+  <div class="store-navbar-inner">
+    <a class="store-navbar-brand" routerLink="/shop" aria-label="SportHub - Trang chủ">
+      <span class="store-navbar-brand-icon"><i class="bi bi-lightning-charge-fill" aria-hidden="true"></i></span>
+      <span class="store-navbar-brand-copy">
+        <strong>SPORT<span>HUB</span></strong>
+        <small>SPORT STORE</small>
+      </span>
+    </a>
+
+    <nav class="store-primary-nav" aria-label="Điều hướng cửa hàng">
+      <a class="store-nav-link" routerLink="/shop" routerLinkActive="active"
+         [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">
+        Trang chủ
+      </a>
+      <a class="store-nav-link" routerLink="/shop/products" routerLinkActive="active"
+         ariaCurrentWhenActive="page">
+        Danh mục sản phẩm
+      </a>
+      <a class="store-nav-link" routerLink="/contact" routerLinkActive="active"
+         ariaCurrentWhenActive="page">
+        Liên hệ
+      </a>
+      <a class="store-nav-link" routerLink="/about" routerLinkActive="active"
+         ariaCurrentWhenActive="page">
+        Giới thiệu
+      </a>
     </nav>
-    <nav class="ms-auto d-flex flex-wrap gap-3 align-items-center" aria-label="Tài khoản cửa hàng">
+
+    <nav class="store-account-nav" aria-label="Tài khoản cửa hàng">
       @if (!auth.session() || auth.getRole() === 'ROLE_CUSTOMER') {
-        <a class="nav-link text-white" routerLink="/shop/cart">
-          <i class="bi bi-cart3" aria-hidden="true"></i> Giỏ hàng
-          @if (auth.session() && cart.count()) { <span class="badge text-bg-danger">{{ cart.count() }}</span> }
+        <a class="store-nav-action" routerLink="/shop/cart" aria-label="Giỏ hàng">
+          <span class="store-nav-action-icon">
+            <i class="bi bi-bag" aria-hidden="true"></i>
+            @if (auth.session() && cart.count()) {
+              <span class="store-cart-count">{{ cart.count() }}</span>
+            }
+          </span>
+          <span class="store-nav-action-label">Giỏ hàng</span>
         </a>
       }
+
       @if (auth.session(); as session) {
         @switch (session.role) {
           @case ('ROLE_ADMIN') {
-            <a class="nav-link text-white" routerLink="/admin/products">Sản phẩm</a>
-            <a class="nav-link text-white" routerLink="/admin/users">Tài khoản</a>
+            <a class="store-nav-action" routerLink="/admin/products">
+              <i class="bi bi-box-seam" aria-hidden="true"></i>
+              <span class="store-nav-action-label">Sản phẩm</span>
+            </a>
+            <a class="store-nav-action" routerLink="/admin/users">
+              <i class="bi bi-people" aria-hidden="true"></i>
+              <span class="store-nav-action-label">Tài khoản</span>
+            </a>
           }
           @case ('ROLE_SELLER') {
-            <a class="nav-link text-white" routerLink="/seller/pos">Tồn kho</a>
-            <a class="nav-link text-white" routerLink="/seller/customers">Khách hàng</a>
+            <a class="store-nav-action" routerLink="/seller/pos">
+              <i class="bi bi-box-seam" aria-hidden="true"></i>
+              <span class="store-nav-action-label">Tồn kho</span>
+            </a>
+            <a class="store-nav-action" routerLink="/seller/customers">
+              <i class="bi bi-people" aria-hidden="true"></i>
+              <span class="store-nav-action-label">Khách hàng</span>
+            </a>
           }
         }
-        <div #accountMenu class="dropdown" (keydown.escape)="closeOnEscape($event)">
-          <button #accountTrigger type="button"
-                  class="btn btn-outline-light btn-sm dropdown-toggle d-inline-flex align-items-center gap-2"
+
+        <div #accountMenu class="store-account-menu" (keydown.escape)="closeOnEscape($event)">
+          <button #accountTrigger type="button" class="store-account-trigger"
                   aria-controls="account-actions" [attr.aria-expanded]="accountMenuOpen()"
+                  [attr.aria-label]="'Tài khoản ' + session.username"
                   [disabled]="loggingOut()" (click)="accountMenuOpen.set(!accountMenuOpen())">
-            <i class="bi bi-person-circle fs-5" aria-hidden="true"></i>
-            <span class="text-truncate" style="max-width: min(48vw, 14rem)">Xin chào, {{ session.username }}</span>
+            <span class="store-account-avatar"><i class="bi bi-person-fill" aria-hidden="true"></i></span>
+            <span class="store-account-copy">
+              <small>Xin chào,</small>
+              <strong>{{ session.username }}</strong>
+            </span>
+            <i class="bi bi-chevron-down store-account-chevron" aria-hidden="true"></i>
           </button>
-          <ul id="account-actions" class="dropdown-menu top-100 end-0 mt-2" [class.show]="accountMenuOpen()">
+          <ul id="account-actions" class="dropdown-menu store-account-dropdown"
+              [class.show]="accountMenuOpen()">
             <li>
               <a class="dropdown-item" routerLink="/account/profile" (click)="accountMenuOpen.set(false)">
-                Hồ sơ cá nhân
+                <i class="bi bi-person" aria-hidden="true"></i> Hồ sơ cá nhân
               </a>
             </li>
             <li>
               <a class="dropdown-item" routerLink="/account/password" (click)="accountMenuOpen.set(false)">
-                Đổi mật khẩu
+                <i class="bi bi-shield-lock" aria-hidden="true"></i> Đổi mật khẩu
               </a>
             </li>
             <li><hr class="dropdown-divider"></li>
             <li>
               <button class="dropdown-item text-danger" type="button" (click)="logout()" [disabled]="loggingOut()">
-                Đăng xuất
+                <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Đăng xuất
               </button>
             </li>
           </ul>
         </div>
       } @else {
-        <a class="nav-link text-white" routerLink="/login">Đăng nhập</a>
+        <a class="store-login-link" routerLink="/login">
+          <i class="bi bi-person" aria-hidden="true"></i> Đăng nhập
+        </a>
       }
     </nav>
   </div>
 </header>
+
 @if (error()) {
-  <p class="container text-danger mt-2 mb-0" role="alert">{{ error() }}</p>
+  <p class="store-navbar-error" role="alert">{{ error() }}</p>
 }
