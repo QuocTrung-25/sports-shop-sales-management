@@ -115,6 +115,10 @@ export class AdminUsersComponent implements OnInit {
 
   toggleStatus(user: UserSummary): void {
     if (this.updatingUserId() !== null) return;
+    if (user.role === 'ROLE_ADMIN' && user.enabled) {
+      this.error.set('Không thể khóa tài khoản quản trị viên.');
+      return;
+    }
     const nextStatus = !user.enabled;
     const actionLabel = nextStatus ? 'mở khóa' : 'khóa';
     if (!confirm(`Xác nhận ${actionLabel} tài khoản "${user.username}"?`)) {

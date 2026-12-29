@@ -228,6 +228,10 @@ public class UserManagementService {
     public UserSummary updateUserStatus(Long id, Boolean enabled) {
         if (enabled == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Thiếu trạng thái tài khoản.");
         UserAccount user = users.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!enabled && AccountRole.ROLE_ADMIN.name().equals(user.getRole())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Không thể khóa tài khoản quản trị viên.");
+        }
         user.setEnabled(enabled);
         return UserSummary.from(user);
     }

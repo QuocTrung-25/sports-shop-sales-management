@@ -94,7 +94,8 @@
                       class="btn btn-sm"
                       [class.btn-outline-danger]="user.enabled"
                       [class.btn-outline-success]="!user.enabled"
-                      [disabled]="updatingUserId() !== null"
+                      [disabled]="updatingUserId() !== null || (user.role === 'ROLE_ADMIN' && user.enabled)"
+                      [title]="user.role === 'ROLE_ADMIN' && user.enabled ? 'Không thể khóa tài khoản quản trị viên' : null"
                       (click)="toggleStatus(user)">
                       {{ user.enabled ? 'Khóa' : 'Mở khóa' }}
                     </button>
