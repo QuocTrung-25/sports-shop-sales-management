@@ -9,7 +9,6 @@ import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -32,6 +31,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import com.sportstore.user.UserAccountRepository;
 import com.sportstore.user.AccountRole;
 import com.sportstore.user.UserAccount;
+import com.sportstore.user.AccountPrincipal;
 
 @Configuration
 public class SecurityConfig {
@@ -46,11 +46,7 @@ public class SecurityConfig {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
         provider.setPasswordEncoder(encoder);
         provider.setUserDetailsService(username -> users.findByUsernameIgnoreCase(username)
-                .map(account -> User.withUsername(account.getUsername())
-                        .password(account.getPasswordHash())
-                        .authorities(account.getRole())
-                        .disabled(!account.isEnabled())
-                        .build())
+                .map(AccountPrincipal::new)
                 .orElseThrow(() -> new UsernameNotFoundException(username)));
         return new ProviderManager(provider);
     }
@@ -67,7 +63,15 @@ public class SecurityConfig {
         AntPathRequestMatcher readBuyerOrder = new AntPathRequestMatcher("/api/orders/*", "GET");
         AntPathRequestMatcher cancelBuyerOrder = new AntPathRequestMatcher("/api/orders/*/cancel", "PATCH");
         AntPathRequestMatcher buyerPayment = new AntPathRequestMatcher("/api/orders/*/payments", "POST");
+        AntPathRequestMatcher reviewWrite = new AntPathRequestMatcher("/api/orders/*/reviews", "POST");
+        AntPathRequestMatcher reviewProducts = new AntPathRequestMatcher("/api/orders/*/review-products", "GET");
         AntPathRequestMatcher buyerCart = new AntPathRequestMatcher("/api/cart/**");
+        AntPathRequestMatcher buyerFavorites = new AntPathRequestMatcher("/api/favorites/**");
+        AntPathRequestMatcher buyerMessages = new AntPathRequestMatcher("/api/orders/*/messages");
+        AntPathRequestMatcher sepayBuyer = new AntPathRequestMatcher("/api/orders/*/payments/sepay/**", "POST");
+        AntPathRequestMatcher sepayCheckout = new AntPathRequestMatcher("/api/payments/sepay/checkouts/**", "POST");
+        AntPathRequestMatcher sellerOrders = new AntPathRequestMatcher("/api/seller/orders/**");
+        AntPathRequestMatcher staffSupport = new AntPathRequestMatcher("/api/seller/order-support/**");
         AntPathRequestMatcher createCustomer = new AntPathRequestMatcher("/api/customers", "POST");
         AntPathRequestMatcher admin = new AntPathRequestMatcher("/api/admin/**");
         OrRequestMatcher catalogWrite = new OrRequestMatcher(
@@ -89,17 +93,24 @@ public class SecurityConfig {
                         new AntPathRequestMatcher("/api/auth/register", "POST"),
                         new AntPathRequestMatcher("/api/auth/logout", "POST"),
                         new AntPathRequestMatcher("/api/auth/password", "PATCH"),
-                        buyerOrder, cancelBuyerOrder, buyerPayment, createCustomer, catalogWrite, inventoryWrite,
+                        new AntPathRequestMatcher("/api/auth/profile", "PATCH"),
+                        buyerOrder, cancelBuyerOrder, buyerPayment, reviewWrite, createCustomer, catalogWrite, inventoryWrite,
                         new AndRequestMatcher(admin, CsrfFilter.DEFAULT_CSRF_MATCHER),
-                        new AndRequestMatcher(buyerCart, CsrfFilter.DEFAULT_CSRF_MATCHER))))
+                        new AndRequestMatcher(buyerMessages, CsrfFilter.DEFAULT_CSRF_MATCHER),
+                        new AndRequestMatcher(staffSupport, CsrfFilter.DEFAULT_CSRF_MATCHER),
+                        new AndRequestMatcher(sellerOrders, CsrfFilter.DEFAULT_CSRF_MATCHER), sepayBuyer, sepayCheckout,
+                        new AndRequestMatcher(buyerCart, CsrfFilter.DEFAULT_CSRF_MATCHER),
+                        new AndRequestMatcher(buyerFavorites, CsrfFilter.DEFAULT_CSRF_MATCHER))))
                 .requestCache(cache -> cache.disable())
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/api/auth/session", "/api/auth/profile", "/api/auth/password").authenticated()
                         .requestMatchers(admin, catalogWrite, inventoryWrite).access(adminRole)
-                        .requestMatchers(buyerOrder, readBuyerOrder, cancelBuyerOrder, buyerPayment, buyerCart)
+                        .requestMatchers(buyerOrder, readBuyerOrder, cancelBuyerOrder, buyerPayment, reviewWrite, reviewProducts, buyerCart)
                         .access(buyerRole)
+                        .requestMatchers(buyerMessages, buyerFavorites, sepayBuyer, sepayCheckout).access(buyerRole)
+                        .requestMatchers(staffSupport, sellerOrders).access(staffRole)
                         .requestMatchers("/api/customers", "/api/customers/**", "/api/inventory").access(staffRole)
                         .anyRequest().permitAll())
                 .logout(logout -> logout.logoutUrl("/api/auth/logout")
@@ -111,11 +122,12 @@ public class SecurityConfig {
                                                                                 Set<String> allowedRoles) {
         return (currentAuthentication, context) -> {
             Authentication session = currentAuthentication.get();
-            if (session == null || !session.isAuthenticated()) return new AuthorizationDecision(false);
+            var principal = AccountPrincipal.from(session).orElse(null);
+            if (principal == null) return new AuthorizationDecision(false);
             String role = session.getAuthorities().stream().map(GrantedAuthority::getAuthority)
                     .filter(allowedRoles::contains).findFirst().orElse(null);
-            boolean allowed = role != null && users.findByUsername(session.getName())
-                    .filter(UserAccount::isEnabled)
+            boolean allowed = role != null && users.findById(principal.accountId())
+                    .filter(principal::matches)
                     .map(UserAccount::getRole)
                     .filter(role::equals).isPresent();
             return new AuthorizationDecision(allowed);

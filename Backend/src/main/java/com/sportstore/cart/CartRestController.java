@@ -36,26 +36,26 @@ public class CartRestController {
     @GetMapping
     public CartResponse getCart(Principal principal,
                                 @RequestHeader(name = EXPECTED_ACCOUNT_HEADER, required = false) String expectedAccount) {
-        return carts.get(requireSessionAccount(principal.getName(), expectedAccount));
+        return carts.get(requireSessionAccount(principal, expectedAccount));
     }
 
     @PostMapping("/items")
     public CartResponse addItem(Principal principal, @RequestBody AddItemRequest request,
                                 @RequestHeader(name = EXPECTED_ACCOUNT_HEADER, required = false) String expectedAccount) {
-        return carts.add(requireSessionAccount(principal.getName(), expectedAccount), request.variantId(), request.quantity());
+        return carts.add(requireSessionAccount(principal, expectedAccount), request.variantId(), request.quantity());
     }
 
     @PatchMapping("/items/{id}")
     public CartResponse updateItem(Principal principal, @PathVariable long id, @RequestBody UpdateItemRequest request,
                                    @RequestHeader(name = EXPECTED_ACCOUNT_HEADER, required = false) String expectedAccount) {
-        return carts.update(requireSessionAccount(principal.getName(), expectedAccount), id,
+        return carts.update(requireSessionAccount(principal, expectedAccount), id,
                 request.quantity(), request.variantId(), request.selected());
     }
 
     @DeleteMapping("/items/{id}")
     public CartResponse removeItem(Principal principal, @PathVariable long id,
                                    @RequestHeader(name = EXPECTED_ACCOUNT_HEADER, required = false) String expectedAccount) {
-        return carts.remove(requireSessionAccount(principal.getName(), expectedAccount), id);
+        return carts.remove(requireSessionAccount(principal, expectedAccount), id);
     }
 
     @ExceptionHandler(ResponseStatusException.class)

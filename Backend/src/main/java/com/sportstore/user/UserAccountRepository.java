@@ -13,10 +13,11 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, String
     Optional<UserAccount> findByUsername(String username);
     Optional<UserAccount> findByUsernameIgnoreCase(String username);
     boolean existsByEmailIgnoreCase(String email);
+    boolean existsByEmailIgnoreCaseAndIdNot(String email, String id);
     boolean existsByRole(String role);
     List<UserAccount> findAllByOrderByUsernameAsc();
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select account from UserAccount account where account.username = :username")
-    Optional<UserAccount> lockByUsername(@Param("username") String username);
+    @Query("select account from UserAccount account where account.id = :id")
+    Optional<UserAccount> lockById(@Param("id") String id);
 }

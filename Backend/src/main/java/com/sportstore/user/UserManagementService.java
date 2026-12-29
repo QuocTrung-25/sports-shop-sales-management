@@ -1,5 +1,6 @@
 package com.sportstore.user;
 
+import java.security.Principal;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Optional;
@@ -34,23 +35,32 @@ public class UserManagementService {
         this.transactions = new TransactionTemplate(transactionManager);
     }
 
-    public UserAccount requireBuyer(String username) {
-        return requireActiveBuyer(users.findByUsername(username));
+    public static boolean isValidEmail(String email) {
+        return email != null && email.length() <= 150 && EMAIL.matcher(email).matches();
     }
 
-    public static String requireSessionAccount(String username, String expectedAccount) {
+    public UserAccount requireBuyer(String accountId) {
+        return requireActiveBuyer(users.findById(accountId));
+    }
+
+    public static String requireSessionAccount(Principal principal, String expectedAccount) {
+        AccountPrincipal account = AccountPrincipal.from(principal).orElseThrow(UserManagementService::expiredSession);
         try {
-            if (expectedAccount == null || username.equals(UriUtils.decode(expectedAccount, StandardCharsets.UTF_8))) {
-                return username;
+            if (expectedAccount == null || account.getUsername().equals(UriUtils.decode(expectedAccount, StandardCharsets.UTF_8))) {
+                return account.accountId();
             }
         } catch (IllegalArgumentException invalidHeader) {
             // Treat an invalid account header like any other session mismatch.
         }
-        throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Phiên đăng nhập đã thay đổi.");
+        throw expiredSession();
     }
 
-    public UserAccount lockBuyer(String username) {
-        return requireActiveBuyer(users.lockByUsername(username));
+    private static ResponseStatusException expiredSession() {
+        return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Phiên đăng nhập đã thay đổi.");
+    }
+
+    public UserAccount lockBuyer(String accountId) {
+        return requireActiveBuyer(users.lockById(accountId));
     }
 
     private static UserAccount requireActiveBuyer(Optional<UserAccount> account) {
@@ -69,11 +79,7 @@ public class UserManagementService {
         String phone = strip(request.phone());
         String password = request.password();
         boolean buyer = role == AccountRole.ROLE_CUSTOMER;
-        if (username.length() < 4 || username.length() > 100 || fullName.isEmpty() || fullName.length() > 150
-                || email.length() > 150 || !EMAIL.matcher(email).matches()
-                || phone.length() > 20 || (buyer && phone.isEmpty())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng kiểm tra thông tin tài khoản.");
-        }
+        validateProfile(username, email, fullName, phone, buyer);
         validateNewPassword(password, role);
         checkRegistrationConflict(username, email, phone, buyer);
         String passwordHash = passwords.encode(password);
@@ -86,8 +92,8 @@ public class UserManagementService {
     }
 
     @Transactional
-    public void changePassword(String username, String currentPassword, String newPassword) {
-        UserAccount user = users.lockByUsername(username).filter(UserAccount::isEnabled)
+    public void changePassword(String accountId, String currentPassword, String newPassword) {
+        UserAccount user = users.lockById(accountId).filter(UserAccount::isEnabled)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
         if (!validPasswordLength(currentPassword) || !passwords.matches(currentPassword, user.getPasswordHash())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mật khẩu hiện tại không đúng.");
@@ -97,6 +103,40 @@ public class UserManagementService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mật khẩu mới phải khác mật khẩu hiện tại.");
         }
         user.setPasswordHash(passwords.encode(newPassword));
+    }
+
+    public UserAccount updateProfile(AccountPrincipal principal, ProfileUpdate request) {
+        String username = strip(request.username());
+        String email = strip(request.email()).toLowerCase(Locale.ROOT);
+        String fullName = strip(request.fullName());
+        String phone = strip(request.phone());
+        String accountId = principal.accountId();
+        boolean buyer = principal.getAuthorities().stream()
+                .anyMatch(authority -> AccountRole.ROLE_CUSTOMER.name().equals(authority.getAuthority()));
+        validateProfile(username, email, fullName, phone, buyer);
+
+        try {
+            return transactions.execute(status -> {
+                UserAccount user = users.lockById(accountId).filter(principal::matches)
+                        .orElseThrow(UserManagementService::expiredSession);
+                checkProfileConflict(accountId, username, email, phone, buyer);
+                user.setUsername(username);
+                user.setEmail(email);
+                user.setFullName(fullName);
+                user.setPhone(phone.isEmpty() ? null : phone);
+                if (buyer) {
+                    customers.findByUserId(accountId).ifPresent(customer -> {
+                        customer.setName(fullName);
+                        customer.setPhone(phone);
+                    });
+                }
+                users.flush();
+                return user;
+            });
+        } catch (DataIntegrityViolationException exception) {
+            checkProfileConflict(accountId, username, email, phone, buyer);
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Không thể lưu vì thông tin tài khoản đã được sử dụng.");
+        }
     }
 
     private static void validateNewPassword(String password, AccountRole role) {
@@ -140,6 +180,25 @@ public class UserManagementService {
         }
     }
 
+    private void checkProfileConflict(String accountId, String username, String email, String phone, boolean buyer) {
+        if (users.findByUsernameIgnoreCase(username).filter(other -> !accountId.equals(other.getId())).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Tên đăng nhập này đã được sử dụng.");
+        }
+        if (users.existsByEmailIgnoreCaseAndIdNot(email, accountId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email này đã được sử dụng.");
+        }
+        if (buyer && customers.findByPhone(phone).filter(customer -> !accountId.equals(customer.getUserId())).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Số điện thoại này đã được sử dụng.");
+        }
+    }
+
+    private static void validateProfile(String username, String email, String fullName, String phone, boolean buyer) {
+        if (username.length() < 4 || username.length() > 100 || fullName.isEmpty() || fullName.length() > 150
+                || !isValidEmail(email) || phone.length() > 20 || (buyer && phone.isEmpty())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng kiểm tra thông tin tài khoản.");
+        }
+    }
+
     static String strip(String value) {
         return value == null ? "" : value.strip();
     }
@@ -149,4 +208,5 @@ public class UserManagementService {
     }
 
     public record Registration(String username, String password, String email, String fullName, String phone) {}
+    public record ProfileUpdate(String username, String fullName, String email, String phone) {}
 }

@@ -32,19 +32,19 @@ public class CartService {
     }
 
     @Transactional(readOnly = true)
-    public CartResponse get(String username) {
-        String userId = users.requireBuyer(username).getId();
+    public CartResponse get(String accountId) {
+        String userId = users.requireBuyer(accountId).getId();
         return carts.findByUserId(userId).map(CartService::response)
                 .orElseGet(() -> new CartResponse(null, List.of(), BigDecimal.ZERO));
     }
 
     @Transactional
-    public CartResponse add(String username, UUID variantId, JsonNode quantityNode) {
+    public CartResponse add(String accountId, UUID variantId, JsonNode quantityNode) {
         int quantity = positiveQuantity(quantityNode);
         if (variantId == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Thiếu mã biến thể.");
         }
-        String userId = users.lockBuyer(username).getId();
+        String userId = users.lockBuyer(accountId).getId();
         ProductVariant variant = variants.findById(variantId.toString())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy biến thể."));
         Cart cart = carts.findByUserId(userId).orElseGet(() -> new Cart(userId));
@@ -66,13 +66,13 @@ public class CartService {
     }
 
     @Transactional
-    public CartResponse update(String username, long itemId, JsonNode quantityNode, UUID variantId, Boolean selected) {
+    public CartResponse update(String accountId, long itemId, JsonNode quantityNode, UUID variantId, Boolean selected) {
         int changes = (quantityNode == null ? 0 : 1) + (variantId == null ? 0 : 1) + (selected == null ? 0 : 1);
         if (changes != 1) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Chỉ gửi một trong các trường số lượng, biến thể hoặc trạng thái chọn.");
         }
-        Cart cart = lockOwnedCart(username);
+        Cart cart = lockOwnedCart(accountId);
         CartItem item = ownedItem(cart, itemId);
         if (quantityNode != null) {
             int quantity = positiveQuantity(quantityNode);
@@ -110,8 +110,8 @@ public class CartService {
     }
 
     @Transactional
-    public CartResponse remove(String username, long itemId) {
-        Cart cart = lockOwnedCart(username);
+    public CartResponse remove(String accountId, long itemId) {
+        Cart cart = lockOwnedCart(accountId);
         cart.getItems().remove(ownedItem(cart, itemId));
         cart.touch();
         return response(cart);
@@ -136,8 +136,8 @@ public class CartService {
         });
     }
 
-    private Cart lockOwnedCart(String username) {
-        String userId = users.lockBuyer(username).getId();
+    private Cart lockOwnedCart(String accountId) {
+        String userId = users.lockBuyer(accountId).getId();
         return carts.findByUserId(userId).orElseThrow(CartService::missingItem);
     }
 
