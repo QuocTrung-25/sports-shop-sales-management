@@ -11,27 +11,47 @@
     </div>
   </header>
 } @else {
-  <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-    <div class="container">
-      <a class="navbar-brand fw-bold" routerLink="/shop">Sport Store</a>
-      <div class="navbar-nav me-auto">
-        <a class="nav-link" routerLink="/shop" routerLinkActive="active">Cửa hàng</a>
+  <header class="store-navbar">
+    <div class="store-navbar-inner">
+      <a class="store-navbar-brand" routerLink="/shop" aria-label="SportHub - Trang chủ">
+        <span class="store-navbar-brand-icon"><i class="bi bi-lightning-charge-fill" aria-hidden="true"></i></span>
+        <span class="store-navbar-brand-copy">
+          <strong>SPORT<span>HUB</span></strong>
+          <small>SPORT STORE</small>
+        </span>
+      </a>
 
+      <nav class="store-primary-nav" aria-label="Điều hướng cửa hàng">
+        <a class="store-nav-link" routerLink="/shop" routerLinkActive="active"
+           [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">
+          Cửa hàng
+        </a>
         @if (auth.getRole() === 'ROLE_SELLER') {
-          <a class="nav-link" routerLink="/seller/products" routerLinkActive="active">Tra cứu kho</a>
-          <a class="nav-link" routerLink="/seller/customers" routerLinkActive="active">Khách hàng</a>
+          <a class="store-nav-link" routerLink="/seller/products" routerLinkActive="active"
+             ariaCurrentWhenActive="page">Tra cứu kho</a>
+          <a class="store-nav-link" routerLink="/seller/customers" routerLinkActive="active"
+             ariaCurrentWhenActive="page">Khách hàng</a>
         }
-      </div>
+      </nav>
 
-      <div class="d-flex align-items-center gap-2">
+      <nav class="store-account-nav" aria-label="Tài khoản cửa hàng">
         @if (auth.isLoggedIn()) {
-          <span class="text-light small">{{ auth.getUsername() }} ({{ auth.getRole() }})</span>
-          <button type="button" class="btn btn-outline-light btn-sm" (click)="logout()">Đăng xuất</button>
+          <span class="store-account-copy">
+            <small>Xin chào,</small>
+            <strong>{{ auth.getUsername() }}</strong>
+          </span>
+          <button type="button" class="store-login-link" (click)="logout()">
+            <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Đăng xuất
+          </button>
         } @else {
-          <a class="btn btn-outline-light btn-sm" routerLink="/login">Đăng nhập</a>
-          <a class="btn btn-primary btn-sm" routerLink="/register">Đăng ký</a>
+          <a class="store-login-link" routerLink="/login">
+            <i class="bi bi-person" aria-hidden="true"></i> Đăng nhập
+          </a>
+          <a class="store-login-link" routerLink="/register">
+            <i class="bi bi-person-plus" aria-hidden="true"></i> Đăng ký
+          </a>
         }
-      </div>
+      </nav>
     </div>
-  </nav>
+  </header>
 }
