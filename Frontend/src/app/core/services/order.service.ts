@@ -3,6 +3,7 @@ import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Order, OrderFilters, PosOrderRequest } from '../models/order.model';
+import { PageResponse } from '../models/page.model';
 
 @Injectable({ providedIn: 'root' })
 export class OrderService {
@@ -18,6 +19,14 @@ export class OrderService {
       }
     }
     return this.http.get<Order[]>(this.url, { params });
+  }
+
+  searchSeller(filters: OrderFilters & { page?: number; size?: number; sortBy?: string; direction?: 'asc' | 'desc' } = {}): Observable<PageResponse<Order>> {
+    let params = new HttpParams();
+    for (const [key, value] of Object.entries(filters)) {
+      if (value !== undefined && value !== null && value !== '') params = params.set(key, String(value));
+    }
+    return this.http.get<PageResponse<Order>>(`${environment.apiUrl}/seller/orders`, { params });
   }
 
   get(id: number): Observable<Order> {

@@ -5,11 +5,12 @@ import { RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { Order, OrderStatus } from '../../../core/models/order.model';
 import { OrderService } from '../../../core/services/order.service';
+import { SellerPaginationComponent } from '../../seller/seller-pagination.component';
 
 @Component({
   selector: 'app-order-history',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink],
+  imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink, SellerPaginationComponent],
   templateUrl: './order-history.component.html'
 })
 export class OrderHistoryComponent implements OnInit {
@@ -19,7 +20,12 @@ export class OrderHistoryComponent implements OnInit {
   readonly actioningId = signal<number | null>(null);
   readonly error = signal('');
   readonly notice = signal('');
+  readonly page = signal(0);
+  readonly pageSize = signal(10);
+  readonly totalElements = signal(0);
+  readonly totalPages = signal(0);
 
+  channel: 'ONLINE' | 'POS' = 'ONLINE';
   query = '';
   status = '';
   from = '';
@@ -31,27 +37,50 @@ export class OrderHistoryComponent implements OnInit {
     this.load();
   }
 
-  load(): void {
+  load(page = this.page()): void {
     this.loading.set(true);
     this.error.set('');
-    this.orderService.search({
-      channel: 'ONLINE',
+    this.orderService.searchSeller({
+      channel: this.channel,
       status: (this.status || undefined) as OrderStatus | undefined,
       from: this.from || undefined,
       to: this.to || undefined,
-      q: this.query.trim() || undefined
+      q: this.query.trim() || undefined,
+      page,
+      size: this.pageSize(),
+      sortBy: 'createdAt',
+      direction: 'desc'
     }).subscribe({
-      next: orders => {
-        this.orders.set(orders);
+      next: result => {
+        if (page > 0 && result.totalPages === 0) {
+          this.load(0);
+          return;
+        }
+        if (page > 0 && result.totalPages > 0 && page >= result.totalPages) {
+          this.load(result.totalPages - 1);
+          return;
+        }
+        this.orders.set(result.content);
+        this.page.set(result.page);
+        this.totalElements.set(result.totalElements);
+        this.totalPages.set(result.totalPages);
         const selected = this.selectedOrder();
-        if (selected) this.selectedOrder.set(orders.find(order => order.id === selected.id) ?? null);
+        if (selected) this.selectedOrder.set(result.content.find(order => order.id === selected.id) ?? null);
         this.loading.set(false);
       },
       error: err => {
+        this.orders.set([]);
+        this.totalElements.set(0);
+        this.totalPages.set(0);
         this.error.set(err?.error?.message || 'Không thể tải danh sách đơn hàng.');
         this.loading.set(false);
       }
     });
+  }
+
+  changePageSize(size: number): void {
+    this.pageSize.set(size);
+    this.load(0);
   }
 
   select(order: Order): void {
