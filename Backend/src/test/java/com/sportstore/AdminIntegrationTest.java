@@ -311,13 +311,14 @@ class AdminIntegrationTest {
 
         String checkout = """
                 {"requestId":"%s","recipientName":"Buyer","recipientPhone":"0990990123",
-                 "shippingAddress":"Demo","note":"Gọi trước","paymentMethod":"TRANSFER",
+                 "shippingAddress":"Demo","note":"Gọi trước","paymentMethod":"COD",
                  "items":[{"variantId":%d,"quantity":2}]}
                 """.formatted(UUID.randomUUID(), ordered.getId());
         var placed = mockMvc.perform(post("/api/orders").session(session).header(header, token)
                         .contentType(MediaType.APPLICATION_JSON).content(checkout))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("PENDING"))
-                .andExpect(jsonPath("$.paymentMethod").value("TRANSFER")).andReturn();
+                .andExpect(jsonPath("$.paymentMethod").value("COD"))
+                .andExpect(jsonPath("$.paymentStatus").value("UNPAID")).andReturn();
         long orderId = objectMapper.readTree(placed.getResponse().getContentAsString()).get("id").asLong();
         mockMvc.perform(post("/api/orders").session(session).header(header, token)
                         .contentType(MediaType.APPLICATION_JSON).content(checkout))
@@ -325,13 +326,51 @@ class AdminIntegrationTest {
         mockMvc.perform(get("/api/cart").session(session)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.items[0].id").value(uncheckedId))
                 .andExpect(jsonPath("$.items[0].selected").value(false));
-        assertThat(inventoryService.getStock(ordered.getId())).isEqualTo(10);
+        assertThat(inventoryService.getStock(ordered.getId())).isEqualTo(8);
 
         mockMvc.perform(post("/api/orders/" + orderId + "/confirm").header("Authorization", "Bearer " + sellerToken))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONFIRMED"));
         mockMvc.perform(get("/api/orders/" + orderId).session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONFIRMED"));
         assertThat(inventoryService.getStock(ordered.getId())).isEqualTo(8);
+
+        String onlineCheckout = checkout.replace("COD", "TRANSFER")
+                .replace(objectMapper.readTree(checkout).path("requestId").asText(), UUID.randomUUID().toString());
+        long countBeforePayment = orderRepository.count();
+        mockMvc.perform(post("/api/orders").session(session).header(header, token)
+                        .contentType(MediaType.APPLICATION_JSON).content(onlineCheckout))
+                .andExpect(status().isBadRequest());
+        var startedPayment = mockMvc.perform(post("/api/payments/sepay/checkouts").session(session).header(header, token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"order\":" + onlineCheckout + ",\"paymentMethod\":\"BANK_TRANSFER\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.paymentStatus").value("UNPAID")).andReturn();
+        var payment = objectMapper.readTree(startedPayment.getResponse().getContentAsString());
+        String invoice = payment.path("checkoutId").asText();
+        String amount = payment.path("checkout").path("fields").path("order_amount").asText();
+
+        mockMvc.perform(get("/api/payments/sepay/return").param("invoice", invoice).param("result", "cancel"))
+                .andExpect(status().isSeeOther());
+        assertThat(orderRepository.count()).isEqualTo(countBeforePayment);
+        assertThat(inventoryService.getStock(ordered.getId())).isEqualTo(8);
+
+        String ipn = """
+                {"notification_type":"ORDER_PAID",
+                  "order":{"order_invoice_number":"%s","order_amount":"%s","order_currency":"VND","order_status":"CAPTURED"},
+                  "transaction":{"id":"fixture-%s","transaction_type":"PAYMENT","transaction_status":"APPROVED",
+                                 "transaction_amount":"%s","transaction_currency":"VND"}}
+                """.formatted(invoice, amount, invoice, amount);
+        mockMvc.perform(post("/api/payments/sepay/ipn").contentType(MediaType.APPLICATION_JSON).content(ipn))
+                .andExpect(status().isUnauthorized());
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mockMvc.perform(post("/api/payments/sepay/ipn").header("X-Secret-Key", "local-test-ipn-key")
+                            .contentType(MediaType.APPLICATION_JSON).content(ipn))
+                    .andExpect(status().isOk());
+        }
+        assertThat(orderRepository.count()).isEqualTo(countBeforePayment + 1);
+        assertThat(inventoryService.getStock(ordered.getId())).isEqualTo(6);
+        mockMvc.perform(post("/api/payments/sepay/checkouts/" + invoice + "/check").session(session).header(header, token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.paymentStatus").value("PAID"))
+                .andExpect(jsonPath("$.orderId").isNumber());
     }
 
     @Test
@@ -631,6 +670,13 @@ class AdminIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CONFIRMED"));
         assertThat(inventoryService.getStock(variant.getId())).isEqualTo(initialStock - 2);
+
+        mockMvc.perform(post("/api/orders/" + order.getId() + "/complete")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isConflict());
+        mockMvc.perform(post("/api/seller/orders/" + order.getId() + "/collect-cod")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.paymentStatus").value("PAID"));
 
         mockMvc.perform(post("/api/orders/" + order.getId() + "/complete")
                         .header("Authorization", "Bearer " + sellerToken))

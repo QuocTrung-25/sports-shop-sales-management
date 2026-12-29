@@ -16,6 +16,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.ColumnDefault;
 
 @Entity(name = "StoreOrder")
 @Table(name = "orders")
@@ -43,6 +44,23 @@ public class StoreOrder {
 
     @Column(name = "recipient_phone", nullable = false, length = 20)
     private String recipientPhone;
+
+    @Column(name = "recipient_email", length = 150)
+    private String recipientEmail;
+
+    @ColumnDefault("'UNPAID'")
+    @Column(name = "payment_status", nullable = false, length = 16)
+    private String paymentStatus = "UNPAID";
+
+    @ColumnDefault("false")
+    @Column(name = "stock_deducted_at_checkout", nullable = false)
+    private boolean stockDeductedAtCheckout;
+
+    @Column(name = "sepay_invoice", length = 32, unique = true)
+    private String sepayInvoice;
+
+    @Column(name = "sepay_transaction_id", length = 80, unique = true)
+    private String sepayTransactionId;
 
     @Column(name = "shipping_address", columnDefinition = "text")
     private String shippingAddress;
@@ -115,4 +133,22 @@ public class StoreOrder {
         items.add(item);
         item.setOrder(this);
     }
+
+    public String getRecipientEmail() { return recipientEmail; }
+    public void setRecipientEmail(String recipientEmail) { this.recipientEmail = recipientEmail; }
+    public String paymentStatus() { return paymentStatus; }
+    boolean paid() { return "PAID".equals(paymentStatus); }
+    boolean hasPendingPayment() { return sepayInvoice != null && !paid(); }
+    void markPaid() {
+        paymentStatus = "PAID";
+        updatedAt = LocalDateTime.now();
+    }
+    void markPaidBySepay(String transactionId) {
+        markPaid();
+        sepayTransactionId = transactionId;
+    }
+    boolean wasStockDeductedAtCheckout() { return stockDeductedAtCheckout; }
+    void markStockDeductedAtCheckout() { stockDeductedAtCheckout = true; }
+    String sepayInvoice() { return sepayInvoice; }
+    void setSepayInvoice(String invoice) { sepayInvoice = invoice; }
 }

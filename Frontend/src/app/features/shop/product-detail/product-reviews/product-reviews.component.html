@@ -1,0 +1,33 @@
+<section class="mt-5 bg-body border rounded-3 p-3 p-md-4" aria-labelledby="product-reviews-title">
+  <h2 id="product-reviews-title" class="h4 mb-3">Đánh giá &amp; nhận xét</h2>
+  @if (loading()) {
+    <p role="status" class="text-secondary mb-0">Đang tải đánh giá…</p>
+  } @else if (error()) {
+    <p class="text-danger mb-2" role="alert">Không thể tải đánh giá.</p>
+    <button type="button" class="btn btn-sm btn-outline-secondary" (click)="loadReviews()">Thử lại</button>
+  } @else if (!reviews().length) {
+    <p class="text-secondary mb-0">Sản phẩm này chưa có đánh giá.</p>
+  } @else {
+    <ul class="list-unstyled mb-0">
+      @for (review of reviews(); track review.id) {
+        <li class="border-top py-3">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <i class="bi bi-person-circle text-secondary" aria-hidden="true"></i>
+            <strong class="text-break">{{ review.username }}</strong>
+            <time class="small text-secondary" [attr.datetime]="review.createdAt">{{ review.createdAt | date:'dd/MM/yyyy' }}</time>
+          </div>
+          <div class="d-flex gap-1 text-warning my-2">
+            <span class="visually-hidden">{{ review.rating }} trên 5 sao</span>
+            @for (star of stars; track star) {
+              <i class="bi" [class.bi-star-fill]="star <= review.rating" [class.bi-star]="star > review.rating"
+                 aria-hidden="true"></i>
+            }
+          </div>
+          @if (review.comment) {
+            <p class="review-comment mb-0">{{ review.comment }}</p>
+          }
+        </li>
+      }
+    </ul>
+  }
+</section>

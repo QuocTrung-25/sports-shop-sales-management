@@ -1,0 +1,69 @@
+<button #reviewTrigger type="button" class="btn btn-sm btn-dark" [disabled]="loading()" (click)="open()">
+  <i class="bi bi-star me-1" aria-hidden="true"></i>Đánh giá
+</button>
+<span class="visually-hidden" role="status">{{ notice() }}</span>
+@if (notice()) {
+  <p class="small text-success mb-0 mt-1" aria-hidden="true">{{ notice() }}</p>
+}
+
+@if (loading()) {
+  <p class="small text-secondary mb-0 mt-2" role="status">Đang tải sản phẩm trong đơn…</p>
+} @else if (loadError()) {
+  <p class="small text-danger mb-0 mt-2" role="alert">{{ loadError() }}</p>
+} @else if (products()) {
+  @if (!available().length && !notice()) {
+    <p class="small text-secondary mb-0 mt-2">
+      {{ products()?.length ? 'Bạn đã đánh giá tất cả sản phẩm trong đơn này.' : 'Đơn này không có sản phẩm để đánh giá.' }}
+    </p>
+  } @else if (available().length > 1 || (notice() && available().length)) {
+    <ul class="list-unstyled d-grid gap-1 mt-2 mb-0" aria-label="Chọn sản phẩm cần đánh giá">
+      @for (product of available(); track product.productId) {
+        <li>
+          <button type="button" class="btn btn-sm btn-outline-secondary text-start text-break" (click)="review(product)">
+            {{ product.productName }}
+          </button>
+        </li>
+      }
+    </ul>
+  }
+}
+
+<dialog #reviewDialog class="border-0 rounded-3 shadow p-0"
+        [attr.aria-label]="'Đánh giá ' + (selectedProduct?.productName ?? 'sản phẩm') + ' trong đơn ' + orderCode()"
+        (close)="reviewTrigger.focus()" (cancel)="saving() && $event.preventDefault()">
+  <div class="d-flex align-items-center justify-content-between gap-3 border-bottom px-4 py-3">
+    <h2 class="h5 mb-0">Đánh giá sản phẩm</h2>
+    <button type="button" class="btn-close" aria-label="Đóng" autofocus
+            [disabled]="saving()" (click)="reviewDialog.close()"></button>
+  </div>
+
+  <div class="p-4">
+    <form #reviewForm="ngForm" (ngSubmit)="submit()">
+      <fieldset [disabled]="saving()">
+        <label class="d-block mb-3">
+          <span class="form-label d-block">Mức đánh giá</span>
+          <select class="form-select" name="rating" [(ngModel)]="rating" required>
+            <option [ngValue]="null" disabled>Chọn mức đánh giá</option>
+            @for (option of ratings; track option.value) {
+              <option [ngValue]="option.value">{{ option.label }} · {{ option.value }} sao</option>
+            }
+          </select>
+        </label>
+
+        <label class="d-block mb-3">
+          <span class="form-label d-block">Nhận xét (không bắt buộc)</span>
+          <textarea class="form-control" name="comment" rows="4" maxlength="1000" [(ngModel)]="comment"></textarea>
+        </label>
+      </fieldset>
+
+      @if (saveError()) {
+        <p class="small text-danger" role="alert">{{ saveError() }}</p>
+      }
+      <div class="text-end">
+        <button type="submit" class="btn btn-primary" [disabled]="reviewForm.invalid || saving()">
+          {{ saving() ? 'Đang gửi…' : 'Gửi đánh giá' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</dialog>

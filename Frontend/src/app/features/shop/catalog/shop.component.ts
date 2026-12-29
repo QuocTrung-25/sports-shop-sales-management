@@ -1,16 +1,17 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { CurrencyPipe, NgTemplateOutlet } from '@angular/common';
+import { Component, ElementRef, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { finalize } from 'rxjs';
 import { PRODUCT_TYPES, SportProduct, variantPrice } from '../../../core/models/sport-product.model';
+import { PRODUCT_SIZE_GUIDES } from '../../../core/models/product-size-guide.model';
 import { ProductService } from '../../../core/services/product.service';
+import { ListPaginationComponent } from '../../../shared/components/list-pagination/list-pagination.component';
+import { paginateList } from '../../../shared/components/list-pagination/list-pagination';
+import { ProductCardComponent } from '../product-card/product-card.component';
 
 const VND_PER_PRICE_UNIT = 1000;
-const SIZES_BY_TYPE: Partial<Record<string, readonly string[]>> = {
-  CLOTHING: ['S', 'L', 'XL', 'XXL'],
-  SHOES: ['38', '39', '40', '41', '42', '43', '44']
-};
+const CATALOG_PAGE_SIZE = 9;
 
 interface VariantFilters {
   size: string;
@@ -21,13 +22,14 @@ interface VariantFilters {
 @Component({
   selector: 'app-shop',
   standalone: true,
-  imports: [CurrencyPipe, FormsModule, NgTemplateOutlet, RouterLink],
+  imports: [FormsModule, NgTemplateOutlet, ProductCardComponent, ListPaginationComponent],
   templateUrl: './shop.component.html'
 })
 export class ShopComponent implements OnInit {
+  @ViewChild('catalogResults') private catalogResults?: ElementRef<HTMLElement>;
   private readonly products = signal<SportProduct[]>([]);
   private readonly appliedFilters = signal<VariantFilters>({ size: '', minPrice: null, maxPrice: null });
-  readonly catalogOnly = inject(ActivatedRoute).snapshot.data['catalogOnly'] === true;
+  private readonly initialFilters = inject(ActivatedRoute).snapshot.queryParamMap;
   readonly types = PRODUCT_TYPES;
   readonly brands = signal<string[]>([]);
   readonly brandsError = signal('');
@@ -62,22 +64,26 @@ export class ShopComponent implements OnInit {
       }];
     });
   });
+  readonly pagination = paginateList(this.cards, CATALOG_PAGE_SIZE);
   name = '';
   type = '';
   sport = '';
-  brand = '';
   selectedBrands: string[] = [];
   size = '';
   minPriceInThousands: number | null = null;
   maxPriceInThousands: number | null = null;
 
   get sizeOptions(): readonly string[] {
-    return SIZES_BY_TYPE[this.type] ?? [];
+    return PRODUCT_SIZE_GUIDES.get(this.type)?.rows.map(row => row.size) ?? [];
   }
 
   constructor(private readonly productService: ProductService) {}
 
   ngOnInit(): void {
+    const requestedType = this.initialFilters.get('type');
+    this.type = this.types.find(type => type.value === requestedType)?.value ?? '';
+    this.sport = this.initialFilters.get('sport') ?? '';
+    this.selectedBrands = this.initialFilters.getAll('brand');
     this.productService.getBrands().subscribe({
       next: brands => this.brands.set(brands),
       error: () => this.brandsError.set('Không thể tải danh sách thương hiệu. Tải lại trang để thử lại.')
@@ -105,16 +111,21 @@ export class ShopComponent implements OnInit {
     const variantFilters = { size: this.size.trim(), minPrice, maxPrice };
     const filters = {
       name: this.name, type: this.type, sport: this.sport,
-      brand: this.catalogOnly ? this.selectedBrands : this.brand,
+      brand: this.selectedBrands,
       ...variantFilters
     };
     this.productService.search(filters).pipe(finalize(() => this.loading.set(false))).subscribe({
       next: products => {
+        this.pagination.reset();
         this.appliedFilters.set(variantFilters);
         this.products.set(products);
       },
       error: () => this.error.set('Không thể tải sản phẩm. Vui lòng thử lại.')
     });
+  }
+
+  goToPage(page: number): void {
+    if (this.pagination.goToPage(page)) this.catalogResults?.nativeElement.scrollIntoView({ block: 'start' });
   }
 
   setType(type: string): void {

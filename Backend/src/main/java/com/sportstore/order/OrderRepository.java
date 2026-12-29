@@ -46,4 +46,17 @@ public interface OrderRepository extends JpaRepository<StoreOrder, Long> {
                             @Param("fromTime") LocalDateTime fromTime,
                             @Param("toTime") LocalDateTime toTime,
                             @Param("search") String search);
+
+    Optional<StoreOrder> findBySepayInvoice(String sepayInvoice);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from StoreOrder o where o.sepayInvoice = :invoice")
+    Optional<StoreOrder> lockBySepayInvoice(@Param("invoice") String invoice);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select o from StoreOrder o
+            where o.id = :id and o.customerId = :customerId and o.channel = com.sportstore.order.OrderChannel.ONLINE
+            """)
+    Optional<StoreOrder> lockOnlineOrder(@Param("id") Long id, @Param("customerId") Long customerId);
 }

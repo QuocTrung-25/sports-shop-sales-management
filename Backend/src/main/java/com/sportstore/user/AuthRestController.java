@@ -2,7 +2,10 @@ package com.sportstore.user;
 
 import static com.sportstore.user.UserManagementService.strip;
 import static com.sportstore.user.UserManagementService.validPasswordLength;
+import static com.sportstore.user.UserManagementService.EXPECTED_ACCOUNT_HEADER;
+import static com.sportstore.user.UserManagementService.requireSessionAccount;
 
+import com.sportstore.user.UserManagementService.ProfileUpdate;
 import com.sportstore.user.UserManagementService.Registration;
 import com.sportstore.config.JwtTokenService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -61,24 +64,37 @@ public class AuthRestController {
 
     @GetMapping("/profile")
     public ProfileResponse profile(Authentication authentication, HttpServletRequest request) {
-        UserAccount user = currentAccount(authentication, request);
-        return new ProfileResponse(user.getUsername(), user.getFullName(), user.getEmail(), user.getPhone(),
-                user.getRole());
+        return profileResponse(currentAccount(authentication, request));
+    }
+
+    @PatchMapping("/profile")
+    public ProfileResponse updateProfile(@RequestBody ProfileUpdate update, Authentication authentication,
+                                         HttpServletRequest request, HttpServletResponse response,
+                                         @RequestHeader(name = EXPECTED_ACCOUNT_HEADER, required = false) String expected) {
+        requireSessionAccount(authentication, expected);
+        AccountPrincipal principal = AccountPrincipal.from(authentication).orElseThrow(() -> expiredSession(request));
+        UserAccount user = userManagement.updateProfile(principal, update);
+        if (!principal.getUsername().equals(user.getUsername())) {
+            AccountPrincipal renamed = new AccountPrincipal(user);
+            renamed.eraseCredentials();
+            saveSession(UsernamePasswordAuthenticationToken.authenticated(renamed, null, renamed.getAuthorities()),
+                    request, response);
+        }
+        return profileResponse(user);
     }
 
     @PatchMapping("/password")
     public ResponseEntity<Void> changePassword(@RequestBody PasswordRequest password, Authentication authentication,
                                                HttpServletRequest request) {
         UserAccount user = currentAccount(authentication, request);
-        userManagement.changePassword(user.getUsername(), password.currentPassword(), password.newPassword());
+        userManagement.changePassword(user.getId(), password.currentPassword(), password.newPassword());
         clearSession(request);
         return ResponseEntity.noContent().build();
     }
 
     private UserAccount currentAccount(Authentication authentication, HttpServletRequest request) {
-        return users.findByUsername(authentication.getName())
-                .filter(UserAccount::isEnabled)
-                .filter(user -> hasSessionRole(authentication, user.getRole()))
+        return AccountPrincipal.from(authentication)
+                .flatMap(principal -> users.findById(principal.accountId()).filter(principal::matches))
                 .orElseThrow(() -> expiredSession(request));
     }
 
@@ -119,17 +135,22 @@ public class AuthRestController {
         if (!sessionMode) {
             return new AuthResponse(user.getUsername(), user.getRole(), tokens.generateToken(user));
         }
+        saveSession(authentication, request, response);
+        return new AuthResponse(user.getUsername(), user.getRole(), null);
+    }
+
+    private void saveSession(Authentication authentication, HttpServletRequest request, HttpServletResponse response) {
         if (request.getSession(false) != null) {
             request.changeSessionId();
         }
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);
+        SecurityContextHolder.setContext(context);
         contexts.saveContext(context, request, response);
-        return new AuthResponse(user.getUsername(), user.getRole(), null);
     }
 
-    private static boolean hasSessionRole(Authentication authentication, String role) {
-        return authentication.getAuthorities().stream().anyMatch(authority -> authority.getAuthority().equals(role));
+    private static ProfileResponse profileResponse(UserAccount user) {
+        return new ProfileResponse(user.getUsername(), user.getFullName(), user.getEmail(), user.getPhone(), user.getRole());
     }
 
     private static ResponseStatusException expiredSession(HttpServletRequest request) {

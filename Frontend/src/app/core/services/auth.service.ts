@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, signal } from '@angular/core';
 import { Observable, catchError, of, switchMap, tap, timeout } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { AccountProfile, AuthResponse } from '../models/user.model';
+import { AccountProfile, AccountProfileUpdate, AuthResponse } from '../models/user.model';
 
 interface CsrfResponse {
   headerName: string;
@@ -49,6 +49,16 @@ export class AuthService {
 
   profile(): Observable<AccountProfile> {
     return this.getWithSession<AccountProfile>('/auth/profile');
+  }
+
+  updateProfile(update: AccountProfileUpdate): Observable<AccountProfile> {
+    const session = this.session();
+    return this.writeWithSession<AccountProfile>('PATCH', '/auth/profile', update,
+      session ? this.accountHeaders(session) : undefined).pipe(tap(profile => {
+        if (session && this.session() === session && profile.username !== session.username) {
+          this.currentSession.set({ username: profile.username, role: profile.role });
+        }
+      }));
   }
 
   changePassword(currentPassword: string, newPassword: string): Observable<void> {

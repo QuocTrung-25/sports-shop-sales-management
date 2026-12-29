@@ -19,9 +19,11 @@ export interface Order {
   sellerId: number | null;
   recipientName: string;
   recipientPhone: string;
+  recipientEmail?: string | null;
   shippingAddress?: string | null;
   note?: string | null;
   paymentMethod: PaymentMethod;
+  paymentStatus: OrderPaymentStatus;
   status: OrderStatus;
   subtotalAmount: number;
   discountAmount: number;
@@ -31,6 +33,7 @@ export interface Order {
   items: OrderItem[];
 }
 
+export type OrderPaymentStatus = 'UNPAID' | 'PAID';
 export type OrderPaymentMethod = 'COD' | 'TRANSFER';
 export type OnlineOrder = Omit<Order, 'paymentMethod'> & { paymentMethod: OrderPaymentMethod };
 
@@ -38,6 +41,7 @@ export interface OnlineOrderRequest {
   requestId: string;
   recipientName: string;
   recipientPhone: string;
+  recipientEmail: string;
   shippingAddress: string;
   note: string;
   paymentMethod: OrderPaymentMethod;
@@ -64,4 +68,29 @@ export interface OrderFilters {
   from?: string;
   to?: string;
   q?: string;
+}
+
+export interface CustomerOrder extends Pick<Order, 'id' | 'orderCode' | 'status' | 'totalAmount' | 'paymentStatus'> {
+  createdAt: string;
+  paymentMethod: OrderPaymentMethod;
+  items?: CustomerOrderLine[];
+}
+
+export interface CustomerOrderDetail extends CustomerOrder {
+  recipientName: string;
+  recipientPhone: string;
+  recipientEmail?: string | null;
+  shippingAddress?: string | null;
+  note?: string | null;
+  items: CustomerOrderLine[];
+}
+
+export interface CustomerOrderLine {
+  variantId: Order['id'];
+  productName: string;
+  imageUrl?: string | null;
+  sizeLabel: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
 }

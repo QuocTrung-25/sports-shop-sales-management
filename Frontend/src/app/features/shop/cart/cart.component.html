@@ -1,16 +1,16 @@
 <main class="container py-4">
   <a routerLink="/shop" class="d-inline-block mb-3">&larr; Tiếp tục mua sắm</a>
-  <h1 class="h2 mb-4">Giỏ hàng</h1>
-
-  @if (placedOrder(); as order) {
-    <div class="alert alert-success" role="status">
-      Đơn <strong>{{ order.orderCode }}</strong> đã được gửi.
-      Trạng thái <strong>{{ statusLabels[order.status] }}</strong>.
-      Thanh toán <strong>{{ paymentLabels[order.paymentMethod] }}</strong>.
-      Tổng tiền <strong>{{ order.totalAmount | currency:'VND':'symbol':'1.0-2' }}</strong>.
+  <h1 #cartHeading class="h2 mb-4" tabindex="-1">Giỏ hàng</h1>
+  @if (error()) { <p class="alert alert-danger" role="alert">{{ error() }}</p> }
+  @if (pendingSepay() || sepayMessage()) {
+    <div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2" role="status">
+      <span>{{ checkingSepay() ? 'Đang kiểm tra thanh toán SePay…' : sepayMessage() }}</span>
+      @if (pendingSepay()) {
+        <button type="button" class="btn btn-sm btn-outline-primary" [disabled]="checkingSepay()"
+                (click)="checkSepay()">Kiểm tra thanh toán</button>
+      }
     </div>
   }
-  @if (error()) { <p class="alert alert-danger" role="alert">{{ error() }}</p> }
   @if (cart.error()) {
     <div class="alert alert-warning" role="alert">
       {{ cart.error() }}
@@ -83,8 +83,11 @@
                 @if (line.quantity > 1) {
                   <div class="small">Thành tiền <strong>{{ line.lineTotal | currency:'VND':'symbol':'1.0-2' }}</strong></div>
                 }
-                <button type="button" class="btn btn-sm btn-link link-danger text-decoration-none p-0" [disabled]="cart.busy() || submitting()"
-                        [attr.aria-label]="'Xóa ' + line.productName + ' ' + line.sizeLabel" (click)="remove(line)">Xóa</button>
+                <button type="button" class="btn btn-sm btn-outline-danger fw-semibold d-inline-flex align-items-center gap-1"
+                        [disabled]="cart.busy() || submitting()"
+                        [attr.aria-label]="'Xóa ' + line.productName + ' ' + line.sizeLabel" (click)="remove(line)">
+                  <i class="bi bi-trash3" aria-hidden="true"></i> Xóa
+                </button>
               </div>
             </li>
           }
@@ -108,6 +111,12 @@
                   <label for="recipient-phone" class="form-label">Số điện thoại</label>
                   <input id="recipient-phone" type="tel" class="form-control mb-3" autocomplete="shipping tel"
                          formControlName="recipientPhone" maxlength="20" required>
+                  <label for="recipient-email" class="form-label">Email người nhận</label>
+                  <input id="recipient-email" type="email" class="form-control mb-3"
+                         autocomplete="section-shipping email" formControlName="recipientEmail" maxlength="150" required>
+                  @if (shipping.controls.recipientEmail.touched && shipping.controls.recipientEmail.invalid) {
+                    <p class="form-text text-danger" role="alert">Vui lòng nhập email hợp lệ.</p>
+                  }
                   <label for="shipping-address" class="form-label">Địa chỉ giao hàng</label>
                   <textarea id="shipping-address" class="form-control mb-3" rows="3" autocomplete="shipping street-address"
                             formControlName="shippingAddress" maxlength="255" required></textarea>
@@ -125,10 +134,25 @@
                       <label for="payment-transfer" class="form-check-label">{{ paymentLabels.TRANSFER }}</label>
                     </div>
                   </fieldset>
+                  @if (shipping.controls.paymentMethod.value === 'TRANSFER') {
+                    <fieldset class="mb-3">
+                      <legend class="fs-6 fw-semibold">Chọn cách chuyển khoản</legend>
+                      <div class="form-check">
+                        <input id="checkout-vietqr" type="radio" class="form-check-input"
+                               formControlName="sepayMethod" value="BANK_TRANSFER">
+                        <label for="checkout-vietqr" class="form-check-label">VietQR</label>
+                      </div>
+                      <div class="form-check">
+                        <input id="checkout-napas" type="radio" class="form-check-input"
+                               formControlName="sepayMethod" value="NAPAS_BANK_TRANSFER">
+                        <label for="checkout-napas" class="form-check-label">VietQRPay (NAPAS)</label>
+                      </div>
+                    </fieldset>
+                  }
                 </fieldset>
                 <button type="submit" class="btn btn-primary w-100"
-                        [disabled]="shipping.invalid || submitting() || cart.busy() || hasStockIssues() || !cart.selectedLines().length">
-                  {{ submitting() ? 'Đang gửi đơn…' : 'Đặt hàng' }}
+                        [disabled]="shipping.invalid || submitting() || checkingSepay() || cart.busy() || hasStockIssues() || !cart.selectedLines().length">
+                  {{ submitting() ? 'Đang gửi đơn…' : (shipping.controls.paymentMethod.value === 'TRANSFER' ? 'Thanh toán online' : 'Đặt hàng') }}
                 </button>
               </form>
             } @else if (auth.session()) {
@@ -140,7 +164,34 @@
         </div>
       </section>
     </div>
-  } @else if (cart.ready() && !placedOrder()) {
+  } @else if (cart.ready()) {
     <p class="text-secondary">Giỏ hàng của bạn đang trống.</p>
   }
 </main>
+
+<dialog #orderSuccessDialog class="success-dialog"
+        aria-labelledby="order-success-title" aria-describedby="order-success-message"
+        (close)="placedOrder.set(null); cartHeading.focus()">
+  <div class="success-icon" aria-hidden="true"><i class="bi bi-check-lg"></i></div>
+  <h2 id="order-success-title" class="h3 fw-bold mb-3">Thông báo</h2>
+  <p id="order-success-message" class="mb-3">Đặt hàng thành công!</p>
+  @if (placedOrder(); as order) {
+    <dl class="small mb-4">
+      <dt>Mã đơn</dt>
+      <dd>{{ order.orderCode }}</dd>
+      <dt>Trạng thái</dt>
+      <dd>{{ statusLabels[order.status] }}</dd>
+      <dt>Thanh toán</dt>
+      <dd>{{ paymentLabels[order.paymentMethod] }}</dd>
+      <dt>Tổng tiền</dt>
+      <dd class="mb-0">{{ order.totalAmount | currency:'VND':'symbol':'1.0-2' }}</dd>
+    </dl>
+  }
+  <form method="dialog" class="d-flex flex-wrap justify-content-center gap-2">
+    <button type="submit" class="btn btn-primary px-4" autofocus>OK</button>
+    @if (placedOrder(); as order) {
+      <a routerLink="/account/orders" [queryParams]="{ support: order.id }"
+         class="btn btn-outline-primary" (click)="orderSuccessDialog.close()">Nhắn tin hỗ trợ</a>
+    }
+  </form>
+</dialog>

@@ -55,7 +55,7 @@ Chạy file duy nhất `database/sport_store.sql` bằng MySQL Workbench hoặc 
 mysql -u root -p < database/sport_store.sql
 ```
 
-File tạo schema mới, không phải migration và không nên chạy trên database đã có dữ liệu. Với database ID số đã dùng cho `feature/dev`, áp dụng lần lượt `add_shoes_category.sql`, `add_catalog_sports.sql`, `add_catalog_brands.sql` và `add_cart_item_selection.sql` trong `database/migrations`. Có thể nạp `database/demo_products.sql` để thử cửa hàng.
+File tạo schema mới, không phải migration và không nên chạy trên database đã có dữ liệu. Với database ID số đã dùng cho `feature/dev`, áp dụng lần lượt `add_shoes_category.sql`, `add_catalog_sports.sql`, `add_catalog_brands.sql` và `add_cart_item_selection.sql` trong `database/migrations`. Có thể nạp `database/demo_products.sql` để thử cửa hàng. Xem [các migration cho giỏ hàng, đơn mua và SePay](docs/buyer-api.md#cập-nhật-cơ-sở-dữ-liệu-featuredev-hiện-có) khi nâng cấp database đã dùng với `feature/dev`.
 
 Database UUID của nhánh Buyer cũ cần giữ ở schema riêng. Để chạy bản tích hợp song song, tạo schema ID số dưới tên khác (đổi tên trong các dòng `CREATE DATABASE` và `USE` của bản sao script), rồi trỏ `DB_URL` tới schema đó.
 

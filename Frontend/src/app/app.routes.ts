@@ -23,6 +23,8 @@ import { sellerGuard } from './core/guards/seller.guard';
 import { inject } from '@angular/core';
 import { AuthService } from './core/services/auth.service';
 
+import { StoreLayoutComponent } from './shared/components/store-layout/store-layout.component';
+
 export const routes: Routes = [
   {
     path: '',
@@ -34,16 +36,22 @@ export const routes: Routes = [
       return '/shop';
     }
   },
-  { path: 'login', component: LoginComponent },
-  { path: 'register', loadComponent: () => import('./features/auth/register/register.component').then(m => m.RegisterComponent) },
-  { path: 'shop', component: ShopComponent },
-  { path: 'shop/products', component: ShopComponent, data: { catalogOnly: true } },
-  { path: 'shop/cart', canActivate: [buyerGuard], loadComponent: () => import('./features/shop/cart/cart.component').then(m => m.CartComponent) },
-  { path: 'account/profile', canActivate: [authGuard], loadComponent: () => import('./features/auth/profile/profile.component').then(m => m.ProfileComponent) },
-  { path: 'account/password', canActivate: [authGuard], loadComponent: () => import('./features/auth/change-password/change-password.component').then(m => m.ChangePasswordComponent) },
-  { path: 'contact', data: { section: 'contact' }, loadComponent: () => import('./features/store-info/store-info.component').then(m => m.StoreInfoComponent) },
-  { path: 'about', data: { section: 'about' }, loadComponent: () => import('./features/store-info/store-info.component').then(m => m.StoreInfoComponent) },
-  { path: 'shop/product/:id', component: ProductDetailComponent },
+  {
+    path: '', component: StoreLayoutComponent, children: [
+      { path: 'login', component: LoginComponent },
+      { path: 'register', loadComponent: () => import('./features/auth/register/register.component').then(m => m.RegisterComponent) },
+      { path: 'account/orders', canActivate: [buyerGuard], loadComponent: () => import('./features/shop/orders/orders.component').then(m => m.OrdersComponent) },
+      { path: 'account/profile', canActivate: [authGuard], loadComponent: () => import('./features/auth/profile/profile.component').then(m => m.ProfileComponent) },
+      { path: 'account/password', canActivate: [authGuard], loadComponent: () => import('./features/auth/change-password/change-password.component').then(m => m.ChangePasswordComponent) },
+      { path: 'shop', loadComponent: () => import('./features/shop/home/home.component').then(m => m.HomeComponent) },
+      { path: 'shop/products', component: ShopComponent },
+      { path: 'shop/cart', canActivate: [buyerGuard], loadComponent: () => import('./features/shop/cart/cart.component').then(m => m.CartComponent) },
+      { path: 'shop/favorites', canActivate: [buyerGuard], loadComponent: () => import('./features/shop/favorites/favorites.component').then(m => m.FavoritesComponent) },
+      { path: 'shop/product/:id', component: ProductDetailComponent },
+      { path: 'contact', data: { section: 'contact' }, loadComponent: () => import('./features/store-info/store-info.component').then(m => m.StoreInfoComponent) },
+      { path: 'about', data: { section: 'about' }, loadComponent: () => import('./features/store-info/store-info.component').then(m => m.StoreInfoComponent) }
+    ]
+  },
   { path: 'admin/dashboard', component: DashboardComponent, canActivate: [adminGuard] },
   { path: 'admin/products', component: ProductListComponent, canActivate: [adminGuard] },
   { path: 'admin/products/new', component: ProductListComponent, canActivate: [adminGuard] },
@@ -64,7 +72,8 @@ export const routes: Routes = [
       { path: 'products', component: SellerProductsComponent },
       { path: 'customers', component: CustomersComponent },
       { path: 'pos', component: CartCheckoutComponent },
-      { path: 'orders', component: OrderHistoryComponent }
+      { path: 'orders', component: OrderHistoryComponent },
+      { path: 'order-support', loadComponent: () => import('./features/seller/order-support/seller-support.component').then(m => m.SellerSupportComponent) }
     ]
   },
   { path: '**', redirectTo: 'shop' }

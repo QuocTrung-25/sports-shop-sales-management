@@ -1,0 +1,15 @@
+@if (available()) {
+  <button type="button" class="btn btn-outline-danger text-nowrap"
+          [class.active]="saved()" [attr.aria-pressed]="saved()" [disabled]="favorites.busy()"
+          [attr.aria-label]="'Yêu thích ' + productName()"
+          [title]="saved() ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'" (click)="toggle()">
+    <i class="bi" [class.bi-heart]="!saved()" [class.bi-heart-fill]="saved()" aria-hidden="true"></i>
+    @if (showLabel()) {
+      <span class="ms-1">{{ saved() ? 'Đã yêu thích' : 'Yêu thích' }}</span>
+    }
+  </button>
+  @if (error()) {
+    <span class="visually-hidden" role="alert">{{ error() }}</span>
+    <i class="bi bi-exclamation-circle text-danger ms-1" [title]="error()" aria-hidden="true"></i>
+  }
+}

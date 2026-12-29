@@ -1,0 +1,36 @@
+<app-navbar />
+<section class="container py-4">
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <h2 class="h4 mb-0">Hỗ trợ đơn hàng</h2>
+    <button type="button" class="btn btn-outline-secondary" [disabled]="loading()" (click)="refresh()">Tải lại</button>
+  </div>
+
+  @if (error()) {
+    <p class="alert alert-warning" role="alert">{{ error() }}</p>
+  }
+  @if (!loaded() && !error()) {
+    <p class="text-secondary" role="status">Đang tải cuộc trò chuyện…</p>
+  } @else if (loaded() && !conversations().length) {
+    <p class="text-secondary">Chưa có tin nhắn hỗ trợ đơn hàng.</p>
+  }
+
+  <ul class="list-unstyled d-grid gap-2">
+    @for (conversation of conversations(); track conversation.orderId) {
+      <li class="card">
+        <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div>
+            <h3 class="h6 text-break mb-1">Đơn {{ conversation.orderCode }}</h3>
+            <p class="small text-secondary mb-0">Tin nhắn gần nhất {{ conversation.lastMessageAt | date:'HH:mm dd/MM/yyyy' }}</p>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-primary"
+                  [attr.aria-label]="'Mở tin nhắn đơn ' + conversation.orderCode"
+                  (click)="open(conversation)">Mở tin nhắn</button>
+        </div>
+      </li>
+    }
+  </ul>
+
+  @if (selection(); as order) {
+    <app-order-support [order]="order" [staff]="true" (closed)="close()" />
+  }
+</section>

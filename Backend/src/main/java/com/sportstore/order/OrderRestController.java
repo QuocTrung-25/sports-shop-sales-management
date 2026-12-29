@@ -47,35 +47,38 @@ public class OrderRestController {
     }
 
     @GetMapping("/{id}")
-    public OrderResponse get(@PathVariable Long id, Authentication authentication) {
+    public OrderResponse get(@PathVariable Long id, Authentication authentication,
+                             @RequestHeader(name = EXPECTED_ACCOUNT_HEADER, required = false) String expectedAccount) {
         if (authentication.getAuthorities().stream().anyMatch(a -> "ROLE_CUSTOMER".equals(a.getAuthority()))) {
-            return buyerOrders.get(authentication.getName(), id);
+            return buyerOrders.get(requireSessionAccount(authentication, expectedAccount), id);
         }
         return orderService.getOrder(id);
     }
 
     @GetMapping("/me")
-    public List<OrderResponse> myOrders(Authentication authentication) {
-        return buyerOrders.list(authentication.getName());
+    public List<OrderResponse> myOrders(Authentication authentication,
+                                        @RequestHeader(name = EXPECTED_ACCOUNT_HEADER, required = false) String expectedAccount) {
+        return buyerOrders.list(requireSessionAccount(authentication, expectedAccount));
     }
 
     @PostMapping
     public ResponseEntity<OrderResponse> place(@RequestBody BuyerOrderService.Request request,
                                                 Authentication authentication,
                                                 @RequestHeader(name = EXPECTED_ACCOUNT_HEADER, required = false) String expectedAccount) {
-        String username = requireSessionAccount(authentication.getName(), expectedAccount);
-        return ResponseEntity.status(HttpStatus.CREATED).body(buyerOrders.place(username, request));
+        Long accountId = requireSessionAccount(authentication, expectedAccount);
+        return ResponseEntity.status(HttpStatus.CREATED).body(buyerOrders.place(accountId, request));
     }
 
     @PatchMapping("/{id}/cancel")
-    public OrderResponse cancelBuyer(@PathVariable Long id, Authentication authentication) {
-        return buyerOrders.cancel(authentication.getName(), id);
+    public OrderResponse cancelBuyer(@PathVariable Long id, Authentication authentication,
+                                     @RequestHeader(name = EXPECTED_ACCOUNT_HEADER, required = false) String expectedAccount) {
+        return buyerOrders.cancel(requireSessionAccount(authentication, expectedAccount), id);
     }
 
     @PostMapping("/{id}/payments")
     public BuyerOrderService.PaymentResult payment(@PathVariable Long id, @RequestBody PaymentRequest request,
                                                      Authentication authentication) {
-        return buyerOrders.payment(authentication.getName(), id, request.method());
+        return buyerOrders.payment(requireSessionAccount(authentication, null), id, request.method());
     }
 
     public record PaymentRequest(String method) {}

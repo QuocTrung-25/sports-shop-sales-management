@@ -18,6 +18,7 @@ export class SellerLayoutComponent {
       '/seller/dashboard': 'Tổng quan bán hàng',
       '/seller/pos': 'Bán hàng tại quầy',
       '/seller/orders': 'Quản lý đơn online',
+      '/seller/order-support': 'Hỗ trợ đơn hàng',
       '/seller/customers': 'Khách hàng',
       '/seller/products': 'Sản phẩm và tồn kho'
     } as Record<string, string>)[path] ?? 'Khu vực bán hàng';

@@ -33,3 +33,4 @@ export interface CreateUserRequest {
   password: string;
   role: UserRole;
 }
+export type AccountProfileUpdate = Pick<AccountProfile, 'username' | 'fullName' | 'email'> & { phone: string };

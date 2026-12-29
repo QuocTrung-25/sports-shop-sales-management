@@ -27,6 +27,14 @@ export class ProductService {
     return this.http.get<SportOption[]>(`${environment.apiUrl}/sports`);
   }
 
+  getBestSellers(): Observable<SportProduct[]> {
+    return this.http.get<SportProduct[]>(`${environment.apiUrl}/products/best-sellers`);
+  }
+
+  getNewArrivals(): Observable<SportProduct[]> {
+    return this.http.get<SportProduct[]>(`${environment.apiUrl}/products/new-arrivals`);
+    }
+
   getBrands(): Observable<string[]> {
     return this.http.get<string[]>(`${environment.apiUrl}/brands`);
   }

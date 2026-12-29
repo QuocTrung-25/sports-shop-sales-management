@@ -25,6 +25,10 @@
          ariaCurrentWhenActive="page">
         Giới thiệu
       </a>
+      @if (!auth.session() || auth.getRole() === 'ROLE_CUSTOMER') {
+        <a class="store-nav-link" routerLink="/shop/favorites" routerLinkActive="active"
+           ariaCurrentWhenActive="page">Yêu thích</a>
+      }
     </nav>
 
     <nav class="store-account-nav" aria-label="Tài khoản cửa hàng">
@@ -83,6 +87,13 @@
                 <i class="bi bi-person" aria-hidden="true"></i> Hồ sơ cá nhân
               </a>
             </li>
+            @if (session.role === 'ROLE_CUSTOMER') {
+              <li>
+                <a class="dropdown-item" routerLink="/account/orders" (click)="accountMenuOpen.set(false)">
+                  <i class="bi bi-receipt" aria-hidden="true"></i> Đơn hàng của tôi
+                </a>
+              </li>
+            }
             <li>
               <a class="dropdown-item" routerLink="/account/password" (click)="accountMenuOpen.set(false)">
                 <i class="bi bi-shield-lock" aria-hidden="true"></i> Đổi mật khẩu

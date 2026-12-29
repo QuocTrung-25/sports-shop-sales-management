@@ -159,6 +159,7 @@ public class OrderService {
         order.setTotalAmount(subtotal.subtract(discount));
         order.setCreatedAt(now);
         order.setUpdatedAt(now);
+        order.markPaid();
         for (PreparedLine line : lines) {
             StoreOrderItem item = new StoreOrderItem();
             item.setVariantId(line.variant().getId());
@@ -179,12 +180,14 @@ public class OrderService {
         StoreOrder order = requireLockedOrder(id);
         requireOnlineStatus(order, OrderStatus.PENDING);
         UserAccount seller = requireActiveUser(username);
-        Map<Long, Integer> quantities = quantitiesFromOrder(order);
+        if (!order.wasStockDeductedAtCheckout()) {
+            Map<Long, Integer> quantities = quantitiesFromOrder(order);
 
-        List<ProductVariant> lockedVariants = lockVariants(quantities);
-        validateAvailableStock(lockedVariants, quantities);
-        for (ProductVariant variant : lockedVariants) {
-            inventory.deductStock(variant.getId(), quantities.get(variant.getId()), "ORDER:" + order.getOrderCode());
+            List<ProductVariant> lockedVariants = lockVariants(quantities);
+            validateAvailableStock(lockedVariants, quantities);
+            for (ProductVariant variant : lockedVariants) {
+                inventory.deductStock(variant.getId(), quantities.get(variant.getId()), "ORDER:" + order.getOrderCode());
+            }
         }
 
         order.setStatus(OrderStatus.CONFIRMED);
@@ -198,6 +201,8 @@ public class OrderService {
         StoreOrder order = requireLockedOrder(id);
         requireOnlineStatus(order, OrderStatus.PENDING);
         UserAccount seller = requireActiveUser(username);
+        requireUnpaidForCancel(order);
+        if (order.wasStockDeductedAtCheckout()) restoreStock(order);
         order.setStatus(OrderStatus.CANCELLED);
         order.setSellerId(seller.getId());
         order.setUpdatedAt(LocalDateTime.now());
@@ -209,11 +214,8 @@ public class OrderService {
         StoreOrder order = requireLockedOrder(id);
         requireOnlineStatus(order, OrderStatus.CONFIRMED);
         UserAccount seller = requireActiveUser(username);
-        Map<Long, Integer> quantities = quantitiesFromOrder(order);
-        List<ProductVariant> lockedVariants = lockVariants(quantities);
-        for (ProductVariant variant : lockedVariants) {
-            inventory.addStock(variant.getId(), quantities.get(variant.getId()), "CANCEL:" + order.getOrderCode());
-        }
+        requireUnpaidForCancel(order);
+        restoreStock(order);
         order.setStatus(OrderStatus.CANCELLED);
         order.setSellerId(seller.getId());
         order.setUpdatedAt(LocalDateTime.now());
@@ -225,6 +227,9 @@ public class OrderService {
         StoreOrder order = requireLockedOrder(id);
         requireOnlineStatus(order, OrderStatus.CONFIRMED);
         UserAccount seller = requireActiveUser(username);
+        if (!order.paid()) {
+            throw new ApiException(HttpStatus.CONFLICT, "Cần xác nhận đã thanh toán trước khi hoàn tất đơn.");
+        }
         order.setStatus(OrderStatus.COMPLETED);
         order.setSellerId(seller.getId());
         order.setUpdatedAt(LocalDateTime.now());
@@ -235,6 +240,20 @@ public class OrderService {
             addCustomerSpend(customer, saved.getTotalAmount());
         }
         return toResponse(saved);
+    }
+
+    private static void requireUnpaidForCancel(StoreOrder order) {
+        if (order.paid() || order.hasPendingPayment()) {
+            throw new ApiException(HttpStatus.CONFLICT, "Đơn đã thanh toán hoặc đang chờ kết quả từ cổng thanh toán.");
+        }
+    }
+
+    private void restoreStock(StoreOrder order) {
+        Map<Long, Integer> quantities = quantitiesFromOrder(order);
+        List<ProductVariant> lockedVariants = lockVariants(quantities);
+        for (ProductVariant variant : lockedVariants) {
+            inventory.addStock(variant.getId(), quantities.get(variant.getId()), "CANCEL:" + order.getOrderCode());
+        }
     }
 
     private StoreOrder requireLockedOrder(Long id) {
@@ -367,6 +386,10 @@ public class OrderService {
     }
 
     static OrderResponse toResponse(StoreOrder order) {
+        return toResponse(order, Map.of());
+    }
+
+    static OrderResponse toResponse(StoreOrder order, Map<Long, String> images) {
         List<OrderResponse.OrderItemResponse> items = order.getItems().stream()
                 .map(item -> new OrderResponse.OrderItemResponse(
                         item.getVariantId(),
@@ -374,7 +397,8 @@ public class OrderService {
                         item.getSizeLabel(),
                         item.getQuantity(),
                         item.getUnitPrice(),
-                        item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity()))))
+                        item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())),
+                        images.get(item.getVariantId())))
                 .toList();
         return new OrderResponse(
                 order.getId(),
@@ -384,9 +408,11 @@ public class OrderService {
                 order.getSellerId(),
                 order.getRecipientName(),
                 order.getRecipientPhone(),
+                order.getRecipientEmail(),
                 order.getShippingAddress(),
                 order.getNote(),
                 order.getPaymentMethod().name(),
+                order.paymentStatus(),
                 order.getStatus().name(),
                 order.getSubtotalAmount(),
                 order.getDiscountAmount(),

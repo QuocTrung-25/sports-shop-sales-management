@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, computed, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, OnInit, ViewChild, computed, signal } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -9,22 +9,41 @@ import { SportProduct, ProductVariant, variantPrice } from '../../../core/models
 import { ProductService } from '../../../core/services/product.service';
 import { CartService } from '../../../core/services/cart.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { ProductReviewsComponent } from './product-reviews/product-reviews.component';
+import { SizeGuideComponent } from './size-guide/size-guide.component';
+import { PRODUCT_SIZE_GUIDES } from '../../../core/models/product-size-guide.model';
+import { FavoriteButtonComponent } from '../favorites/favorite-button.component';
 
 @Component({
   selector: 'app-product-detail',
   standalone: true,
-  imports: [CurrencyPipe, FormsModule, RouterLink],
+  imports: [ProductReviewsComponent, SizeGuideComponent, CurrencyPipe, FormsModule, RouterLink, FavoriteButtonComponent],
   templateUrl: './product-detail.component.html',
+  styleUrl: '../../../shared/styles/success-dialog.scss',
   styles: [`.product-description { white-space: pre-wrap; overflow-wrap: anywhere; }`]
 })
 export class ProductDetailComponent implements OnInit {
+  @ViewChild('cartSuccessDialog') private cartSuccessDialog?: ElementRef<HTMLDialogElement>;
   readonly product = signal<SportProduct | null>(null);
   readonly variants = computed(() => this.product()?.variants ?? []);
+  readonly sizeGuide = computed(() => PRODUCT_SIZE_GUIDES.get(this.product()?.type ?? ''));
+  readonly showSizePicker = computed(() => !!this.sizeGuide() ||
+    this.variants().some(variant => variant.sizeLabel.trim().toLowerCase() !== 'mặc định'));
+  readonly sizeOptions = computed(() => {
+    const variants = this.variants();
+    if (this.product()?.type !== 'CLOTHING') {
+      return variants.map(variant => ({ label: variant.sizeLabel, variant }));
+    }
+
+    const bySize = new Map(variants.map(variant => [variant.sizeLabel.trim().toUpperCase(), variant]));
+    const standardSizes = this.sizeGuide()?.rows.map(row => row.size) ?? [];
+    const labels = new Set([...standardSizes, ...bySize.keys()]);
+    return Array.from(labels, label => ({ label, variant: bySize.get(label) }));
+  });
   readonly selected = signal<ProductVariant | null>(null);
   readonly loading = signal(true);
   readonly error = signal('');
   readonly feedback = signal('');
-  readonly added = signal(false);
   readonly price = computed(() => {
     const product = this.product();
     const variant = this.selected();
@@ -93,17 +112,23 @@ export class ProductDetailComponent implements OnInit {
     if (!product || !variant) return;
     if (!buyer) {
       const returnTo = this.router.createUrlTree(['/shop/product', product.id], {
-        queryParams: { size: variant.sizeLabel }
+        queryParams: this.showSizePicker() ? { size: variant.sizeLabel } : undefined
       }).toString();
       this.router.navigate(['/login'], { queryParams: { returnTo } });
       return;
     }
     if (buyer.role !== 'ROLE_CUSTOMER' || this.cart.busy() || !variant.id
         || this.quantity === null || !this.validQuantity()) return;
+    this.feedback.set('');
     const added = await this.cart.add(variant.id, this.quantity);
-    if (this.auth.session() !== buyer || this.selected() !== variant) return;
-    this.added.set(added);
-    this.feedback.set(added ? 'Đã thêm vào giỏ hàng.' : this.cart.error() || 'Không thể thêm sản phẩm vào giỏ hàng.');
-    if (added) this.quantity = 1;
+    if (this.auth.session() !== buyer || this.product() !== product) return;
+
+    if (added) {
+      if (this.selected() === variant) this.quantity = 1;
+      const dialog = this.cartSuccessDialog?.nativeElement;
+      if (dialog?.isConnected && !dialog.open) dialog.showModal();
+    } else if (this.selected() === variant) {
+      this.feedback.set(this.cart.error() || 'Không thể thêm sản phẩm vào giỏ hàng.');
+    }
   }
 }

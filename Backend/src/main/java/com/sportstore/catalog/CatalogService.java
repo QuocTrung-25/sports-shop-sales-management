@@ -217,6 +217,13 @@ public class CatalogService {
         product.setActive(false);
     }
 
+    @Transactional(readOnly = true)
+    public List<SportProductResponse> homeProducts(boolean bestSellers) {
+        var selection = bestSellers ? products.findBestSellers() : products.findNewArrivals();
+        selection.forEach(this::enrichProductStocks);
+        return selection.stream().map(SportProductResponse::from).toList();
+    }
+
     public void enrichProductStocks(SportProduct product) {
         if (product.getVariants() == null) return;
         for (ProductVariant variant : product.getVariants()) {

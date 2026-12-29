@@ -1,0 +1,218 @@
+<main class="container py-4">
+  <a routerLink="/shop" class="d-inline-block mb-3">&larr; Tiếp tục mua sắm</a>
+  <div class="d-flex flex-wrap gap-3 align-items-center justify-content-between mb-4">
+    <h1 #ordersHeading class="h2 mb-0" tabindex="-1">Đơn hàng của tôi</h1>
+    <button class="btn btn-outline-secondary" type="button" [disabled]="loading() || cancelling()" (click)="loadOrders()">
+      Tải lại đơn hàng
+    </button>
+  </div>
+
+  @if (notice(); as result) {
+    <p class="alert" [class.alert-success]="result.success" [class.alert-warning]="!result.success" role="status">
+      {{ result.message }}
+    </p>
+  }
+  @if (loading()) {
+    <p role="status">Đang tải đơn hàng…</p>
+  } @else if (error()) {
+    <p class="alert alert-warning" role="alert">{{ error() }}</p>
+  } @else if (!orders().length) {
+    <p class="text-secondary">Bạn chưa đặt đơn hàng nào.</p>
+  } @else {
+    <ul class="list-unstyled d-grid gap-3">
+      @for (order of pagination.visibleItems(); track order.id) {
+        <li class="card">
+          <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+              <div>
+                <h2 class="h6 mb-1 text-break">Đơn {{ order.orderCode }}</h2>
+                <p class="text-secondary mb-0">{{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</p>
+              </div>
+              <span class="badge" [class]="statuses[order.status].badge">{{ statuses[order.status].label }}</span>
+            </div>
+
+            @if (order.items?.length) {
+              <ul class="list-unstyled border-top mt-3 mb-0 pt-3 d-grid gap-2" aria-label="Sản phẩm trong đơn">
+                @for (item of order.items?.slice(0, 3); track item.variantId) {
+                  <li class="d-flex align-items-center gap-3">
+                    <ng-container [ngTemplateOutlet]="productThumbnail" [ngTemplateOutletContext]="{ imageUrl: item.imageUrl }"></ng-container>
+                    <div>
+                      <div class="fw-semibold text-break">{{ item.productName }}</div>
+                      <div class="small text-secondary">Size {{ item.sizeLabel }} · SL {{ item.quantity }}</div>
+                    </div>
+                  </li>
+                }
+              </ul>
+              @if ((order.items?.length ?? 0) > 3) {
+                <p class="small text-secondary mt-2 mb-0">+ {{ (order.items?.length ?? 0) - 3 }} sản phẩm khác</p>
+              }
+            }
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-3">
+              <div>
+                <div class="small text-secondary">{{ order.paymentMethod === 'COD' ? 'Thanh toán khi nhận hàng (COD)' : 'Thanh toán online' }}</div>
+                <div class="small fw-semibold"
+                     [class.text-success]="order.paymentStatus === 'PAID'" [class.text-danger]="order.paymentStatus !== 'PAID'">
+                  {{ order.paymentStatus === 'PAID' ? 'Đã thanh toán' : 'Chưa thanh toán' }}
+                </div>
+                <div>Tổng tiền <strong>{{ order.totalAmount | currency:'VND':'symbol':'1.0-2' }}</strong></div>
+              </div>
+              <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-sm btn-outline-primary"
+                        [attr.aria-expanded]="expandedId() === order.id"
+                        [attr.aria-controls]="'order-detail-' + order.id"
+                        (click)="toggleDetail(order)">
+                  {{ expandedId() === order.id ? 'Thu gọn' : 'Xem chi tiết' }}
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-primary"
+                        (click)="supportOrder.set(order)">
+                  <i class="bi bi-chat-dots me-1" aria-hidden="true"></i>{{ order.status === 'CANCELLED' ? 'Xem tin nhắn' : 'Nhắn tin hỗ trợ' }}
+                </button>
+                @if (order.status === 'COMPLETED') {
+                  <app-order-review [orderId]="order.id" [orderCode]="order.orderCode" />
+                }
+                @if (order.paymentMethod === 'TRANSFER' && order.paymentStatus !== 'PAID'
+                    && (order.status === 'PENDING' || order.status === 'CONFIRMED')) {
+                  <button type="button" class="btn btn-sm btn-primary"
+                          [disabled]="paymentBusy() !== null" (click)="chooseSepayMethod(order)">Thanh toán SePay</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary"
+                          [disabled]="paymentBusy() !== null" (click)="payOnline(order, 'check')">Kiểm tra thanh toán</button>
+                }
+                @if (order.status === 'PENDING' && order.paymentStatus !== 'PAID') {
+                  <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="cancelling()"
+                          (click)="requestCancel(order)">Hủy đơn</button>
+                }
+              </div>
+            </div>
+
+            <div [id]="'order-detail-' + order.id" [hidden]="expandedId() !== order.id">
+              @if (expandedId() === order.id) {
+                <div class="border-top mt-3 pt-3">
+                  @if (detail(); as current) {
+                    <h3 class="h6 mb-3">Thông tin nhận hàng</h3>
+                    <dl class="row gy-1 small mb-3">
+                      <dt class="col-sm-3">Họ và tên</dt>
+                      <dd class="col-sm-9 text-break">{{ current.recipientName }}</dd>
+                      <dt class="col-sm-3">Số điện thoại</dt>
+                      <dd class="col-sm-9">{{ current.recipientPhone }}</dd>
+                      @if (current.recipientEmail) {
+                        <dt class="col-sm-3">Email</dt>
+                        <dd class="col-sm-9 text-break">{{ current.recipientEmail }}</dd>
+                      }
+                      <dt class="col-sm-3">Địa chỉ giao hàng</dt>
+                      <dd class="col-sm-9 text-break">{{ current.shippingAddress }}</dd>
+                      @if (current.note) {
+                        <dt class="col-sm-3">Ghi chú</dt>
+                        <dd class="col-sm-9 text-break">{{ current.note }}</dd>
+                      }
+                    </dl>
+                    <h3 class="h6 mb-2">Chi tiết sản phẩm</h3>
+                    <div class="table-responsive">
+                      <table class="table table-sm mb-0">
+                        <caption class="visually-hidden">Sản phẩm trong đơn {{ order.orderCode }}</caption>
+                        <thead>
+                          <tr>
+                            <th scope="col">Sản phẩm</th>
+                            <th scope="col">Size</th>
+                            <th scope="col" class="text-center">Số lượng</th>
+                            <th scope="col" class="text-end">Thành tiền</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (item of current.items; track item.variantId) {
+                            <tr>
+                              <td class="align-middle">
+                                <div class="d-flex align-items-center gap-2">
+                                  <ng-container [ngTemplateOutlet]="productThumbnail" [ngTemplateOutletContext]="{ imageUrl: item.imageUrl }"></ng-container>
+                                  <span class="text-break">{{ item.productName }}</span>
+                                </div>
+                              </td>
+                              <td class="align-middle">{{ item.sizeLabel }}</td>
+                              <td class="align-middle text-center">{{ item.quantity }}</td>
+                              <td class="align-middle text-end text-nowrap">{{ item.lineTotal | currency:'VND':'symbol':'1.0-2' }}</td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                  } @else if (detailError()) {
+                    <p class="text-danger mb-2" role="alert">{{ detailError() }}</p>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" (click)="loadDetail(order)">Thử lại</button>
+                  } @else {
+                    <p role="status" class="mb-0">Đang tải chi tiết đơn hàng…</p>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        </li>
+      }
+    </ul>
+    <app-list-pagination label="Phân trang đơn hàng" [page]="pagination.currentPage()"
+                         [pageCount]="pagination.pageCount()" (pageChange)="goToPage($event, ordersHeading)" />
+  }
+  @if (supportOrder(); as order) {
+    <app-order-support [order]="order" (closed)="supportOrder.set(null)" />
+  }
+  <dialog #sepayDialog class="border-0 rounded-3 shadow p-4"
+          style="width: min(28rem, calc(100% - 2rem))"
+          aria-labelledby="sepay-method-title" (close)="sepayTarget.set(null)">
+    <div class="d-flex justify-content-between align-items-center gap-3 mb-3">
+      <h2 id="sepay-method-title" class="h5 mb-0">Chọn cách chuyển khoản</h2>
+      <form method="dialog" class="d-flex">
+        <button type="submit" class="btn-close" aria-label="Đóng"></button>
+      </form>
+    </div>
+    @if (sepayTarget(); as order) {
+      <p class="text-secondary small mb-3">
+        Đơn {{ order.orderCode }} · {{ order.totalAmount | currency:'VND':'symbol':'1.0-2' }}
+      </p>
+    }
+    <div class="d-grid gap-2">
+      <button type="button" class="btn btn-outline-primary text-start" (click)="startSepay('BANK_TRANSFER')">
+        <i class="bi bi-qr-code me-2" aria-hidden="true"></i>Chuyển khoản qua VietQR
+      </button>
+      <button type="button" class="btn btn-outline-primary text-start" (click)="startSepay('NAPAS_BANK_TRANSFER')">
+        <i class="bi bi-qr-code me-2" aria-hidden="true"></i>Chuyển khoản qua VietQRPay (NAPAS)
+      </button>
+    </div>
+  </dialog>
+  <dialog #paymentSuccessDialog class="success-dialog" aria-labelledby="payment-success-title">
+    <div class="success-icon" aria-hidden="true"><i class="bi bi-check-lg"></i></div>
+    <h2 id="payment-success-title" class="h4 fw-bold mb-4">Thanh toán thành công!</h2>
+    <form method="dialog">
+      <button type="submit" class="btn btn-primary px-4" autofocus>OK</button>
+    </form>
+  </dialog>
+
+  <dialog #cancelDialog class="border-0 rounded-3 shadow p-4"
+          style="width: min(28rem, calc(100% - 2rem))"
+          aria-labelledby="cancel-order-title" aria-describedby="cancel-order-message"
+          (close)="cancelTarget.set(null); ordersHeading.focus()"
+          (cancel)="cancelling() && $event.preventDefault()">
+    <h2 id="cancel-order-title" class="h5 fw-semibold">Xác nhận hủy đơn</h2>
+    <p id="cancel-order-message">
+      Hủy đơn <strong class="text-break">{{ cancelTarget()?.orderCode }}</strong>?
+    </p>
+    @if (cancelError()) {
+      <p class="text-danger" role="alert">{{ cancelError() }}</p>
+    }
+    <div class="d-flex flex-wrap justify-content-end gap-2">
+      <button type="button" class="btn btn-outline-secondary" autofocus
+              [disabled]="cancelling()" (click)="cancelDialog.close()">Giữ đơn</button>
+      <button type="button" class="btn btn-danger" [disabled]="cancelling()" (click)="confirmCancel()">
+        {{ cancelling() ? 'Đang hủy…' : 'Xác nhận hủy' }}
+      </button>
+    </div>
+  </dialog>
+</main>
+
+<ng-template #productThumbnail let-imageUrl="imageUrl">
+  <span class="order-product-thumbnail rounded border bg-body-tertiary overflow-hidden" aria-hidden="true">
+    @if (imageUrl && !failedImages().has(imageUrl)) {
+      <img [src]="imageUrl" alt="" loading="lazy" (error)="markImageUnavailable(imageUrl)">
+    } @else {
+      <i class="bi bi-image text-secondary"></i>
+    }
+  </span>
+</ng-template>

@@ -9,11 +9,15 @@ import { AuthService } from '../../../core/services/auth.service';
   selector: 'app-register',
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink],
-  templateUrl: './register.component.html'
+  host: { class: 'd-flex flex-column min-vh-100' },
+  templateUrl: './register.component.html',
+  styles: [`.password-input.is-invalid { background-image: none; }`]
 })
 export class RegisterComponent {
   readonly error = signal('');
   readonly passwordMismatch = signal(false);
+  readonly passwordVisible = signal(false);
+  readonly confirmationVisible = signal(false);
   readonly submitting = signal(false);
   readonly form = new FormGroup({
     username: new FormControl('', {
@@ -49,7 +53,7 @@ export class RegisterComponent {
       .pipe(finalize(() => this.submitting.set(false))).subscribe({
       next: () => this.router.navigateByUrl('/login', {
         replaceUrl: true,
-        state: { registrationCompleted: true }
+        info: 'registrationCompleted'
       }),
       error: (response: HttpErrorResponse) => {
         if (response.status === 409) {

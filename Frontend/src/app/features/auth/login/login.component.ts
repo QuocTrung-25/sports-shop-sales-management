@@ -9,14 +9,15 @@ import { AuthService } from '../../../core/services/auth.service';
   selector: 'app-login',
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink],
+  host: { class: 'd-flex flex-column min-vh-100' },
   templateUrl: './login.component.html'
 })
 export class LoginComponent {
   readonly error = signal('');
   readonly submitting = signal(false);
-  private readonly navigationState = this.router.getCurrentNavigation()?.extras.state;
-  readonly registrationCompleted = this.navigationState?.['registrationCompleted'] === true;
-  readonly passwordChanged = this.navigationState?.['passwordChanged'] === true;
+  private readonly navigation = this.router.getCurrentNavigation();
+  readonly registrationCompleted = signal(this.navigation?.extras.info === 'registrationCompleted');
+  readonly passwordChanged = this.navigation?.extras.state?.['passwordChanged'] === true;
   readonly form = new FormGroup({
     username: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(100)] }),
     password: new FormControl('', { nonNullable: true, validators: Validators.required })
@@ -26,14 +27,15 @@ export class LoginComponent {
               private readonly route: ActivatedRoute) {}
 
   submit(): void {
+    this.registrationCompleted.set(false);
+    this.error.set('');
     if (this.form.invalid || this.submitting()) return;
     const value = this.form.getRawValue();
-    this.error.set('');
     this.submitting.set(true);
     this.auth.login(value.username, value.password).pipe(finalize(() => this.submitting.set(false))).subscribe({
       next: session => {
         const returnTo = this.route.snapshot.queryParamMap.get('returnTo') ?? '';
-        const shoppingPage = returnTo === '/shop/cart'
+        const shoppingPage = returnTo === '/shop/cart' || returnTo === '/shop/favorites' || returnTo === '/account/orders'
           || /^\/shop\/product\/[1-9][0-9]*(?:\?size=[^&?#]+)?$/i.test(returnTo);
         const destination = session.role === 'ROLE_CUSTOMER' && shoppingPage
           ? returnTo : this.auth.homeForRole(session.role);

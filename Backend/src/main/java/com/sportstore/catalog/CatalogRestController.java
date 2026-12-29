@@ -53,6 +53,16 @@ public class CatalogRestController {
                 .toList();
     }
 
+    @GetMapping("/best-sellers")
+    public List<SportProductResponse> getBestSellers() {
+        return catalogService.homeProducts(true);
+    }
+
+    @GetMapping("/new-arrivals")
+    public List<SportProductResponse> getNewArrivals() {
+        return catalogService.homeProducts(false);
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<SportProductResponse> getProduct(@PathVariable Long id) {
         return ResponseEntity.ok(SportProductResponse.from(catalogService.getActiveProduct(id)));

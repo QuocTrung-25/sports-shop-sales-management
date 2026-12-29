@@ -9,7 +9,6 @@ import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -35,6 +34,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import com.sportstore.user.UserAccountRepository;
 import com.sportstore.user.AccountRole;
 import com.sportstore.user.UserAccount;
+import com.sportstore.user.AccountPrincipal;
 
 @Configuration
 @EnableMethodSecurity
@@ -50,11 +50,7 @@ public class SecurityConfig {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
         provider.setPasswordEncoder(encoder);
         provider.setUserDetailsService(username -> users.findByUsernameIgnoreCase(username)
-                .map(account -> User.withUsername(account.getUsername())
-                        .password(account.getPasswordHash())
-                        .authorities(account.getRole())
-                        .disabled(!account.isEnabled())
-                        .build())
+                .map(AccountPrincipal::new)
                 .orElseThrow(() -> new UsernameNotFoundException(username)));
         return new ProviderManager(provider);
     }
@@ -94,6 +90,7 @@ public class SecurityConfig {
                     if (!CsrfFilter.DEFAULT_CSRF_MATCHER.matches(request)) return false;
                     String path = request.getServletPath();
                     if (path.isEmpty()) path = request.getRequestURI().substring(request.getContextPath().length());
+                    if (path.equals("/api/payments/sepay/ipn") && request.getMethod().equals("POST")) return false;
                     boolean credentials = path.equals("/api/auth/login") || path.equals("/api/auth/register");
                     return !credentials || "session".equals(request.getHeader("X-Auth-Mode"));
                 }))
@@ -115,7 +112,11 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/session", "/api/auth/profile", "/api/auth/password").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/products", "/api/products/**", "/api/sports", "/api/brands",
                                 "/api/inventory/product/**").permitAll()
-                        .requestMatchers("/api/cart/**").access(buyer)
+                        .requestMatchers(HttpMethod.POST, "/api/payments/sepay/ipn").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/payments/sepay/return").permitAll()
+                        .requestMatchers("/api/cart/**", "/api/favorites/**", "/api/orders/*/messages",
+                                "/api/orders/*/reviews", "/api/orders/*/review-products",
+                                "/api/orders/*/payments/sepay/**", "/api/payments/sepay/checkouts/**").access(buyer)
                         .requestMatchers(HttpMethod.POST, "/api/orders", "/api/orders/*/payments").access(buyer)
                         .requestMatchers(HttpMethod.PATCH, "/api/orders/*/cancel").access(buyer)
                         .requestMatchers(HttpMethod.GET, "/api/orders/me").access(buyer)
@@ -130,11 +131,12 @@ public class SecurityConfig {
                                                                                 Set<String> allowedRoles) {
         return (currentAuthentication, context) -> {
             Authentication session = currentAuthentication.get();
-            if (session == null || !session.isAuthenticated()) return new AuthorizationDecision(false);
+            var principal = AccountPrincipal.from(session).orElse(null);
+            if (principal == null) return new AuthorizationDecision(false);
             String role = session.getAuthorities().stream().map(GrantedAuthority::getAuthority)
                     .filter(allowedRoles::contains).findFirst().orElse(null);
-            boolean allowed = role != null && users.findByUsername(session.getName())
-                    .filter(UserAccount::isEnabled)
+            boolean allowed = role != null && users.findById(principal.accountId())
+                    .filter(principal::matches)
                     .map(UserAccount::getRole)
                     .filter(role::equals).isPresent();
             return new AuthorizationDecision(allowed);

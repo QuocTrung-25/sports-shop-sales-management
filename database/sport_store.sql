@@ -149,11 +149,16 @@ CREATE TABLE orders (
     -- Thông tin giao nhận (Bắt buộc cho đơn ONLINE)
     recipient_name VARCHAR(150) NOT NULL,
     recipient_phone VARCHAR(20) NOT NULL,
+    recipient_email VARCHAR(150) NULL,
     shipping_address TEXT,
     note TEXT,
     
     -- Thanh toán & Trạng thái
     payment_method ENUM('COD', 'CASH', 'TRANSFER') NOT NULL,
+    payment_status ENUM('UNPAID', 'PAID') NOT NULL DEFAULT 'UNPAID',
+    sepay_invoice VARCHAR(32) NULL UNIQUE,
+    sepay_transaction_id VARCHAR(80) NULL UNIQUE,
+    stock_deducted_at_checkout BOOLEAN NOT NULL DEFAULT FALSE,
     status ENUM('PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED') NOT NULL DEFAULT 'PENDING',
     
     -- Tiền hàng
@@ -164,6 +169,7 @@ CREATE TABLE orders (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     
+    CONSTRAINT chk_orders_payment_status CHECK (payment_status IN ('UNPAID', 'PAID')),
     CONSTRAINT fk_order_customer FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL,
     CONSTRAINT fk_order_seller FOREIGN KEY (seller_id) REFERENCES users(id) ON DELETE SET NULL
 );
@@ -185,6 +191,51 @@ CREATE TABLE order_items (
 -- 13. Chỉ mục (Indexes) tối ưu truy vấn tìm kiếm & báo cáo
 CREATE INDEX idx_products_filter ON products(sport_id, category, brand, is_active);
 CREATE INDEX idx_orders_channel_status_date ON orders(channel, status, created_at);
+
+CREATE TABLE IF NOT EXISTS favorite_products (
+    user_id BIGINT NOT NULL,
+    product_id BIGINT NOT NULL,
+    created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (user_id, product_id),
+    CONSTRAINT fk_favorite_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_favorite_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS order_support_messages (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    order_id BIGINT NOT NULL,
+    sender_id BIGINT,
+    from_staff BOOLEAN NOT NULL,
+    content VARCHAR(1000) NOT NULL,
+    created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    CONSTRAINT fk_support_message_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+    CONSTRAINT fk_support_message_sender FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE SET NULL,
+    INDEX idx_support_messages_order (order_id, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS product_reviews (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    order_id BIGINT NOT NULL,
+    product_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    rating TINYINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    comment VARCHAR(1000),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uk_review_order_product UNIQUE (order_id, product_id),
+    CONSTRAINT fk_review_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+    CONSTRAINT fk_review_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+    CONSTRAINT fk_review_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_review_product (product_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS sepay_checkout_sessions (
+    invoice VARCHAR(32) PRIMARY KEY,
+    buyer_id BIGINT NOT NULL,
+    total_amount DECIMAL(15, 2) NOT NULL,
+    snapshot MEDIUMTEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE INDEX idx_orders_customer ON orders(customer_id);
 CREATE INDEX idx_inventory_low_stock ON inventory(quantity, min_stock_threshold);
 
@@ -227,3 +278,26 @@ CREATE TABLE unique_inventory_item (
     CONSTRAINT fk_salespoint_unique_inventory_product
         FOREIGN KEY (product_product_id) REFERENCES product(product_id)
 );
+DROP TRIGGER IF EXISTS orders_require_payment_before_insert;
+DROP TRIGGER IF EXISTS orders_require_payment_before_update;
+
+DELIMITER $$
+
+CREATE TRIGGER orders_require_payment_before_insert
+BEFORE INSERT ON orders FOR EACH ROW
+BEGIN
+    IF NEW.channel = 'ONLINE' AND NEW.status = 'COMPLETED' AND NEW.payment_status <> 'PAID' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Online orders must be paid before completion';
+    END IF;
+END$$
+
+CREATE TRIGGER orders_require_payment_before_update
+BEFORE UPDATE ON orders FOR EACH ROW
+BEGIN
+    IF NEW.channel = 'ONLINE' AND NEW.status = 'COMPLETED' AND NEW.payment_status <> 'PAID'
+        AND (OLD.channel <> NEW.channel OR OLD.status <> NEW.status OR OLD.payment_status <> NEW.payment_status) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Online orders must be paid before completion';
+    END IF;
+END$$
+
+DELIMITER ;

@@ -3,11 +3,29 @@ import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
-import { OnlineOrder, OnlineOrderRequest, Order, OrderFilters, PosOrderRequest } from '../models/order.model';
+import { CustomerOrder, CustomerOrderDetail, OnlineOrder, OnlineOrderRequest, Order, OrderFilters, PosOrderRequest } from '../models/order.model';
 
 @Injectable({ providedIn: 'root' })
 export class OrderService {
   private readonly url = `${environment.apiUrl}/orders`;
+
+  getMyOrders(): Observable<CustomerOrder[]> {
+    const session = this.auth.session();
+    return this.auth.getWithSession<CustomerOrder[]>('/orders/me',
+      session ? this.auth.accountHeaders(session) : undefined);
+  }
+
+  getMyOrder(id: CustomerOrder['id']): Observable<CustomerOrderDetail> {
+    const session = this.auth.session();
+    return this.auth.getWithSession<CustomerOrderDetail>(`/orders/${encodeURIComponent(id)}`,
+      session ? this.auth.accountHeaders(session) : undefined);
+  }
+
+  cancelMyOrder(id: CustomerOrder['id']): Observable<CustomerOrder> {
+    const session = this.auth.session();
+    return this.auth.writeWithSession<CustomerOrder>('PATCH', `/orders/${encodeURIComponent(id)}/cancel`, {},
+      session ? this.auth.accountHeaders(session) : undefined);
+  }
 
   constructor(private readonly http: HttpClient, private readonly auth: AuthService) {}
 

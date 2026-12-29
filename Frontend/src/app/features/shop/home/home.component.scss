@@ -1,0 +1,297 @@
+.home-page {
+  padding-block: clamp(1.25rem, 3vw, 2.25rem) clamp(2.5rem, 5vw, 4rem);
+}
+
+.home-hero,
+.home-sport {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: end;
+  overflow: hidden;
+  background: #14263b;
+  color: #fff;
+}
+
+.home-hero img,
+.home-sport img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+
+.home-hero::before,
+.home-sport::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: '';
+}
+
+.home-hero {
+  min-height: clamp(23rem, 40vw, 33rem);
+  align-items: center;
+  border-radius: 1.25rem;
+
+  &::before {
+    background: linear-gradient(95deg, rgb(7 18 34 / 94%), rgb(7 18 34 / 69%) 35%, rgb(7 18 34 / 8%) 77%);
+  }
+
+  img {
+    object-position: 62% center;
+  }
+}
+
+.home-hero-content {
+  max-width: 36rem;
+  padding: clamp(1.5rem, 5vw, 4.5rem);
+
+  h1 {
+    margin: 0 0 1rem;
+    font-size: clamp(3rem, 8vw, 6.5rem);
+    font-weight: 800;
+    line-height: 0.96;
+    letter-spacing: -0.055em;
+  }
+
+  p {
+    max-width: 32ch;
+    margin-bottom: 1.5rem;
+    color: #e2eaf6;
+    font-size: clamp(1rem, 1.9vw, 1.2rem);
+  }
+
+  .btn {
+    padding: 0.75rem 1.15rem;
+  }
+}
+
+.home-benefits {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
+
+  li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: clamp(0.85rem, 1.5vw, 1.25rem);
+    border: 1px solid #dce4ed;
+    border-radius: 0.875rem;
+    background: #fff;
+  }
+
+  i {
+    display: grid;
+    flex: 0 0 2.375rem;
+    height: 2.375rem;
+    place-items: center;
+    border-radius: 0.65rem;
+    background: var(--bs-primary-bg-subtle);
+    color: var(--bs-primary-text-emphasis);
+    font-size: 1.125rem;
+  }
+
+  strong,
+  span {
+    display: block;
+  }
+
+  span {
+    margin-top: 0.2rem;
+    color: var(--bs-secondary-color);
+    font-size: 0.875rem;
+  }
+}
+
+.home-section {
+  margin-top: clamp(2rem, 5vw, 4rem);
+
+  h2 {
+    margin: 0 0 1.125rem;
+    font-size: clamp(1.55rem, 3.6vw, 2.6rem);
+    font-weight: 760;
+    letter-spacing: -0.035em;
+  }
+}
+
+.home-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.35rem 1rem;
+  margin-bottom: 1.125rem;
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.home-section-link {
+  font-weight: 650;
+  text-underline-offset: 0.2em;
+}
+
+.home-sports {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.home-sport {
+  min-height: clamp(18rem, 31vw, 26rem);
+  border-radius: 1rem;
+
+  &::before {
+    background: linear-gradient(15deg, rgb(8 17 29 / 97%) 10%, rgb(8 17 29 / 68%) 45%, rgb(8 17 29 / 5%) 86%);
+  }
+}
+
+.home-sport-content {
+  padding: clamp(1.1rem, 3vw, 2.25rem);
+
+  h3 {
+    margin-bottom: 0.35rem;
+    font-size: clamp(2rem, 5vw, 3.45rem);
+    font-weight: 780;
+    letter-spacing: -0.04em;
+  }
+
+  p {
+    margin-bottom: 0.85rem;
+    color: #edf2fa;
+  }
+}
+
+.home-sport-category {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid rgb(255 255 255 / 65%);
+  border-radius: 999px;
+  background: rgb(12 23 38 / 80%);
+  color: #fff;
+  font-size: 0.875rem;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    background: #fff;
+    color: #16253a;
+  }
+}
+
+.home-brands {
+  padding: clamp(1rem, 3.5vw, 2.5rem);
+  border-radius: 1.25rem;
+  background: #192534;
+  color: #f5f8ff;
+}
+
+.home-brand-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.875rem;
+}
+
+.home-brand {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid #40536c;
+  border-radius: 0.875rem;
+  background: #223348;
+  color: #f5f8ff;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    border-color: #94b4d9;
+    background: #30465e;
+  }
+}
+
+.home-brand-cover {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: end;
+  aspect-ratio: 4 / 3;
+  padding: clamp(0.65rem, 1.5vw, 1rem);
+  background: #31445d;
+
+  &::before,
+  img {
+    position: absolute;
+    inset: 0;
+  }
+
+  img {
+    z-index: -2;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  &::before {
+    z-index: -1;
+    background: linear-gradient(0deg, rgb(9 20 34 / 94%), transparent 75%);
+    content: '';
+  }
+
+  h3 {
+    margin: 0;
+    font-size: clamp(1rem, 2vw, 1.4rem);
+    font-weight: 750;
+    overflow-wrap: anywhere;
+  }
+}
+
+.home-brand-action {
+  padding: 0.75rem clamp(0.65rem, 1.5vw, 1rem);
+  border-top: 1px solid #40536c;
+  color: #bcd8ff;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+@media (max-width: 991.98px) {
+  .home-benefits,
+  .home-brand-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767.98px) {
+  .home-sports {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 575.98px) {
+  .home-hero {
+    min-height: 28rem;
+    align-items: end;
+
+    &::before {
+      background: linear-gradient(0deg, rgb(7 18 34 / 96%), rgb(7 18 34 / 74%) 43%, transparent 90%);
+    }
+
+    img {
+      object-position: 70% center;
+    }
+  }
+
+  .home-benefits li {
+    flex-direction: column;
+
+    i {
+      flex: none;
+      width: 2.375rem;
+    }
+  }
+}
