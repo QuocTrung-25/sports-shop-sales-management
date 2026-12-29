@@ -20,7 +20,6 @@ import { authGuard } from './core/guards/auth.guard';
 import { buyerGuard } from './core/guards/buyer.guard';
 import { adminGuard } from './core/guards/admin.guard';
 import { sellerGuard } from './core/guards/seller.guard';
-import { customerShopGuard } from './core/guards/customer-shop.guard';
 import { inject } from '@angular/core';
 import { AuthService } from './core/services/auth.service';
 
@@ -37,14 +36,14 @@ export const routes: Routes = [
   },
   { path: 'login', component: LoginComponent },
   { path: 'register', loadComponent: () => import('./features/auth/register/register.component').then(m => m.RegisterComponent) },
-  { path: 'shop', component: ShopComponent, canActivate: [customerShopGuard] },
-  { path: 'shop/products', component: ShopComponent, canActivate: [customerShopGuard], data: { catalogOnly: true } },
+  { path: 'shop', component: ShopComponent },
+  { path: 'shop/products', component: ShopComponent, data: { catalogOnly: true } },
   { path: 'shop/cart', canActivate: [buyerGuard], loadComponent: () => import('./features/shop/cart/cart.component').then(m => m.CartComponent) },
   { path: 'account/profile', canActivate: [authGuard], loadComponent: () => import('./features/auth/profile/profile.component').then(m => m.ProfileComponent) },
   { path: 'account/password', canActivate: [authGuard], loadComponent: () => import('./features/auth/change-password/change-password.component').then(m => m.ChangePasswordComponent) },
   { path: 'contact', data: { section: 'contact' }, loadComponent: () => import('./features/store-info/store-info.component').then(m => m.StoreInfoComponent) },
   { path: 'about', data: { section: 'about' }, loadComponent: () => import('./features/store-info/store-info.component').then(m => m.StoreInfoComponent) },
-  { path: 'shop/product/:id', component: ProductDetailComponent, canActivate: [customerShopGuard] },
+  { path: 'shop/product/:id', component: ProductDetailComponent },
   { path: 'admin/dashboard', component: DashboardComponent, canActivate: [adminGuard] },
   { path: 'admin/products', component: ProductListComponent, canActivate: [adminGuard] },
   { path: 'admin/products/new', component: ProductListComponent, canActivate: [adminGuard] },
