@@ -8,20 +8,25 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.HexFormat;
 
 import com.sportstore.catalog.ProductVariant;
 import com.sportstore.catalog.ProductVariantRepository;
 import com.sportstore.catalog.SportProduct;
+import com.sportstore.common.PageResponse;
 import com.sportstore.config.ApiException;
 import com.sportstore.customer.Customer;
 import com.sportstore.customer.CustomerRepository;
 import com.sportstore.inventory.InventoryService;
 import com.sportstore.user.UserAccount;
 import com.sportstore.user.UserAccountRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -69,6 +74,37 @@ public class OrderService {
                         search)
                 .stream().map(this::toResponse).toList();
     }
+
+    @Transactional(readOnly = true)
+    public PageResponse<OrderResponse> searchSellerOrders(Long sellerId, String channelValue, String statusValue,
+                                                          Long customerId, LocalDate from, LocalDate to,
+                                                          String query, Pageable pageable) {
+        validateDateRange(from, to);
+        String search = query == null || query.isBlank() ? null : query.trim();
+        Page<Long> ids = orders.searchSellerOrderIds(sellerId, parseChannel(channelValue), parseStatus(statusValue),
+                customerId, from != null ? from.atStartOfDay() : null,
+                to != null ? to.atTime(LocalTime.MAX) : null, search, pageable);
+        if (ids.isEmpty()) {
+            return new PageResponse<>(List.of(), ids.getNumber(), ids.getSize(),
+                    ids.getTotalElements(), ids.getTotalPages());
+        }
+
+        Map<Long, StoreOrder> byId = new HashMap<>();
+        orders.findAllByIdIn(ids.getContent()).forEach(order -> byId.put(order.getId(), order));
+        Page<OrderResponse> page = new PageImpl<>(ids.getContent().stream()
+                .map(byId::get)
+                .filter(java.util.Objects::nonNull)
+                .map(OrderService::toResponse)
+                .toList(), pageable, ids.getTotalElements());
+        return PageResponse.from(page);
+    }
+
+    private void validateDateRange(LocalDate from, LocalDate to) {
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Ngày bắt đầu không được sau ngày kết thúc.");
+        }
+    }
+
 
     @Transactional(readOnly = true)
     public OrderResponse getOrder(Long id) {
