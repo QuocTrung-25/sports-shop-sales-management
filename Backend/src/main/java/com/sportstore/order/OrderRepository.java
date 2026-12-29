@@ -1,5 +1,6 @@
 package com.sportstore.order;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -87,4 +88,38 @@ public interface OrderRepository extends JpaRepository<StoreOrder, Long> {
                                     @Param("toTime") LocalDateTime toTime,
                                     @Param("search") String search,
                                     Pageable pageable);
+
+    long countBySellerId(Long sellerId);
+
+    long countBySellerIdAndStatus(Long sellerId, OrderStatus status);
+
+    @Query("select count(o) from StoreOrder o where o.status = :pending and "
+            + "(o.sellerId = :sellerId or (o.sellerId is null and o.channel = :online))")
+    long countPendingForSeller(@Param("sellerId") Long sellerId,
+                               @Param("pending") OrderStatus pending,
+                               @Param("online") OrderChannel online);
+
+    @Query("select coalesce(sum(o.totalAmount), 0) from StoreOrder o "
+            + "where o.sellerId = :sellerId and o.channel = :channel and o.status = :completed")
+    BigDecimal sumCompletedSales(@Param("sellerId") Long sellerId,
+                                 @Param("channel") OrderChannel channel,
+                                 @Param("completed") OrderStatus completed);
+
+    @Query(value = """
+            select cast(created_at as date) as saleDate, channel as channel,
+                   count(*) as orderCount, coalesce(sum(total_amount), 0) as revenue
+            from orders
+            where seller_id = :sellerId and status = 'COMPLETED' and created_at >= :fromTime
+            group by cast(created_at as date), channel
+            order by cast(created_at as date), channel
+            """, nativeQuery = true)
+    List<DailySellerSales> findDailySellerSales(@Param("sellerId") Long sellerId,
+                                                @Param("fromTime") LocalDateTime fromTime);
+
+    interface DailySellerSales {
+        java.time.LocalDate getSaleDate();
+        String getChannel();
+        long getOrderCount();
+        BigDecimal getRevenue();
+    }
 }
