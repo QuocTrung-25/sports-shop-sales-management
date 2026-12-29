@@ -35,21 +35,22 @@ public class OrderItem {
 
     protected OrderItem() {}
 
-    OrderItem(PurchaseOrder order, ProductVariant variant, int quantity, BigDecimal unitPrice) {
+    OrderItem(PurchaseOrder order, ProductVariant variant, int quantity, BigDecimal unitPrice, String productName,
+              String sizeLabel) {
         this.order = order;
         this.variant = variant;
         this.quantity = quantity;
         this.unitPrice = unitPrice;
-        this.productNameSnapshot = variant.getProduct().getName();
-        this.sizeLabelSnapshot = variant.getSizeLabel();
+        this.productNameSnapshot = productName;
+        this.sizeLabelSnapshot = sizeLabel;
     }
 
     boolean matches(Map<String, Integer> quantities) {
         return Integer.valueOf(quantity).equals(quantities.get(variant.getId().toLowerCase(Locale.ROOT)));
     }
 
-    String getVariantId() { return variant.getId(); }
-    String getProductName() { return productNameSnapshot; }
+    public String getVariantId() { return variant.getId(); }
+    public String getProductName() { return productNameSnapshot; }
     String getSizeLabel() { return sizeLabelSnapshot; }
     int getQuantity() { return quantity; }
     BigDecimal getUnitPrice() { return unitPrice; }

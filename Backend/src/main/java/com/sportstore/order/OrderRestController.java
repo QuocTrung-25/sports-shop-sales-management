@@ -38,31 +38,34 @@ public class OrderRestController {
     @PostMapping
     public ResponseEntity<OrderResponse> placeOrder(@RequestBody OnlineOrderRequest request, Principal principal,
                                                     @RequestHeader(name = EXPECTED_ACCOUNT_HEADER, required = false) String expectedAccount) {
-        PurchaseOrder order = orders.placeOnlineOrder(requireSessionAccount(principal.getName(), expectedAccount), request);
+        PurchaseOrder order = orders.placeOnlineOrder(requireSessionAccount(principal, expectedAccount), request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(new OrderResponse(order.getId(), order.getOrderCode(), order.getChannel(),
-                        order.getStatus(), order.getTotalAmount(), order.getPaymentMethod()));
+                        order.getStatus(), order.getTotalAmount(), order.getPaymentMethod(), order.paymentStatus()));
     }
 
     @GetMapping("/me")
-    public List<OrderSummary> getMyOrders(Principal principal) {
-        return orders.getBuyerOrders(principal.getName());
+    public List<OrderSummary> getMyOrders(Principal principal,
+                                           @RequestHeader(name = EXPECTED_ACCOUNT_HEADER, required = false) String expectedAccount) {
+        return orders.getBuyerOrders(requireSessionAccount(principal, expectedAccount));
     }
 
     @GetMapping("/{id}")
-    public OrderDetail getMyOrder(@PathVariable String id, Principal principal) {
-        return orders.getBuyerOrder(principal.getName(), id);
+    public OrderDetail getMyOrder(@PathVariable String id, Principal principal,
+                                  @RequestHeader(name = EXPECTED_ACCOUNT_HEADER, required = false) String expectedAccount) {
+        return orders.getBuyerOrder(requireSessionAccount(principal, expectedAccount), id);
     }
 
     @PatchMapping("/{id}/cancel")
-    public OrderSummary cancelMyOrder(@PathVariable String id, Principal principal) {
-        return orders.cancelBuyerOrder(principal.getName(), id);
+    public OrderSummary cancelMyOrder(@PathVariable String id, Principal principal,
+                                      @RequestHeader(name = EXPECTED_ACCOUNT_HEADER, required = false) String expectedAccount) {
+        return orders.cancelBuyerOrder(requireSessionAccount(principal, expectedAccount), id);
     }
 
     @PostMapping("/{id}/payments")
     public PaymentResult simulatePayment(@PathVariable String id, @RequestBody PaymentRequest request,
                                          Principal principal) {
-        return orders.setBuyerPayment(principal.getName(), id, request.method());
+        return orders.setBuyerPayment(requireSessionAccount(principal, null), id, request.method());
     }
 
     @ExceptionHandler(ResponseStatusException.class)
@@ -78,6 +81,6 @@ public class OrderRestController {
     }
 
     public record OrderResponse(String id, String orderCode, String channel, String status, BigDecimal totalAmount,
-                                String paymentMethod) {}
+                                String paymentMethod, String paymentStatus) {}
     public record PaymentRequest(String method) {}
 }
