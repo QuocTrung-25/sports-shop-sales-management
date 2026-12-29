@@ -1,0 +1,27 @@
+.success-dialog {
+  width: min(28rem, calc(100% - 2rem));
+  padding: 2rem 1.5rem;
+  border: 0;
+  border-radius: .75rem;
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  text-align: center;
+  overflow-wrap: anywhere;
+  box-shadow: 0 1rem 2.5rem rgb(0 0 0 / 18%);
+}
+
+.success-dialog::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+
+.success-icon {
+  display: grid;
+  place-items: center;
+  width: 4.75rem;
+  aspect-ratio: 1;
+  margin: 0 auto 1.25rem;
+  border: .2rem solid var(--bs-success-border-subtle);
+  border-radius: 50%;
+  color: var(--bs-success);
+  font-size: 2.5rem;
+}

@@ -1,0 +1,55 @@
+<dialog #dialog class="border-0 rounded-3 shadow p-0" aria-labelledby="order-support-title"
+        (close)="closed.emit()" (cancel)="saving() && $event.preventDefault()">
+  <div class="d-flex align-items-start justify-content-between gap-3 border-bottom px-3 py-3">
+    <div>
+      <h2 class="h5 mb-1" id="order-support-title">Hỗ trợ đơn hàng</h2>
+      <p class="small text-secondary text-break mb-0">{{ order().orderCode }}</p>
+    </div>
+    <button type="button" class="btn-close" aria-label="Đóng" autofocus
+            [disabled]="saving()" (click)="dialog.close()"></button>
+  </div>
+
+  <div #transcript class="messages p-3 bg-body-tertiary" role="log" aria-label="Tin nhắn">
+    @if (!loaded() && !loadError()) {
+      <p class="text-secondary small">Đang tải tin nhắn…</p>
+    } @else if (!messages().length && !loadError()) {
+      <p class="text-secondary small">{{ cancelled() ? 'Đơn này chưa có tin nhắn.' : 'Bạn có thể gửi câu hỏi về đơn hàng tại đây.' }}</p>
+    }
+    @for (message of messages(); track message.id) {
+      <article class="message rounded-3 border px-3 py-2 mb-2"
+               [class.ms-auto]="message.fromStaff === staff()"
+               [class.bg-primary-subtle]="message.fromStaff === staff()"
+               [class.bg-body]="message.fromStaff !== staff()">
+        <div class="d-flex flex-wrap gap-2 align-items-center small mb-1">
+          <strong>{{ message.fromStaff ? 'Nhân viên hỗ trợ' : (staff() ? 'Khách hàng' : 'Bạn') }}</strong>
+          <time class="text-secondary" [attr.datetime]="message.createdAt">{{ message.createdAt | date:'HH:mm dd/MM/yyyy' }}</time>
+        </div>
+        <p class="mb-0">{{ message.content }}</p>
+      </article>
+    }
+  </div>
+
+  <form (ngSubmit)="send()" class="border-top p-3">
+    @if (loadError()) {
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <p class="small text-danger mb-0" role="alert">{{ loadError() }}</p>
+        <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="loading()" (click)="refresh()">Thử lại</button>
+      </div>
+    }
+    @if (cancelled()) {
+      <p class="small text-secondary mb-0" role="status">Đơn đã hủy. Bạn chỉ có thể xem lại tin nhắn.</p>
+    } @else {
+      <label for="order-support-content" class="form-label mb-1">Tin nhắn</label>
+      <textarea id="order-support-content" name="content" class="form-control" rows="2" maxlength="1000"
+                [disabled]="saving() || !loaded()" [ngModel]="content()" (ngModelChange)="content.set($event)"></textarea>
+      @if (sendError()) {
+        <p class="small text-danger mt-2 mb-0" role="alert">{{ sendError() }}</p>
+      }
+      <div class="d-flex justify-content-end mt-2">
+        <button class="btn btn-primary" type="submit" [disabled]="!canSend()">
+          {{ saving() ? 'Đang gửi…' : 'Gửi tin nhắn' }}
+        </button>
+      </div>
+    }
+  </form>
+</dialog>

@@ -1,0 +1,52 @@
+<app-navbar />
+<section class="container py-4">
+  <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h4 mb-0">Đơn hàng online</h1>
+    <button type="button" class="btn btn-outline-secondary" [disabled]="busy()" (click)="load()">Tải lại</button>
+  </div>
+  @if (error()) {
+    <p class="alert alert-danger" role="alert">{{ error() }}</p>
+  }
+  <div class="table-responsive">
+    <table class="table align-middle">
+      <caption class="visually-hidden">Đơn hàng online của cửa hàng</caption>
+      <thead>
+        <tr><th scope="col">Mã đơn</th><th scope="col">Tổng tiền</th><th scope="col">Trạng thái đơn</th>
+            <th scope="col">Thanh toán</th><th scope="col">Thao tác</th></tr>
+      </thead>
+      <tbody>
+        @for (order of orders(); track order.id) {
+          <tr>
+            <th scope="row">{{ order.orderCode }}<br><small class="text-secondary">{{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</small></th>
+            <td>{{ order.totalAmount | currency:'VND':'symbol':'1.0-0' }}</td>
+            <td>{{ statusLabels[order.status] }}</td>
+            <td>
+              {{ order.paymentMethod === 'COD' ? 'COD' : 'Thanh toán online' }}
+              <strong class="d-block" [class.text-success]="order.paymentStatus === 'PAID'"
+                      [class.text-danger]="order.paymentStatus !== 'PAID'">
+                {{ order.paymentStatus === 'PAID' ? 'Đã thanh toán' : 'Chưa thanh toán' }}
+              </strong>
+            </td>
+            <td>
+              @if (order.status === 'PENDING') {
+                <button type="button" class="btn btn-sm btn-outline-primary" [disabled]="busy()"
+                        (click)="change(order, 'confirm')">Xác nhận đơn</button>
+              } @else if (order.status === 'CONFIRMED') {
+                <div class="d-flex flex-wrap gap-2">
+                  @if (order.paymentMethod === 'COD' && order.paymentStatus !== 'PAID') {
+                    <button type="button" class="btn btn-sm btn-outline-success" [disabled]="busy()"
+                            (click)="change(order, 'collect')">Xác nhận đã thu tiền</button>
+                  }
+                  <button type="button" class="btn btn-sm btn-primary" [disabled]="busy() || order.paymentStatus !== 'PAID'"
+                          (click)="change(order, 'complete')">Hoàn tất đơn</button>
+                </div>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="5" class="text-secondary">{{ busy() ? 'Đang tải đơn hàng…' : 'Chưa có đơn hàng online.' }}</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
