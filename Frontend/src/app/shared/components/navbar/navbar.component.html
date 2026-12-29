@@ -43,11 +43,11 @@
       @if (auth.session(); as session) {
         @switch (session.role) {
           @case ('ROLE_ADMIN') {
-            <a class="store-nav-action" routerLink="/admin/products">
+            <a class="store-nav-action" routerLink="/shop/products">
               <i class="bi bi-box-seam" aria-hidden="true"></i>
               <span class="store-nav-action-label">Sản phẩm</span>
             </a>
-            <a class="store-nav-action" routerLink="/admin/users">
+            <a class="store-nav-action" routerLink="/account/profile">
               <i class="bi bi-people" aria-hidden="true"></i>
               <span class="store-nav-action-label">Tài khoản</span>
             </a>
