@@ -40,7 +40,7 @@ Mỗi dòng có `id`, `productId`, `variantId`, `productName`, `imageUrl`, `size
 
 ## Tạo đơn online
 
-`POST /api/orders` dùng phiên khách hàng. Nội dung JSON có dạng sau.
+`POST /api/orders` tạo đơn COD và dùng phiên khách hàng. Nội dung JSON có dạng sau.
 
 ```json
 {
@@ -61,10 +61,37 @@ Máy chủ lấy giá, kiểm tra tồn kho theo từng biến thể và lưu th
 | `GET /api/orders/me` | `200` với danh sách đơn online của Buyer, mới nhất trước. |
 | `GET /api/orders/{id}` | `200` với thông tin nhận hàng, trạng thái, phương thức thanh toán và các dòng có giá tại thời điểm đặt. |
 | `PATCH /api/orders/{id}/cancel` | Hủy đơn `PENDING` và trả `200` với trạng thái `CANCELLED`. |
-| `POST /api/orders/{id}/payments` | Gửi `{"method":"COD"}` hoặc `{"method":"TRANSFER"}` cho đơn `PENDING`. Trả `200` với `orderId`, `paymentMethod` và `paymentStatus`. |
+| `POST /api/orders/{id}/payments` | Đổi đơn `PENDING` chưa trả tiền sang COD khi chưa bắt đầu giao dịch. Trả `200` với `orderId`, `paymentMethod` và `paymentStatus`. |
 
-Mã `{id}` là UUID trong phản hồi tạo đơn. Nếu đơn thuộc tài khoản khác, API trả `404`. Hủy hoặc đổi phương thức của đơn đã rời `PENDING` trả `409`. COD trả trạng thái thanh toán `PENDING`, chuyển khoản trả `SIMULATED` và đơn đã hủy có trạng thái thanh toán `CANCELLED`. Thanh toán chỉ nhận tên phương thức.
+Đơn mới bắt đầu ở `UNPAID`. Backend ghi `PAID` khi xác minh giao dịch SePay hoặc khi Seller xác nhận đã thu tiền COD.
 
-Đơn `PENDING` chưa giữ hoặc trừ tồn kho. Phần Seller cần kiểm tra lại tồn kho và thực hiện việc trừ tồn cùng với chuyển trạng thái sang `CONFIRMED` trong một giao dịch. Hai thao tác nên thành công hoặc thất bại cùng nhau để xác nhận lại không trừ kho hai lần. Hủy đơn đang chờ không cần hoàn kho.
+Đặt đơn thành công trừ tồn theo từng biến thể ngay khi đơn ở trạng thái `PENDING`. Việc trừ tồn, lưu đơn và dọn các dòng giỏ đã đặt diễn ra trong cùng một giao dịch. Hủy đơn đang chờ hoàn lại số lượng đã trừ. Đơn cũ chưa trừ tồn sẽ không cộng tồn khi hủy.
 
-Dùng [database/sport_store.sql](../database/sport_store.sql) khi tạo cơ sở dữ liệu mới. Backend đọc và ghi theo schema UUID của XAMPP, dùng bảng `products` cho danh mục và `inventory` cho số lượng tồn. Đơn Buyer dùng chung bảng `orders` và `order_items` với `channel = ONLINE`.
+Dùng [database/sport_store.sql](../database/sport_store.sql) khi tạo cơ sở dữ liệu mới. Backend đọc và ghi theo schema UUID của XAMPP, dùng bảng `products` cho danh mục và `inventory` cho số lượng tồn. Đơn Buyer dùng chung bảng `orders` và `order_items` với `channel = ONLINE`. Với database đã có, áp dụng [migration theo dõi trừ tồn khi đặt đơn](../database/migrations/add_checkout_stock_tracking.sql).
+
+## Thanh toán SePay Sandbox
+
+Với database đã có, chạy [migration SePay](../database/migrations/add_sepay_payments.sql) và [migration phiên thanh toán](../database/migrations/add_sepay_checkout_sessions.sql) trên schema `sport_store`. [Migration dọn cột thanh toán cũ](../database/migrations/remove_retired_order_payment_columns.sql) xóa các cột MoMo và VNPAY khi chúng không chứa dữ liệu.
+
+Truy cập [Cổng thanh toán SePay](https://my.sepay.vn/pg/payment-methods), chọn **Bắt đầu ngay**, rồi chọn **Bắt đầu với Sandbox** và **Bắt đầu hướng dẫn tích hợp**. Sao chép **Merchant ID** và **Secret Key** Sandbox khi màn hình thông tin tích hợp hiện ra. Secret Key của đơn vị chỉ hiển thị khi được tạo. [Hướng dẫn Sandbox của SePay](https://developer.sepay.vn/vi/cong-thanh-toan/sandbox).
+
+Trong **Cổng thanh toán → Cấu hình → IPN** ở Test mode, chọn Auth Type **Secret Key**, tự đặt một khóa IPN riêng và nhập URL công khai `https://TEN-MIEN-TUNNEL/api/payments/sepay/ipn`. Đường dẫn `/api/payments/sepay/return` trên cùng tên miền nhận trình duyệt quay về sau khi thanh toán. [Cấu hình IPN của SePay](https://developer.sepay.vn/vi/cong-thanh-toan/IPN).
+
+```cmd
+cd /d D:\sports-shop-sales-management\Backend
+set /p "SEPAY_MERCHANT_ID=Nhap Merchant ID Sandbox: "
+set /p "SEPAY_SECRET_KEY=Nhap Secret Key Sandbox: "
+set /p "SEPAY_IPN_SECRET=Nhap Secret Key IPN: "
+set "SEPAY_RETURN_URL=https://TEN-MIEN-TUNNEL/api/payments/sepay/return"
+mvn spring-boot:run
+```
+
+Để dùng lại cấu hình khi mở CMD mới, lưu bốn biến trên theo dạng `TÊN_BIẾN=giá_trị` vào `Backend/.env.sepay`. Spring đọc file này khi chạy từ thư mục `Backend` và Git đã bỏ qua file theo mẫu `.env.*`. Đặt `SEPAY_SHOP_ORDERS_URL` nếu frontend chạy ở địa chỉ khác mặc định `http://localhost:4200/account/orders`.
+
+Để backend tự mở tunnel khi chạy `mvn spring-boot:run`, thêm `SEPAY_NGROK_ENABLED=true` vào `Backend/.env.sepay`. Máy cần có ngrok trong PATH, đã cài authtoken và có quyền dùng tên miền trong `SEPAY_RETURN_URL`. Backend tái sử dụng tunnel đang chạy cùng địa chỉ nếu có, và dừng phiên ngrok do backend tự mở khi thoát. [Chính sách tunnel](../Backend/config/ngrok-sepay.yml) công khai hai đường dẫn IPN và quay về. [Tài liệu ngrok](https://ngrok.com/docs/gateway/traffic-policy/getting-started/agent-endpoints).
+
+- Từ giỏ hàng, chọn **VietQR** hoặc **VietQRPay (NAPAS)**. `POST /api/payments/sepay/checkouts` nhận thông tin `order` và mã `paymentMethod`, lưu phiên đối chiếu cùng giá đã chốt rồi trả form đã ký. Phiên này chưa tạo đơn, chưa trừ tồn và chưa xóa giỏ.
+- Sau khi SePay xác nhận đã thanh toán, backend tạo một đơn `PENDING / PAID`, trừ tồn nếu đủ hàng và xóa số lượng đã mua khỏi giỏ. Nếu hàng vừa hết, Seller cần bổ sung tồn trước khi xác nhận đơn đã thanh toán.
+- Khi khách quay về từ SePay, trang giỏ gọi `POST /api/payments/sepay/checkouts/{invoice}/check`. Nếu đã thanh toán, khách được đưa đến đơn vừa tạo. Các đơn online đã có trước đó vẫn có thể thanh toán từ **Đơn hàng của tôi**.
+- Backend đối chiếu hóa đơn và số tiền từ IPN có Secret Key hợp lệ hoặc API tra cứu của SePay. URL quay về dùng để mở lại trang đơn hàng.
+- Đơn COD bắt đầu ở `UNPAID`. Seller xác nhận đã thu tiền rồi mới hoàn tất.
