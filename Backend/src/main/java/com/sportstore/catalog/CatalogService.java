@@ -8,10 +8,14 @@ import java.util.Map;
 import java.util.Set;
 
 import com.sportstore.config.ApiException;
+import com.sportstore.common.PageResponse;
 import com.sportstore.inventory.Inventory;
 import com.sportstore.inventory.InventoryRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,6 +64,50 @@ public class CatalogService {
                 .toList();
         matched.forEach(this::enrichProductStocks);
         return matched;
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<SportProductResponse> searchSellerCatalog(String query, String name, String sport, String sku, String size,
+                                                                  BigDecimal minPrice, BigDecimal maxPrice,
+                                                                  Pageable pageable) {
+        if ((minPrice != null && minPrice.signum() < 0) || (maxPrice != null && maxPrice.signum() < 0)
+                || (minPrice != null && maxPrice != null && minPrice.compareTo(maxPrice) > 0)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Khoảng giá không hợp lệ.");
+        }
+        Page<Long> ids = products.searchSellerProductIds(clean(query), clean(name), clean(sport), clean(sku), clean(size),
+                minPrice, maxPrice, pageable);
+        if (ids.isEmpty()) {
+            return new PageResponse<>(List.of(), ids.getNumber(), ids.getSize(),
+                    ids.getTotalElements(), ids.getTotalPages());
+        }
+
+        Map<Long, SportProduct> productsById = new HashMap<>();
+        products.findAllByIdIn(ids.getContent()).forEach(product -> productsById.put(product.getId(), product));
+        List<SportProduct> pageProducts = ids.getContent().stream()
+                .map(productsById::get)
+                .filter(java.util.Objects::nonNull)
+                .toList();
+        List<Long> variantIds = pageProducts.stream()
+                .flatMap(product -> product.getVariants().stream())
+                .map(ProductVariant::getId)
+                .filter(java.util.Objects::nonNull)
+                .toList();
+        Map<Long, Integer> stocks = new HashMap<>();
+        if (!variantIds.isEmpty()) {
+            inventory.findByVariant_IdIn(variantIds)
+                    .forEach(record -> stocks.put(record.getVariantId(), record.getQuantity()));
+        }
+        pageProducts.forEach(product -> product.getVariants().forEach(variant ->
+                variant.setStock(stocks.getOrDefault(variant.getId(), 0))));
+
+        Map<Long, SportProduct> ordered = new HashMap<>();
+        pageProducts.forEach(product -> ordered.put(product.getId(), product));
+        Page<SportProductResponse> response = new PageImpl<>(ids.getContent().stream()
+                .map(ordered::get)
+                .filter(java.util.Objects::nonNull)
+                .map(SportProductResponse::from)
+                .toList(), pageable, ids.getTotalElements());
+        return PageResponse.from(response);
     }
 
     @Transactional(readOnly = true)

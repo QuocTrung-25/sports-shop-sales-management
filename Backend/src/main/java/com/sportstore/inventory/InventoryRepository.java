@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 
 public interface InventoryRepository extends JpaRepository<Inventory, Long> {
     Optional<Inventory> findByVariant_Id(Long variantId);
+    List<Inventory> findByVariant_IdIn(java.util.Collection<Long> variantIds);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT i FROM Inventory i WHERE i.variant.id = :variantId")
