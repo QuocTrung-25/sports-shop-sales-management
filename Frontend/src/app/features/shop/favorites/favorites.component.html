@@ -1,0 +1,57 @@
+<app-navbar />
+
+<main class="container py-4" aria-labelledby="favorites-title">
+  <h1 id="favorites-title" class="h2 mb-4">Sản phẩm yêu thích</h1>
+
+  @if (favorites.error()) {
+    <div class="alert alert-danger d-flex flex-wrap gap-2 align-items-center justify-content-between" role="alert">
+      <span>{{ favorites.error() }}</span>
+      <button class="btn btn-sm btn-outline-danger" type="button" (click)="favorites.refresh()">Tải lại danh sách</button>
+    </div>
+  }
+
+  @if (!favorites.ready() && !favorites.error()) {
+    <p role="status">Đang tải sản phẩm yêu thích…</p>
+  } @else if (favorites.ready() && !favorites.items().length) {
+    <div class="card card-body py-5 text-center">
+      <p>Bạn chưa lưu sản phẩm yêu thích nào.</p>
+      <a class="btn btn-primary align-self-center" routerLink="/shop/products">Xem danh mục</a>
+    </div>
+  }
+
+  @if (favorites.items().length) {
+    <ul class="list-unstyled d-grid gap-3">
+      @for (item of favorites.items(); track item.id) {
+        <li class="card card-body">
+          <div class="d-flex flex-wrap align-items-center gap-3">
+            <div class="rounded bg-body-tertiary flex-shrink-0 overflow-hidden d-grid" style="width: 5rem; height: 5rem">
+              @if (item.imageUrl) {
+                <img class="w-100 h-100 object-fit-contain" [src]="item.imageUrl" alt="" loading="lazy">
+              } @else {
+                <i class="bi bi-image m-auto text-secondary" aria-hidden="true"></i>
+              }
+            </div>
+            <div class="flex-grow-1 text-break">
+              <span class="small text-secondary">{{ item.brand }}</span>
+              <h2 class="h6 mb-1">{{ item.name }}</h2>
+              @if (item.active) {
+                <span class="text-primary fw-semibold">{{ item.basePrice | currency:'VND':'symbol':'1.0-2' }}</span>
+              } @else {
+                <span class="text-secondary">Ngừng kinh doanh</span>
+              }
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              @if (item.active) {
+                <a class="btn btn-sm btn-outline-primary" [routerLink]="['/shop/product', item.id]">Xem chi tiết</a>
+              }
+              <button class="btn btn-sm btn-outline-danger" type="button" [disabled]="favorites.busy()"
+                      [attr.aria-label]="'Bỏ yêu thích ' + item.name" (click)="favorites.setFavorite(item.id, false)">
+                Bỏ yêu thích
+              </button>
+            </div>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</main>

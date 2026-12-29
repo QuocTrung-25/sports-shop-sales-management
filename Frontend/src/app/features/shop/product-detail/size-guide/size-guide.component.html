@@ -1,0 +1,36 @@
+<button type="button" class="btn btn-link btn-sm p-0 d-inline-flex align-items-center gap-1"
+        aria-haspopup="dialog" (click)="sizeGuide.showModal()">
+  <i class="bi bi-rulers" aria-hidden="true"></i>Giúp bạn chọn size
+</button>
+
+<dialog #sizeGuide class="border-0 rounded-3 shadow p-0" aria-labelledby="product-size-guide-title">
+  <h2 id="product-size-guide-title" class="h5 mb-0 px-3 px-sm-4 py-3 border-bottom">
+    {{ guide().title }}
+  </h2>
+  <div class="p-3 p-sm-4">
+    <table class="table table-striped align-middle text-center mb-0">
+      <caption class="visually-hidden">{{ guide().caption }}</caption>
+      <thead>
+        <tr>
+          <th scope="col">Size</th>
+          @for (measurement of guide().measurements; track measurement) {
+            <th scope="col">{{ measurement }}</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of guide().rows; track row.size) {
+          <tr>
+            <th scope="row">{{ row.size }}</th>
+            @for (measurement of row.measurements; track $index) {
+              <td>{{ measurement }}</td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <form method="dialog" class="border-top px-3 px-sm-4 py-3 text-end">
+    <button type="submit" class="btn btn-primary" autofocus>Đóng</button>
+  </form>
+</dialog>
