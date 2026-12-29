@@ -206,6 +206,7 @@ public class OrderService {
         order.setRecipientName(customer != null ? customer.getFullName() : "Khách lẻ");
         order.setRecipientPhone(customer != null ? customer.getPhone() : "");
         order.setPaymentMethod(paymentMethod);
+        order.markPaid();
         order.setStatus(OrderStatus.COMPLETED);
         order.setSubtotalAmount(subtotal);
         order.setDiscountAmount(discount);

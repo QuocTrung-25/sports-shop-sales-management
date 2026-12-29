@@ -54,6 +54,9 @@ public class StoreOrder {
     @Column(name = "payment_method", nullable = false, length = 20)
     private PaymentMethod paymentMethod;
 
+    @Column(name = "payment_status", nullable = false, length = 16)
+    private String paymentStatus = "UNPAID";
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private OrderStatus status = OrderStatus.PENDING;
@@ -114,5 +117,14 @@ public class StoreOrder {
     public void addItem(StoreOrderItem item) {
         items.add(item);
         item.setOrder(this);
+    }
+
+    public String paymentStatus() { return paymentStatus; }
+
+    boolean paid() { return "PAID".equals(paymentStatus); }
+
+    void markPaid() {
+        paymentStatus = "PAID";
+        updatedAt = LocalDateTime.now();
     }
 }
