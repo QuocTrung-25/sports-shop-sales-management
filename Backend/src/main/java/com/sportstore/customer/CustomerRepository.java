@@ -14,6 +14,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface CustomerRepository extends JpaRepository<Customer, Long> {
+    Optional<Customer> findByUserId(Long userId);
+
     List<Customer> findByFullNameContainingIgnoreCaseOrPhoneContaining(String name, String phone);
     boolean existsByPhone(String phone);
 
