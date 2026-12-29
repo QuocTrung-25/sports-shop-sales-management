@@ -1,1 +1,40 @@
-<!-- TODO: Bổ sung giao diện footer. -->
+<footer class="store-footer bg-dark">
+  <div class="container">
+    <div class="row gy-4 gx-lg-5">
+      <section class="col-12 col-lg-5">
+        <h2 class="footer-brand mb-3"><a routerLink="/shop">SPORT STORE</a></h2>
+        <p class="footer-description mb-0">Quần áo, bóng và dụng cụ tập luyện. Tìm sản phẩm theo môn thể thao, thương hiệu và kích cỡ.</p>
+      </section>
+      <nav class="col-12 col-sm-5 col-lg-3" aria-labelledby="footer-links-title">
+        <h2 id="footer-links-title" class="footer-title mb-3">Liên kết nhanh</h2>
+        <ul class="list-unstyled d-grid gap-2 mb-0">
+          <li><a routerLink="/shop">Trang chủ</a></li>
+          <li><a routerLink="/shop/products">Danh mục sản phẩm</a></li>
+          <li><a routerLink="/about">Giới thiệu</a></li>
+          <li><a routerLink="/contact">Liên hệ</a></li>
+        </ul>
+      </nav>
+      <section class="col-12 col-sm-7 col-lg-4" aria-labelledby="footer-contact-title">
+        <h2 id="footer-contact-title" class="footer-title mb-3">Thông tin liên hệ</h2>
+        @if (contact.phone || contact.email || contact.address) {
+          <dl class="mb-0">
+            @if (contact.phone) {
+              <dt>Điện thoại</dt>
+              <dd>{{ contact.phone }}</dd>
+            }
+            @if (contact.email) {
+              <dt>Email</dt>
+              <dd class="text-break">{{ contact.email }}</dd>
+            }
+            @if (contact.address) {
+              <dt>Địa chỉ</dt>
+              <dd>{{ contact.address }}</dd>
+            }
+          </dl>
+        } @else {
+          <p class="mb-0">Thông tin liên hệ đang được cập nhật.</p>
+        }
+      </section>
+    </div>
+  </div>
+</footer>

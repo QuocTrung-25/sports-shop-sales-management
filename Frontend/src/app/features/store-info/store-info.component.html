@@ -1,18 +1,18 @@
 <app-navbar />
-<main class="container py-4">
-  <div class="card mx-auto" style="max-width: 680px">
-    <div class="card-body p-4">
-      @if (isContact) {
+@if (isContact) {
+  <main class="container py-4">
+    <div class="card mx-auto" style="max-width: 680px">
+      <div class="card-body p-4">
         <h1 class="h3 mb-4">Liên hệ</h1>
         @if (contact.email || contact.phone || contact.address) {
           <dl class="row mb-0">
             @if (contact.phone) {
               <dt class="col-sm-4">Điện thoại</dt>
-              <dd class="col-sm-8"><a [href]="'tel:' + phoneNumber">{{ contact.phone }}</a></dd>
+              <dd class="col-sm-8">{{ contact.phone }}</dd>
             }
             @if (contact.email) {
               <dt class="col-sm-4">Email</dt>
-              <dd class="col-sm-8 text-break"><a [href]="'mailto:' + contact.email">{{ contact.email }}</a></dd>
+              <dd class="col-sm-8 text-break">{{ contact.email }}</dd>
             }
             @if (contact.address) {
               <dt class="col-sm-4">Địa chỉ</dt>
@@ -22,12 +22,104 @@
         } @else {
           <p class="text-body-secondary mb-0">Thông tin liên hệ của cửa hàng đang được cập nhật.</p>
         }
-      } @else {
-        <h1 class="h3 mb-3">Giới thiệu SPORT STORE</h1>
-        <p>SPORT STORE là cửa hàng trực tuyến dành cho quần áo, bóng và dụng cụ tập luyện thể thao.</p>
-        <p>Bạn có thể tìm theo môn thể thao, thương hiệu và kích cỡ, xem tình trạng còn hàng rồi đặt mua trực tuyến.</p>
-        <a class="btn btn-primary" routerLink="/shop/products">Xem danh mục</a>
-      }
+      </div>
     </div>
-  </div>
-</main>
+  </main>
+} @else {
+  <main class="container about-page">
+    <section class="about-hero" aria-labelledby="about-title">
+      <div class="about-intro">
+        <h1 id="about-title">Giới thiệu <span>Sport Store</span></h1>
+        <p>Cửa hàng thể thao trực tuyến với trang phục, giày và dụng cụ cho những buổi tập và thi đấu của bạn.</p>
+        <a class="btn btn-light about-catalog-link" routerLink="/shop/products">
+          Xem danh mục <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+        </a>
+      </div>
+      <img class="about-photo" src="assets/store/sport-gear.webp" width="1280" height="960"
+        alt="Giày, bóng, vợt cầu lông và áo thể thao trên sân tập" />
+    </section>
+
+    <section class="about-catalog" aria-labelledby="about-catalog-title">
+      <h2 id="about-catalog-title">Bạn có thể tìm gì tại Sport Store?</h2>
+      <p>Tìm theo môn thể thao, thương hiệu hoặc kích cỡ và kiểm tra tồn kho trước khi đặt hàng.</p>
+      <ul class="about-categories list-unstyled mb-0">
+        <li>
+          <i class="bi bi-person-standing" aria-hidden="true"></i>
+          <h3>Trang phục</h3>
+          <p>Áo đấu và bộ đồ thể thao, có bảng hướng dẫn chọn size theo chiều cao và cân nặng.</p>
+        </li>
+        <li>
+          <i class="bi bi-rulers" aria-hidden="true"></i>
+          <h3>Giày thể thao</h3>
+          <p>Giày đá bóng sân cỏ nhân tạo, có hướng dẫn chọn size theo số đo bàn chân.</p>
+        </li>
+        <li>
+          <i class="bi bi-dribbble" aria-hidden="true"></i>
+          <h3>Bóng và dụng cụ</h3>
+          <p>Bóng, vợt và phụ kiện cho các buổi tập theo môn thể thao bạn chơi.</p>
+        </li>
+      </ul>
+    </section>
+
+    <section class="about-values" aria-labelledby="about-values-title">
+      <h2 id="about-values-title">Giá trị cốt lõi</h2>
+      <p class="about-values-intro">Những nguyên tắc Sport Store đặt ra khi phục vụ người chơi thể thao.</p>
+      <ul class="about-values-list list-unstyled mb-0">
+        <li>
+          <i class="bi bi-heart" aria-hidden="true"></i>
+          <h3>Hiểu nhu cầu tập luyện</h3>
+          <p>Giúp bạn tìm trang phục, giày và dụng cụ phù hợp với môn thể thao mình chơi.</p>
+        </li>
+        <li>
+          <i class="bi bi-info-circle" aria-hidden="true"></i>
+          <h3>Thông tin minh bạch</h3>
+          <p>Hiển thị rõ giá, kích cỡ và tình trạng còn hàng để bạn dễ cân nhắc trước khi mua.</p>
+        </li>
+        <li>
+          <i class="bi bi-headset" aria-hidden="true"></i>
+          <h3>Tận tâm hỗ trợ</h3>
+          <p>Bạn có thể theo dõi trạng thái và nhắn tin với cửa hàng ngay từ đơn hàng của mình.</p>
+        </li>
+        <li>
+          <i class="bi bi-star" aria-hidden="true"></i>
+          <h3>Lắng nghe người mua</h3>
+          <p>Đón nhận đánh giá sau khi giao hàng để người mua khác có thêm thông tin khi lựa chọn.</p>
+        </li>
+      </ul>
+    </section>
+
+    @if (contact.address) {
+      <section class="about-location" aria-labelledby="about-location-title">
+        <h2 id="about-location-title">Địa chỉ và bản đồ</h2>
+        @if (mapEmbedUrl) {
+          <iframe class="about-map" [src]="mapEmbedUrl" title="Bản đồ địa chỉ Sport Store"
+                  loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+        }
+
+        <dl class="row gy-3 mb-0">
+          <div class="col-12 col-md-6">
+            <dt>Địa chỉ</dt>
+            <dd class="mb-0">
+              <span class="d-block">{{ contact.address }}</span>
+              <a class="link-dark fw-semibold d-inline-block mt-2" [href]="mapsUrl" target="_blank" rel="noopener">
+                Mở Google Maps <i class="bi bi-box-arrow-up-right ms-1" aria-hidden="true"></i>
+              </a>
+            </dd>
+          </div>
+          @if (contact.phone) {
+            <div class="col-12 col-sm-6 col-md">
+              <dt>Điện thoại</dt>
+              <dd class="mb-0">{{ contact.phone }}</dd>
+            </div>
+          }
+          @if (contact.email) {
+            <div class="col-12 col-sm-6 col-md">
+              <dt>Email</dt>
+              <dd class="mb-0 text-break">{{ contact.email }}</dd>
+            </div>
+          }
+        </dl>
+      </section>
+    }
+  </main>
+}

@@ -1,0 +1,45 @@
+.store-footer {
+  padding-block: clamp(2rem, 6vw, 4rem);
+  color: #fff;
+}
+
+.footer-brand {
+  font-size: 1.375rem;
+  font-weight: 750;
+}
+
+.footer-title {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.footer-description {
+  max-width: 36ch;
+  line-height: 1.65;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.22em;
+
+  &:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+  }
+}
+
+.footer-brand a {
+  text-decoration: none;
+}
+
+dt {
+  font-weight: 600;
+}
+
+dd:last-child {
+  margin-bottom: 0;
+}
