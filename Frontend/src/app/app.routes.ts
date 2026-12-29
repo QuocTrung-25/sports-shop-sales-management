@@ -43,7 +43,8 @@ export const routes: Routes = [
       { path: 'products', component: SellerProductsComponent },
       { path: 'customers', component: CustomersComponent },
       { path: 'pos', component: CartCheckoutComponent },
-      { path: 'orders', component: OrderHistoryComponent }
+      { path: 'orders', component: OrderHistoryComponent },
+      { path: 'order-support', loadComponent: () => import('./features/seller/order-support/seller-support.component').then(m => m.SellerSupportComponent) }
     ]
   },
   { path: '**', redirectTo: 'shop' }
