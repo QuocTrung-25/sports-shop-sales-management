@@ -122,39 +122,6 @@
       </div>
     </section>
 
-    <section class="card shadow-sm dashboard-pending-card" aria-labelledby="pending-orders-heading">
-      <div class="card-header dashboard-card-heading">
-        <h2 id="pending-orders-heading" class="h6 mb-0">Đơn hàng cần xử lý</h2>
-        <a routerLink="/admin/orders" class="dashboard-text-link">Xem tất cả →</a>
-      </div>
-      @if (summaryLoading()) {
-        <p class="text-secondary p-3 mb-0" role="status">Đang tải đơn hàng...</p>
-      } @else {
-        @if (summary(); as data) {
-          @if (data.pendingOrders.length > 0) {
-            <ul class="list-group list-group-flush">
-              @for (order of data.pendingOrders; track order.id) {
-                <li class="list-group-item dashboard-pending-order">
-                  <div class="min-w-0">
-                    <strong class="d-block text-truncate" [title]="order.orderCode">{{ order.orderCode }}</strong>
-                    <small class="text-secondary d-block text-truncate" [title]="order.customerName">{{ order.customerName }}</small>
-                    <span class="small fw-semibold">{{ order.totalAmount | currency:'VND':'symbol':'1.0-0' }}</span>
-                  </div>
-                  <span class="badge text-bg-warning">PENDING</span>
-                </li>
-              }
-            </ul>
-          } @else {
-            <div class="dashboard-empty-state">Không có đơn ONLINE chờ xử lý.</div>
-          }
-        } @else {
-          <div class="dashboard-empty-state">Không thể tải danh sách đơn hàng.</div>
-        }
-      }
-    </section>
-  </div>
-
-  <div class="dashboard-bottom-grid">
     <section class="card shadow-sm dashboard-low-stock-card" aria-labelledby="dashboard-low-stock-heading">
       <div class="card-header dashboard-card-heading">
         <h2 id="dashboard-low-stock-heading" class="h6 mb-0">Cảnh báo sắp hết hàng</h2>
@@ -183,31 +150,31 @@
         <div class="dashboard-empty-state">Không có biến thể nào dưới ngưỡng tồn tối thiểu.</div>
       }
     </section>
-
-    <section class="card shadow-sm dashboard-shortcuts-card" aria-labelledby="quick-access-heading">
-      <div class="card-header"><h2 id="quick-access-heading" class="h6 mb-0">Truy cập nhanh</h2></div>
-      <div class="dashboard-quick-grid">
-        <a class="admin-shortcut-card" routerLink="/admin/products">
-          <span class="admin-shortcut-icon"><i class="bi bi-box-seam"></i></span>
-          <strong>Sản phẩm</strong><i class="bi bi-arrow-up-right ms-auto"></i>
-        </a>
-        <a class="admin-shortcut-card" routerLink="/admin/inventory">
-          <span class="admin-shortcut-icon"><i class="bi bi-house-door"></i></span>
-          <strong>Tồn kho</strong><i class="bi bi-arrow-up-right ms-auto"></i>
-        </a>
-        <a class="admin-shortcut-card" routerLink="/admin/imports">
-          <span class="admin-shortcut-icon"><i class="bi bi-download"></i></span>
-          <strong>Nhập kho</strong><i class="bi bi-arrow-up-right ms-auto"></i>
-        </a>
-        <a class="admin-shortcut-card" routerLink="/admin/users">
-          <span class="admin-shortcut-icon"><i class="bi bi-people"></i></span>
-          <strong>Nhân viên</strong><i class="bi bi-arrow-up-right ms-auto"></i>
-        </a>
-        <a class="admin-shortcut-card" routerLink="/admin/reports">
-          <span class="admin-shortcut-icon"><i class="bi bi-graph-up"></i></span>
-          <strong>Báo cáo</strong><i class="bi bi-arrow-up-right ms-auto"></i>
-        </a>
-      </div>
-    </section>
   </div>
+
+  <section class="card shadow-sm dashboard-shortcuts-card" aria-labelledby="quick-access-heading">
+    <div class="card-header"><h2 id="quick-access-heading" class="h6 mb-0">Truy cập nhanh</h2></div>
+    <div class="dashboard-quick-grid">
+      <a class="admin-shortcut-card" routerLink="/admin/products">
+        <span class="admin-shortcut-icon"><i class="bi bi-box-seam"></i></span>
+        <strong>Sản phẩm</strong><i class="bi bi-arrow-up-right ms-auto"></i>
+      </a>
+      <a class="admin-shortcut-card" routerLink="/admin/inventory">
+        <span class="admin-shortcut-icon"><i class="bi bi-house-door"></i></span>
+        <strong>Tồn kho</strong><i class="bi bi-arrow-up-right ms-auto"></i>
+      </a>
+      <a class="admin-shortcut-card" routerLink="/admin/imports">
+        <span class="admin-shortcut-icon"><i class="bi bi-download"></i></span>
+        <strong>Nhập kho</strong><i class="bi bi-arrow-up-right ms-auto"></i>
+      </a>
+      <a class="admin-shortcut-card" routerLink="/admin/users">
+        <span class="admin-shortcut-icon"><i class="bi bi-people"></i></span>
+        <strong>Nhân viên</strong><i class="bi bi-arrow-up-right ms-auto"></i>
+      </a>
+      <a class="admin-shortcut-card" routerLink="/admin/reports">
+        <span class="admin-shortcut-icon"><i class="bi bi-graph-up"></i></span>
+        <strong>Báo cáo</strong><i class="bi bi-arrow-up-right ms-auto"></i>
+      </a>
+    </div>
+  </section>
 </section>

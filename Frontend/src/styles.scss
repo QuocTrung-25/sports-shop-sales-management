@@ -1086,20 +1086,12 @@ hr {
 
 .dashboard-middle-grid {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: 20px;
   align-items: stretch;
 }
 
-.dashboard-bottom-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-  align-items: start;
-}
-
 .dashboard-chart-card,
-.dashboard-pending-card,
 .dashboard-low-stock-card,
 .dashboard-shortcuts-card {
   min-width: 0;
@@ -1165,20 +1157,6 @@ hr {
   font-size: 11px;
 }
 
-.dashboard-text-link {
-  color: #334155;
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.dashboard-text-link:hover {
-  color: #52761a;
-  text-decoration: underline;
-}
-
-.dashboard-pending-order,
 .dashboard-low-stock-item {
   display: flex;
   align-items: center;
@@ -1187,14 +1165,8 @@ hr {
   padding: 0.7rem 0.85rem;
 }
 
-.dashboard-pending-order > div,
 .dashboard-low-stock-item > div {
   min-width: 0;
-}
-
-.dashboard-pending-order strong,
-.dashboard-pending-order small {
-  max-width: 100%;
 }
 
 .dashboard-low-stock-item .dashboard-truncate {
@@ -1226,7 +1198,7 @@ hr {
 
 .dashboard-quick-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.6rem;
   padding: 0.85rem;
 }
@@ -1257,8 +1229,7 @@ hr {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .dashboard-middle-grid,
-  .dashboard-bottom-grid {
+  .dashboard-middle-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
