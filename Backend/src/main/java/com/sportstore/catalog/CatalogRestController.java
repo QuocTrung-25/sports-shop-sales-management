@@ -91,6 +91,16 @@ public class CatalogRestController {
         return brand == null ? "" : brand.strip().toLowerCase(Locale.ROOT);
     }
 
+    @GetMapping("/best-sellers")
+    public List<SportProduct> getBestSellers() {
+        return products.findBestSellers();
+    }
+
+    @GetMapping("/new-arrivals")
+    public List<SportProduct> getNewArrivals() {
+        return products.findNewArrivals();
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<SportProduct> getProduct(@PathVariable String id) {
         return products.findById(id)
