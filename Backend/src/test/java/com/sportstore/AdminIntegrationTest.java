@@ -19,6 +19,8 @@ import com.sportstore.catalog.SportCatalog;
 import com.sportstore.catalog.SportCatalogItem;
 import com.sportstore.catalog.SportRepository;
 import com.sportstore.catalog.SportProduct;
+import com.sportstore.customer.Customer;
+import com.sportstore.customer.CustomerRepository;
 import com.sportstore.config.ApiException;
 import com.sportstore.inventory.InventoryImportService;
 import com.sportstore.inventory.InventoryService;
@@ -84,8 +86,12 @@ class AdminIntegrationTest {
     @Autowired
     private OrderRepository orderRepository;
 
+    @Autowired
+    private CustomerRepository customerRepository;
+
     private String adminToken;
     private String sellerToken;
+    private String secondSellerToken;
     private String customerToken;
 
     @BeforeEach
@@ -94,11 +100,13 @@ class AdminIntegrationTest {
         ensureSport("Gym");
         ensureTestUser("admin", "ROLE_ADMIN", "admin@integration.test", "Test Admin");
         ensureTestUser("seller", "ROLE_SELLER", "seller@integration.test", "Test Seller");
+        ensureTestUser("seller2", "ROLE_SELLER", "seller2@integration.test", "Test Seller Two");
         ensureTestUser("buyer", "ROLE_CUSTOMER", "buyer@integration.test", "Test Buyer");
         ensureBaseProduct();
         if (adminToken == null) {
             adminToken = loginAndGetToken("admin", "123456");
             sellerToken = loginAndGetToken("seller", "123456");
+            secondSellerToken = loginAndGetToken("seller2", "123456");
             customerToken = loginAndGetToken("buyer", "123456");
         }
     }
@@ -184,6 +192,15 @@ class AdminIntegrationTest {
         item.setUnitPrice(BigDecimal.valueOf(1000));
         order.addItem(item);
         return orderRepository.saveAndFlush(order);
+    }
+
+    private Customer createTestCustomer(String name) {
+        Customer customer = new Customer();
+        customer.setFullName(name);
+        customer.setPhone("09" + Math.abs(System.nanoTime() % 1_000_000_000L));
+        customer.setTier("STANDARD");
+        customer.setTotalSpent(BigDecimal.ZERO);
+        return customerRepository.saveAndFlush(customer);
     }
 
     @Test
@@ -448,10 +465,12 @@ class AdminIntegrationTest {
                 .andExpect(jsonPath("$.id").value(orderId));
 
         assertThat(inventoryService.getStock(variant.getId())).isEqualTo(initialStock - 2);
-        mockMvc.perform(get("/api/orders").param("channel", "POS").param("status", "COMPLETED")
+        mockMvc.perform(get("/api/seller/orders").param("channel", "POS").param("status", "COMPLETED")
                         .header("Authorization", "Bearer " + sellerToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.id == " + orderId + ")]").isNotEmpty());
+                .andExpect(jsonPath("$.content[?(@.id == " + orderId + ")]").isNotEmpty())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(10));
     }
 
     @Test
@@ -497,10 +516,13 @@ class AdminIntegrationTest {
         StoreOrder order = createPendingOnlineOrder(variant, 2);
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
-        Callable<Integer> confirm = () -> mockMvc.perform(post("/api/orders/" + order.getId() + "/confirm")
+        Callable<Integer> confirmSellerA = () -> mockMvc.perform(post("/api/orders/" + order.getId() + "/confirm")
                         .header("Authorization", "Bearer " + sellerToken))
                 .andReturn().getResponse().getStatus();
-        List<Future<Integer>> results = pool.invokeAll(List.of(confirm, confirm));
+        Callable<Integer> confirmSellerB = () -> mockMvc.perform(post("/api/orders/" + order.getId() + "/confirm")
+                        .header("Authorization", "Bearer " + secondSellerToken))
+                .andReturn().getResponse().getStatus();
+        List<Future<Integer>> results = pool.invokeAll(List.of(confirmSellerA, confirmSellerB));
         pool.shutdown();
 
         List<Integer> statuses = List.of(results.get(0).get(), results.get(1).get());
@@ -529,6 +551,101 @@ class AdminIntegrationTest {
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/api/customers").header("Authorization", "Bearer " + customerToken))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void sellerOrderListAndActionsAreRestrictedToUnassignedOrOwnedOrders() throws Exception {
+        ProductVariant variant = variantRepository.findBySku("FIXTURE-RUN-40").orElseThrow();
+        Long sellerBId = userRepository.findByUsername("seller2").orElseThrow().getId();
+
+        StoreOrder pendingForSellerB = createPendingOnlineOrder(variant, 1);
+        pendingForSellerB.setSellerId(sellerBId);
+        orderRepository.saveAndFlush(pendingForSellerB);
+
+        StoreOrder unassignedPending = createPendingOnlineOrder(variant, 1);
+        mockMvc.perform(get("/api/seller/orders").param("channel", "ONLINE").param("status", "PENDING")
+                        .param("page", "0").param("size", "1")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(1))
+                .andExpect(jsonPath("$.totalElements").isNumber())
+                .andExpect(jsonPath("$.totalPages").isNumber())
+                .andExpect(jsonPath("$.content[?(@.id == " + pendingForSellerB.getId() + ")]").isEmpty())
+                .andExpect(jsonPath("$.content[?(@.id == " + unassignedPending.getId() + ")]").isNotEmpty());
+
+        mockMvc.perform(get("/api/orders").header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/orders/" + pendingForSellerB.getId())
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/orders/" + pendingForSellerB.getId() + "/confirm")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isForbidden());
+
+        StoreOrder confirmedForSellerB = createPendingOnlineOrder(variant, 1);
+        confirmedForSellerB.setSellerId(sellerBId);
+        confirmedForSellerB.setStatus(OrderStatus.CONFIRMED);
+        orderRepository.saveAndFlush(confirmedForSellerB);
+        mockMvc.perform(post("/api/orders/" + confirmedForSellerB.getId() + "/cancel")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/seller/dashboard").header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pendingOrders").isNumber())
+                .andExpect(jsonPath("$.posRevenue").isNumber())
+                .andExpect(jsonPath("$.onlineRevenue").isNumber())
+                .andExpect(jsonPath("$.revenueTrend.length()").value(7))
+                .andExpect(jsonPath("$.recentPendingOrders.content").isArray());
+    }
+
+    @Test
+    void sellerCustomerAndProductSearchUseDatabasePagination() throws Exception {
+        ProductVariant variant = variantRepository.findBySku("FIXTURE-RUN-40").orElseThrow();
+        Long sellerBId = userRepository.findByUsername("seller2").orElseThrow().getId();
+        Customer customerA = createTestCustomer("Seller A Customer");
+        Customer customerB = createTestCustomer("Seller B Customer");
+
+        StoreOrder orderA = createPendingOnlineOrder(variant, 1);
+        orderA.setCustomerId(customerA.getId());
+        orderRepository.saveAndFlush(orderA);
+        StoreOrder orderB = createPendingOnlineOrder(variant, 1);
+        orderB.setCustomerId(customerB.getId());
+        orderB.setSellerId(sellerBId);
+        orderB.setStatus(OrderStatus.CONFIRMED);
+        orderRepository.saveAndFlush(orderB);
+
+        mockMvc.perform(get("/api/seller/customers").param("q", "Seller A Customer")
+                        .param("page", "0").param("size", "1")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].name").value("Seller A Customer"));
+        mockMvc.perform(get("/api/seller/customers").param("q", "Seller B Customer")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+        mockMvc.perform(get("/api/seller/customers/" + customerA.getId() + "/orders")
+                        .param("page", "0").param("size", "1")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(orderA.getId()))
+                .andExpect(jsonPath("$.totalElements").value(1));
+
+        mockMvc.perform(get("/api/seller/products").param("page", "0").param("size", "1")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.totalElements").isNumber())
+                .andExpect(jsonPath("$.totalPages").isNumber());
+        mockMvc.perform(get("/api/seller/products").param("sku", variant.getSku())
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].name").value("Integration fixture shoes"));
+        mockMvc.perform(get("/api/seller/products").param("size", "51")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
