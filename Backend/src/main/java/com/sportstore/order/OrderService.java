@@ -134,13 +134,21 @@ public class OrderService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Idempotency-Key không hợp lệ.");
         }
 
-        String orderCode = posOrderCode(idempotencyKey.trim());
-        StoreOrder previousAttempt = orders.findByOrderCode(orderCode).orElse(null);
-        if (previousAttempt != null) {
-            return toResponse(previousAttempt);
+        UserAccount activeSeller = requireActiveUser(username);
+        UserAccount seller = users.lockById(activeSeller.getId())
+                .filter(UserAccount::isEnabled)
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Tài khoản nhân viên không hoạt động."));
+        String normalizedKey = idempotencyKey.trim();
+        StoreOrder legacyAttempt = orders.findByOrderCode(posOrderCode(normalizedKey)).orElse(null);
+        if (legacyAttempt != null) {
+            if (seller.getId().equals(legacyAttempt.getSellerId())) return toResponse(legacyAttempt);
+            throw new ApiException(HttpStatus.CONFLICT, "Idempotency-Key này đã được dùng cho hóa đơn khác.");
         }
 
-        UserAccount seller = requireActiveUser(username);
+        String orderCode = posOrderCode(seller.getId() + ":" + normalizedKey);
+        StoreOrder previousAttempt = orders.findByOrderCode(orderCode).orElse(null);
+        if (previousAttempt != null) return toResponse(previousAttempt);
+
         PaymentMethod paymentMethod = parsePaymentMethod(request.paymentMethod());
         if (paymentMethod == PaymentMethod.COD) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Đơn POS chỉ hỗ trợ thanh toán tiền mặt hoặc chuyển khoản.");
