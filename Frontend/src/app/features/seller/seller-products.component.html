@@ -5,8 +5,8 @@
       <h2 class="h3 mb-0">Sản phẩm và tồn kho theo biến thể</h2>
     </div>
     <div class="d-flex gap-2">
-      <span class="badge text-bg-secondary fs-6">{{ rows().length }} biến thể</span>
-      <span class="badge text-bg-warning fs-6">{{ lowStockCount() }} sắp hết</span>
+      <span class="badge text-bg-secondary fs-6">{{ totalElements() }} sản phẩm trong danh mục chung</span>
+      <span class="badge text-bg-warning fs-6">{{ lowStockCount() }} biến thể sắp hết trên trang này</span>
     </div>
   </div>
 
@@ -63,5 +63,7 @@
       </div>
     </div>
     <p class="small text-secondary mt-2 mb-0">Tồn kho được lấy trực tiếp từ hệ thống. Nhân viên bán hàng chỉ có quyền tra cứu.</p>
+    <app-seller-pagination [page]="page() + 1" [pageCount]="totalPages()" [totalElements]="totalElements()"
+                           [size]="pageSize()" (pageChange)="load($event - 1)" (sizeChange)="changePageSize($event)" />
   }
 </section>

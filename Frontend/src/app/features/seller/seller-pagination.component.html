@@ -1,0 +1,23 @@
+@if (totalElements() > 0) {
+<div class="seller-pagination d-flex flex-wrap justify-content-between align-items-center gap-3 mt-3">
+  <div class="small text-secondary">{{ totalElements() }} bản ghi · {{ page() }} / {{ pageCount() }} trang</div>
+  <div class="d-flex align-items-center gap-2">
+    <label class="small text-secondary" for="seller-page-size">Mỗi trang</label>
+    <select id="seller-page-size" class="form-select form-select-sm" style="width: 78px"
+            [value]="size()" (change)="sizeChange.emit(+$any($event.target).value)">
+      <option [value]="10">10</option><option [value]="20">20</option><option [value]="50">50</option>
+    </select>
+  </div>
+  @if (pageCount() > 1) {
+    <nav class="d-flex flex-wrap justify-content-center gap-1" aria-label="Phân trang Seller">
+      <button type="button" class="btn btn-sm btn-light border" [disabled]="page() <= 1" (click)="pageChange.emit(page() - 1)">Trước</button>
+      @for (number of pages(); track number) {
+        <button type="button" class="btn btn-sm border px-3" [class.btn-dark]="number === page()"
+                [class.btn-light]="number !== page()" [attr.aria-current]="number === page() ? 'page' : null"
+                (click)="pageChange.emit(number)">{{ number }}</button>
+      }
+      <button type="button" class="btn btn-sm btn-light border" [disabled]="page() >= pageCount()" (click)="pageChange.emit(page() + 1)">Tiếp</button>
+    </nav>
+  }
+</div>
+}

@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { SportProduct } from '../models/sport-product.model';
+import { PageResponse } from '../models/page.model';
 
 export interface SportOption {
   id: number;
@@ -32,6 +33,14 @@ export class ProductService {
       Object.entries(filters).filter(([, value]) => value && value.trim() !== '')
     );
     return this.http.get<SportProduct[]>(`${environment.apiUrl}/products`, { params });
+  }
+
+  searchSellerPage(filters: Record<string, string | number | null | undefined>): Observable<PageResponse<SportProduct>> {
+    const params = Object.fromEntries(Object.entries(filters).flatMap(([key, value]) => {
+      if (value == null || value === '') return [];
+      return [[key, String(value)]];
+    }));
+    return this.http.get<PageResponse<SportProduct>>(`${environment.apiUrl}/seller/products`, { params });
   }
 
   createProduct(product: SportProduct): Observable<SportProduct> {
