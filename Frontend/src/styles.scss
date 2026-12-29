@@ -921,3 +921,61 @@ hr {
   .seller-header h1 { font-size: 16px; }
   .seller-header-user { display: none; }
 }
+
+.seller-dashboard-welcome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  color: #fff;
+  border-radius: 1.1rem;
+  background: linear-gradient(118deg, #14284f, #155eef 72%, #3877f6);
+  box-shadow: 0 14px 32px rgba(28, 78, 160, .16);
+}
+
+.seller-dashboard-welcome h2 { font-size: clamp(1.35rem, 2.5vw, 1.9rem); font-weight: 750; }
+.seller-dashboard-welcome p:last-child { color: rgba(255, 255, 255, .78); }
+.seller-dashboard-eyebrow { color: #bfdbfe; font-size: .72rem; font-weight: 750; letter-spacing: .12em; }
+.seller-dashboard-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; }
+.seller-stat-card { display: flex; align-items: center; gap: .85rem; min-width: 0; padding: 1.1rem; border: 1px solid #e6ebf2; border-radius: .95rem; background: #fff; box-shadow: 0 5px 18px rgba(15, 23, 42, .035); }
+.seller-stat-card > div { display: grid; gap: .3rem; min-width: 0; }
+.seller-stat-card > div > span { color: #64748b; font-size: .78rem; }
+.seller-stat-card strong { overflow-wrap: anywhere; color: #14213d; font-size: clamp(1.2rem, 2vw, 1.65rem); line-height: 1.2; }
+.seller-stat-icon, .seller-shortcut-icon { display: grid; flex: 0 0 42px; width: 42px; height: 42px; place-items: center; color: #1d4ed8; border-radius: .8rem; background: #eff6ff; font-size: 1.1rem; }
+.seller-stat-primary { border-color: #bfd3fb; background: #f7faff; }
+.seller-stat-primary .seller-stat-icon { color: #fff; background: #2563eb; }
+.seller-stat-revenue .seller-stat-icon { color: #047857; background: #ecfdf5; }
+.seller-dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(250px, .85fr); gap: 1rem; }
+.seller-dashboard-chart, .seller-dashboard-recent { min-width: 0; border: 1px solid #e6ebf2; border-radius: .95rem; box-shadow: 0 5px 18px rgba(15, 23, 42, .035); }
+.seller-chart-legend { display: flex; gap: 1rem; color: #64748b; font-size: .78rem; }
+.seller-chart-legend span { display: inline-flex; align-items: center; gap: .4rem; }
+.seller-chart-legend i { width: 9px; height: 9px; border-radius: 50%; }
+.seller-legend-pos, .seller-chart-bar-pos { background: #2563eb; }
+.seller-legend-online, .seller-chart-bar-online { background: #10b981; }
+.seller-chart-columns { display: grid; grid-template-columns: repeat(7, minmax(28px, 1fr)); gap: clamp(.4rem, 2vw, 1.4rem); min-height: 170px; padding: .5rem .25rem 0; }
+.seller-chart-day { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: .6rem; min-width: 0; }
+.seller-chart-day small { color: #64748b; font-size: .72rem; }
+.seller-chart-bars { display: flex; align-items: flex-end; justify-content: center; gap: 5px; width: 100%; height: 135px; border-bottom: 1px solid #e2e8f0; }
+.seller-chart-bar { width: min(28px, 36%); min-height: 0; border-radius: 5px 5px 2px 2px; transition: height .2s ease; }
+.seller-dashboard-shortcuts { display: grid; gap: .65rem; }
+.seller-dashboard-shortcut { display: flex; align-items: center; gap: .8rem; min-width: 0; padding: .85rem; color: inherit; text-decoration: none; border: 1px solid #e6ebf2; border-radius: .9rem; background: #fff; transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease; }
+.seller-dashboard-shortcut:hover { transform: translateY(-1px); border-color: #b7c9ed; box-shadow: 0 8px 20px rgba(15, 23, 42, .06); }
+.seller-dashboard-shortcut > span:nth-child(2) { display: grid; gap: .15rem; }
+.seller-dashboard-shortcut strong { font-size: .88rem; }
+.seller-dashboard-shortcut small { color: #64748b; font-size: .75rem; }
+.seller-dashboard-shortcut > i:last-child { color: #94a3b8; }
+.seller-dashboard-recent .card-header { padding: 1rem 1.15rem; border-bottom-color: #edf1f6; background: #fff; }
+
+@media (max-width: 899.98px) {
+  .seller-dashboard-grid { grid-template-columns: minmax(0, 1fr); }
+  .seller-dashboard-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 575.98px) {
+  .seller-dashboard-welcome { align-items: flex-start; flex-direction: column; }
+  .seller-dashboard-shortcuts { grid-template-columns: minmax(0, 1fr); }
+  .seller-dashboard-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+  .seller-stat-card { align-items: flex-start; flex-direction: column; padding: .85rem; }
+  .seller-chart-columns { gap: .25rem; }
+}

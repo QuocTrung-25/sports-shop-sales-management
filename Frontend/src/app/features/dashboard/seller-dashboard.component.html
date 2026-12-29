@@ -1,53 +1,78 @@
-<section class="container py-4">
-  <div class="mb-4">
-    <p class="text-uppercase text-secondary fw-semibold mb-1">Khu vực nhân viên bán hàng</p>
-    <h1 class="h3 mb-1">Chào {{ username }}</h1>
-    <p class="text-secondary mb-0">Theo dõi các đơn online đang chờ xử lý và mở nhanh quầy bán hàng.</p>
-  </div>
+<section class="container-fluid py-4 seller-dashboard">
+  <header class="seller-dashboard-welcome mb-4">
+    <div>
+      <p class="seller-dashboard-eyebrow mb-2">SELLER WORKSPACE</p>
+      <h2 class="mb-2">Chào {{ username }}</h2>
+      <p class="mb-0">Theo dõi công việc và doanh thu trong phạm vi bạn xử lý.</p>
+    </div>
+    <button type="button" class="btn btn-light" [disabled]="loading()" (click)="load()">
+      <i class="bi bi-arrow-clockwise me-1"></i>Tải lại
+    </button>
+  </header>
 
   @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
-
-  <div class="row g-3 mb-4">
-    <div class="col-md-6">
-      <article class="card h-100"><div class="card-body d-flex align-items-center gap-3">
-        <span class="admin-shortcut-icon"><i class="bi bi-inbox"></i></span>
-        <div><div class="small text-secondary">Đơn online chờ xác nhận</div><strong class="display-6">{{ loading() ? '—' : pendingCount() }}</strong></div>
-      </div></article>
+  @if (loading()) {
+    <div class="seller-dashboard-loading card"><div class="card-body text-center py-5" role="status">
+      <span class="spinner-border spinner-border-sm me-2"></span>Đang tải tổng quan Seller...
+    </div></div>
+  } @else {
+    @if (dashboard(); as summary) {
+    <div class="seller-dashboard-kpis mb-4">
+      <article class="seller-stat-card seller-stat-primary"><span class="seller-stat-icon"><i class="bi bi-inboxes"></i></span><div><span>Tổng đơn đã xử lý</span><strong>{{ summary.handledOrders }}</strong></div></article>
+      <article class="seller-stat-card"><span class="seller-stat-icon"><i class="bi bi-hourglass-split"></i></span><div><span>Đơn đang chờ</span><strong>{{ summary.pendingOrders }}</strong></div></article>
+      <article class="seller-stat-card"><span class="seller-stat-icon"><i class="bi bi-truck"></i></span><div><span>Đơn đã xác nhận</span><strong>{{ summary.confirmedOrders }}</strong></div></article>
+      <article class="seller-stat-card"><span class="seller-stat-icon"><i class="bi bi-check2-circle"></i></span><div><span>Đơn hoàn tất</span><strong>{{ summary.completedOrders }}</strong></div></article>
+      <article class="seller-stat-card seller-stat-revenue"><span class="seller-stat-icon"><i class="bi bi-shop"></i></span><div><span>Doanh thu POS</span><strong>{{ summary.posRevenue | currency:'VND':'symbol':'1.0-0' }}</strong></div></article>
+      <article class="seller-stat-card seller-stat-revenue"><span class="seller-stat-icon"><i class="bi bi-globe2"></i></span><div><span>Doanh thu Online</span><strong>{{ summary.onlineRevenue | currency:'VND':'symbol':'1.0-0' }}</strong></div></article>
     </div>
-    <div class="col-md-6">
-      <article class="card h-100"><div class="card-body d-flex align-items-center gap-3">
-        <span class="admin-shortcut-icon"><i class="bi bi-truck"></i></span>
-        <div><div class="small text-secondary">Đơn đã xác nhận, chờ giao</div><strong class="display-6">{{ loading() ? '—' : confirmedCount() }}</strong></div>
-      </div></article>
-    </div>
-  </div>
 
-  <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-4"><a class="admin-shortcut-card h-100" routerLink="/seller/pos"><span class="admin-shortcut-icon"><i class="bi bi-cart-check"></i></span><span><strong>Mở POS</strong><small>Tạo hóa đơn bán tại quầy</small></span><i class="bi bi-arrow-up-right ms-auto"></i></a></div>
-    <div class="col-sm-6 col-xl-4"><a class="admin-shortcut-card h-100" routerLink="/seller/orders"><span class="admin-shortcut-icon"><i class="bi bi-receipt"></i></span><span><strong>Đơn online</strong><small>Duyệt, hoàn tất hoặc hủy đơn</small></span><i class="bi bi-arrow-up-right ms-auto"></i></a></div>
-    <div class="col-sm-6 col-xl-4"><a class="admin-shortcut-card h-100" routerLink="/seller/products"><span class="admin-shortcut-icon"><i class="bi bi-box-seam"></i></span><span><strong>Tra cứu tồn kho</strong><small>Tìm SKU, size và lượng tồn</small></span><i class="bi bi-arrow-up-right ms-auto"></i></a></div>
-  </div>
+    <div class="seller-dashboard-grid mb-4">
+      <article class="card seller-dashboard-chart">
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div><h3 class="h5 mb-1">Doanh thu 7 ngày gần nhất</h3><p class="small text-secondary mb-0">Đơn hoàn tất theo kênh bán</p></div>
+          <div class="seller-chart-legend"><span><i class="seller-legend-pos"></i>POS</span><span><i class="seller-legend-online"></i>Online</span></div>
+        </div>
+        <div class="card-body">
+          <div class="seller-chart-columns" role="img" aria-label="Doanh thu POS và Online trong 7 ngày gần nhất">
+            @for (day of summary.revenueTrend; track day.date) {
+              <div class="seller-chart-day" [attr.title]="'POS ' + (day.posRevenue | currency:'VND':'symbol':'1.0-0') + ' · Online ' + (day.onlineRevenue | currency:'VND':'symbol':'1.0-0')">
+                <div class="seller-chart-bars">
+                  <span class="seller-chart-bar seller-chart-bar-pos" [style.height.%]="channelBarHeight(day.posRevenue)"></span>
+                  <span class="seller-chart-bar seller-chart-bar-online" [style.height.%]="channelBarHeight(day.onlineRevenue)"></span>
+                </div>
+                <small>{{ day.date | date:'dd/MM' }}</small>
+              </div>
+            }
+          </div>
+        </div>
+      </article>
 
-  <div class="card">
-    <div class="card-header d-flex justify-content-between align-items-center">
-      <h2 class="h5 mb-0">Đơn cần xác nhận</h2>
-      <a class="btn btn-sm btn-outline-primary" routerLink="/seller/orders">Xem tất cả</a>
+      <aside class="seller-dashboard-shortcuts">
+        <a class="seller-dashboard-shortcut" routerLink="/seller/pos"><span class="seller-shortcut-icon"><i class="bi bi-cart-check"></i></span><span><strong>Bán tại quầy</strong><small>Tạo hóa đơn POS</small></span><i class="bi bi-arrow-up-right ms-auto"></i></a>
+        <a class="seller-dashboard-shortcut" routerLink="/seller/orders"><span class="seller-shortcut-icon"><i class="bi bi-receipt"></i></span><span><strong>Đơn hàng</strong><small>Online và lịch sử POS</small></span><i class="bi bi-arrow-up-right ms-auto"></i></a>
+        <a class="seller-dashboard-shortcut" routerLink="/seller/products"><span class="seller-shortcut-icon"><i class="bi bi-box-seam"></i></span><span><strong>Tra cứu tồn kho</strong><small>Tìm SKU, size và số lượng</small></span><i class="bi bi-arrow-up-right ms-auto"></i></a>
+        <a class="seller-dashboard-shortcut" routerLink="/seller/customers"><span class="seller-shortcut-icon"><i class="bi bi-people"></i></span><span><strong>Khách hàng</strong><small>Hồ sơ trong phạm vi xử lý</small></span><i class="bi bi-arrow-up-right ms-auto"></i></a>
+      </aside>
     </div>
-    @if (loading()) {
-      <div class="card-body text-center text-secondary py-4"><span class="spinner-border spinner-border-sm me-2"></span>Đang tải đơn hàng...</div>
-    } @else {
-      <div class="table-responsive border-0 shadow-none">
-        <table class="table table-hover align-middle">
-          <thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Điện thoại</th><th>Tổng tiền</th></tr></thead>
+
+    <article class="card seller-dashboard-recent">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <div><h3 class="h5 mb-1">Đơn Online cần xử lý</h3><p class="small text-secondary mb-0">Đơn chưa được nhận hoặc đang thuộc bạn</p></div>
+        <a class="btn btn-sm btn-outline-primary" routerLink="/seller/orders">Mở danh sách</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Ngày tạo</th><th class="text-end">Tổng tiền</th></tr></thead>
           <tbody>
-            @for (order of pendingOrders(); track order.id) {
-              <tr><td class="fw-semibold">{{ order.orderCode }}</td><td>{{ order.recipientName }}</td><td>{{ order.recipientPhone }}</td><td>{{ order.totalAmount | currency:'VND':'symbol':'1.0-0' }}</td></tr>
+            @for (order of summary.recentPendingOrders.content; track order.id) {
+              <tr><td class="fw-semibold">{{ order.orderCode }}</td><td>{{ order.recipientName }}<small class="d-block text-secondary">{{ order.recipientPhone }}</small></td><td>{{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</td><td class="text-end text-nowrap">{{ order.totalAmount | currency:'VND':'symbol':'1.0-0' }}</td></tr>
             } @empty {
-              <tr><td colspan="4" class="text-center text-secondary py-4">Không có đơn chờ xác nhận.</td></tr>
+              <tr><td colspan="4" class="text-center text-secondary py-4">Không có đơn Online chờ xử lý.</td></tr>
             }
           </tbody>
         </table>
       </div>
+    </article>
     }
-  </div>
+  }
 </section>
