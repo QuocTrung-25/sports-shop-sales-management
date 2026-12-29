@@ -4,16 +4,21 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
+import { NavbarComponent } from '../../../shared/components/navbar/navbar.component';
 
 @Component({
   selector: 'app-register',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
-  templateUrl: './register.component.html'
+  imports: [ReactiveFormsModule, RouterLink, NavbarComponent],
+  host: { class: 'd-flex flex-column min-vh-100' },
+  templateUrl: './register.component.html',
+  styles: [`.password-input.is-invalid { background-image: none; }`]
 })
 export class RegisterComponent {
   readonly error = signal('');
   readonly passwordMismatch = signal(false);
+  readonly passwordVisible = signal(false);
+  readonly confirmationVisible = signal(false);
   readonly submitting = signal(false);
   readonly form = new FormGroup({
     username: new FormControl('', {
@@ -49,7 +54,7 @@ export class RegisterComponent {
       .pipe(finalize(() => this.submitting.set(false))).subscribe({
       next: () => this.router.navigateByUrl('/login', {
         replaceUrl: true,
-        state: { registrationCompleted: true }
+        info: 'registrationCompleted'
       }),
       error: (response: HttpErrorResponse) => {
         if (response.status === 409) {

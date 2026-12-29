@@ -16,3 +16,5 @@ export interface AccountProfile extends AuthResponse {
   email: string;
   phone: string | null;
 }
+
+export type AccountProfileUpdate = Pick<AccountProfile, 'username' | 'fullName' | 'email'> & { phone: string };
