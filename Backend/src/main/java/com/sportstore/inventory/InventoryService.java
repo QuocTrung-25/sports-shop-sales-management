@@ -5,15 +5,12 @@ import java.util.List;
 import com.sportstore.config.ApiException;
 import com.sportstore.catalog.ProductVariant;
 import com.sportstore.catalog.ProductVariantRepository;
+import com.sportstore.catalog.SalespointCatalogAdapter;
 import com.sportstore.catalog.SportProduct;
 import com.sportstore.catalog.SportProductRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.salespointframework.catalog.Product.ProductIdentifier;
-import org.salespointframework.inventory.UniqueInventory;
-import org.salespointframework.inventory.UniqueInventoryItem;
-import org.salespointframework.quantity.Quantity;
 
 @Service
 public class InventoryService {
@@ -21,16 +18,16 @@ public class InventoryService {
     private final ProductVariantRepository variants;
     private final SportProductRepository products;
     private final InventoryRepository inventory;
-    private final UniqueInventory<UniqueInventoryItem> salespointInventory;
+    private final SalespointCatalogAdapter salespointCatalog;
 
     public InventoryService(ProductVariantRepository variants,
                             SportProductRepository products,
                             InventoryRepository inventory,
-                            UniqueInventory<UniqueInventoryItem> salespointInventory) {
+                            SalespointCatalogAdapter salespointCatalog) {
         this.variants = variants;
         this.products = products;
         this.inventory = inventory;
-        this.salespointInventory = salespointInventory;
+        this.salespointCatalog = salespointCatalog;
     }
 
     @Transactional(readOnly = true)
@@ -147,22 +144,6 @@ public class InventoryService {
     }
 
     private void synchronizeSalespointStock(ProductVariant variant, int quantity) {
-        String salespointProductId = variant.getSalespointProductId();
-        if (salespointProductId == null || salespointProductId.isBlank()) {
-            return;
-        }
-
-        UniqueInventoryItem item = salespointInventory
-                .findByProductIdentifier(ProductIdentifier.of(salespointProductId))
-                .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT,
-                        "Không tìm thấy mặt hàng tồn kho Salespoint cho biến thể SKU " + variant.getSku() + "."));
-        long currentQuantity = item.getQuantity().getAmount().longValueExact();
-        long difference = quantity - currentQuantity;
-        if (difference > 0) {
-            item.increaseQuantity(Quantity.of(difference, item.getQuantity().getMetric()));
-        } else if (difference < 0) {
-            item.decreaseQuantity(Quantity.of(-difference, item.getQuantity().getMetric()));
-        }
-        salespointInventory.save(item);
+        salespointCatalog.synchronizeStock(variant, quantity);
     }
 }

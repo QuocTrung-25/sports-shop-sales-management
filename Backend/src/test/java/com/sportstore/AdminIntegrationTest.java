@@ -475,6 +475,19 @@ class AdminIntegrationTest {
     }
 
     @Test
+    void inventoryUpdateRepairsMissingSalespointInventoryProjection() {
+        ProductVariant variant = findFixtureVariant("40");
+        int canonicalStock = inventoryService.getStock(variant.getId());
+        salespointInventory.findByProductIdentifier(ProductIdentifier.of(variant.getSalespointProductId()))
+                .ifPresent(salespointInventory::delete);
+
+        inventoryService.setAbsoluteStock(variant.getId(), canonicalStock, "REPAIR_SALESPOINT_PROJECTION_TEST");
+
+        assertThat(inventoryService.getStock(variant.getId())).isEqualTo(canonicalStock);
+        assertThat(readSalespointStock(variant)).isEqualTo(canonicalStock);
+    }
+
+    @Test
     void autoGeneratesUniqueSku_andRejectsNegativePrice_andNegativeStock() throws Exception {
         String validPayload = """
                 {
