@@ -1,0 +1,49 @@
+.orders-table-scroll-control {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem 0.5rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.875rem;
+}
+
+.orders-table-scroll-control label {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.orders-table-scroll-control input {
+  flex: 1 1 auto;
+  min-width: 3rem;
+  accent-color: var(--bs-primary);
+  cursor: ew-resize;
+}
+
+.orders-table-scroll-control input:disabled {
+  cursor: default;
+}
+
+.orders-table-viewport {
+  overflow-x: scroll;
+  scrollbar-width: thin;
+  scrollbar-color: #8995a3 #e9edf1;
+}
+
+.orders-table-viewport::-webkit-scrollbar {
+  height: 0.65rem;
+}
+
+.orders-table-viewport::-webkit-scrollbar-track {
+  background: #e9edf1;
+  border-radius: 1rem;
+}
+
+.orders-table-viewport::-webkit-scrollbar-thumb {
+  background: #8995a3;
+  border: 2px solid #e9edf1;
+  border-radius: 1rem;
+}
+
+.orders-table {
+  min-width: 980px;
+}

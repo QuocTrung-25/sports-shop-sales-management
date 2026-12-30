@@ -48,8 +48,17 @@
           @if (loading()) {
             <div class="text-center py-5" role="status"><span class="spinner-border spinner-border-sm me-2"></span>Đang tải đơn hàng...</div>
           } @else {
-            <div class="table-responsive border-0 shadow-none">
-              <table class="table table-hover align-middle">
+            <div class="orders-table-scroll-control">
+              <label for="orders-table-scroll">Kéo ngang để xem hết bảng</label>
+              <input id="orders-table-scroll" type="range" min="0" max="100" step="1"
+                     [value]="tableScrollPercent"
+                     [disabled]="ordersTableViewport.scrollWidth <= ordersTableViewport.clientWidth"
+                     (input)="setOrdersTableScroll($event, ordersTableViewport)"
+                     aria-label="Kéo ngang để xem các cột còn lại">
+            </div>
+            <div #ordersTableViewport class="table-responsive orders-table-viewport border-0 shadow-none"
+                 (scroll)="onOrdersTableScroll(ordersTableViewport)">
+              <table class="table table-hover align-middle orders-table">
                 <thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Ngày tạo</th><th>Trạng thái</th><th>Thanh toán</th><th>TT thanh toán</th><th class="text-end">Tổng tiền</th><th></th></tr></thead>
                 <tbody>
                   @for (order of orders(); track order.id) {
