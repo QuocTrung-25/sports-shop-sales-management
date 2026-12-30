@@ -38,6 +38,11 @@ public class InventoryImport {
     @Column(name = "supplier", nullable = false, length = 200)
     private String legacySupplier;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "supplier_id")
+    @JsonIgnore
+    private InventorySupplier supplierRecord;
+
     @Column(name = "created_by", nullable = false)
     private Long createdById;
 
@@ -81,6 +86,8 @@ public class InventoryImport {
         this.supplierName = supplier;
         this.legacySupplier = supplier;
     }
+    public Long getSupplierId() { return supplierRecord != null ? supplierRecord.getId() : null; }
+    public void setSupplierRecord(InventorySupplier supplierRecord) { this.supplierRecord = supplierRecord; }
     public String getCreatedBy() {
         if (createdByName != null) return createdByName;
         return creator != null ? creator.getUsername() : null;

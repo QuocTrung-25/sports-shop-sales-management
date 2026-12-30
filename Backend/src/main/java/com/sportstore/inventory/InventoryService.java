@@ -5,8 +5,11 @@ import java.util.List;
 import com.sportstore.config.ApiException;
 import com.sportstore.catalog.ProductVariant;
 import com.sportstore.catalog.ProductVariantRepository;
+import com.sportstore.catalog.SalespointCatalogSyncService;
 import com.sportstore.catalog.SportProduct;
 import com.sportstore.catalog.SportProductRepository;
+import com.sportstore.user.UserAccount;
+import com.sportstore.user.UserAccountRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,15 +25,21 @@ public class InventoryService {
     private final SportProductRepository products;
     private final InventoryRepository inventory;
     private final UniqueInventory<UniqueInventoryItem> salespointInventory;
+    private final SalespointCatalogSyncService salespointCatalogSync;
+    private final UserAccountRepository accounts;
 
     public InventoryService(ProductVariantRepository variants,
                             SportProductRepository products,
                             InventoryRepository inventory,
-                            UniqueInventory<UniqueInventoryItem> salespointInventory) {
+                            UniqueInventory<UniqueInventoryItem> salespointInventory,
+                            SalespointCatalogSyncService salespointCatalogSync,
+                            UserAccountRepository accounts) {
         this.variants = variants;
         this.products = products;
         this.inventory = inventory;
         this.salespointInventory = salespointInventory;
+        this.salespointCatalogSync = salespointCatalogSync;
+        this.accounts = accounts;
     }
 
     @Transactional(readOnly = true)
@@ -96,6 +105,19 @@ public class InventoryService {
     }
 
     @Transactional
+    public ProductVariant setSellerStock(Long variantId, int newStock, String username) {
+        UserAccount seller = accounts.findByUsername(username)
+                .filter(UserAccount::isEnabled)
+                .filter(account -> "ROLE_SELLER".equals(account.getRole()))
+                .orElseThrow(() -> new ApiException(HttpStatus.FORBIDDEN, "Tài khoản seller không hợp lệ."));
+        ProductVariant variant = variants.findById(variantId)
+                .filter(value -> seller.getId().equals(value.getProduct().getSellerId()))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND,
+                        "Không tìm thấy biến thể thuộc gian hàng của bạn."));
+        return setAbsoluteStock(variant.getId(), newStock, "SELLER_MANUAL_UPDATE");
+    }
+
+    @Transactional
     public ProductVariant addStock(Long variantId, int quantity, String reason) {
         if (quantity <= 0) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Số lượng cộng tồn phải lớn hơn 0.");
@@ -149,13 +171,20 @@ public class InventoryService {
     private void synchronizeSalespointStock(ProductVariant variant, int quantity) {
         String salespointProductId = variant.getSalespointProductId();
         if (salespointProductId == null || salespointProductId.isBlank()) {
-            return;
+            salespointCatalogSync.synchronize(variant.getProduct(), variant);
+            salespointProductId = variant.getSalespointProductId();
         }
 
+        String mappedProductId = salespointProductId;
         UniqueInventoryItem item = salespointInventory
-                .findByProductIdentifier(ProductIdentifier.of(salespointProductId))
-                .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT,
-                        "Không tìm thấy mặt hàng tồn kho Salespoint cho biến thể SKU " + variant.getSku() + "."));
+                .findByProductIdentifier(ProductIdentifier.of(mappedProductId))
+                .orElseGet(() -> {
+                    salespointCatalogSync.synchronize(variant.getProduct(), variant);
+                    return salespointInventory
+                            .findByProductIdentifier(ProductIdentifier.of(variant.getSalespointProductId()))
+                            .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT,
+                                    "Không thể khởi tạo mặt hàng tồn kho Salespoint cho SKU " + variant.getSku() + "."));
+                });
         long currentQuantity = item.getQuantity().getAmount().longValueExact();
         long difference = quantity - currentQuantity;
         if (difference > 0) {

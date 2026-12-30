@@ -20,11 +20,15 @@ public class AdminDashboardService {
         Object[] values = dashboardRepository.getLifetimeSummary();
         BigDecimal revenue = decimal(values[0]);
         BigDecimal importCost = decimal(values[2]);
+        BigDecimal adminSales = decimal(values[3]);
+        BigDecimal sellerCommission = decimal(values[4]);
         return new DashboardSummary(
                 revenue,
                 number(values[1]),
                 importCost,
                 revenue.subtract(importCost),
+                adminSales,
+                sellerCommission,
                 orders(dashboardRepository.getPendingOnlineOrders(5)));
     }
 
@@ -57,6 +61,8 @@ public class AdminDashboardService {
             long completedOrders,
             BigDecimal totalImportCost,
             BigDecimal estimatedProfit,
+            BigDecimal adminSales,
+            BigDecimal sellerCommission,
             List<PendingOrder> pendingOrders) {}
 
     public record PendingOrder(

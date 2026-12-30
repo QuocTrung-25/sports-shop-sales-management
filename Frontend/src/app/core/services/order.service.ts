@@ -45,6 +45,26 @@ export class OrderService {
     return this.http.get<Order[]>(this.url, { params });
   }
 
+  searchSeller(filters: OrderFilters = {}): Observable<Order[]> {
+    let params = new HttpParams();
+    for (const [key, value] of Object.entries(filters)) {
+      if (value !== undefined && value !== null && value !== '') {
+        params = params.set(key, String(value));
+      }
+    }
+    return this.http.get<Order[]>(`${environment.apiUrl}/seller/orders`, { params });
+  }
+
+  searchSellerHistory(filters: OrderFilters = {}): Observable<Order[]> {
+    let params = new HttpParams();
+    for (const [key, value] of Object.entries(filters)) {
+      if (value !== undefined && value !== null && value !== '') {
+        params = params.set(key, String(value));
+      }
+    }
+    return this.http.get<Order[]>(this.url, { params });
+  }
+
   get(id: number): Observable<Order> {
     return this.http.get<Order>(`${this.url}/${id}`);
   }
@@ -59,15 +79,31 @@ export class OrderService {
     return this.http.post<Order>(`${this.url}/${id}/confirm`, {});
   }
 
+  confirmSeller(id: number): Observable<Order> {
+    return this.http.post<Order>(`${environment.apiUrl}/seller/orders/${id}/confirm`, {});
+  }
+
   reject(id: number): Observable<Order> {
     return this.http.post<Order>(`${this.url}/${id}/reject`, {});
+  }
+
+  rejectSeller(id: number): Observable<Order> {
+    return this.http.post<Order>(`${environment.apiUrl}/seller/orders/${id}/reject`, {});
   }
 
   cancel(id: number): Observable<Order> {
     return this.http.post<Order>(`${this.url}/${id}/cancel`, {});
   }
 
+  cancelSeller(id: number): Observable<Order> {
+    return this.http.post<Order>(`${environment.apiUrl}/seller/orders/${id}/cancel`, {});
+  }
+
   complete(id: number): Observable<Order> {
     return this.http.post<Order>(`${this.url}/${id}/complete`, {});
+  }
+
+  completeSeller(id: number): Observable<Order> {
+    return this.http.post<Order>(`${environment.apiUrl}/seller/orders/${id}/complete`, {});
   }
 }

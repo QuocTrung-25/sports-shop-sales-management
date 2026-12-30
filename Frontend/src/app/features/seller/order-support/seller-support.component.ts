@@ -8,12 +8,11 @@ import { OrderConversation, SupportOrder } from '../../../core/models/order-supp
 import { AuthService } from '../../../core/services/auth.service';
 import { OrderSupportService } from '../../../core/services/order-support.service';
 import { OrderSupportComponent } from '../../../shared/components/order-support/order-support.component';
-import { NavbarComponent } from '../../../shared/components/navbar/navbar.component';
 
 @Component({
   selector: 'app-seller-support',
   standalone: true,
-  imports: [DatePipe, OrderSupportComponent, NavbarComponent],
+  imports: [DatePipe, OrderSupportComponent],
   templateUrl: './seller-support.component.html'
 })
 export class SellerSupportComponent implements OnInit {

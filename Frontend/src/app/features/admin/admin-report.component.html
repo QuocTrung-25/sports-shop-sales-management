@@ -50,23 +50,23 @@
     <div class="row g-3 mb-4">
       <div class="col-sm-6 col-xl-4">
         <article class="card card-body shadow-sm h-100">
-          <span class="text-secondary">Doanh thu hoàn tất</span>
-          <strong class="fs-4">{{ report.totalRevenue | currency:'VND':'symbol':'1.0-0' }}</strong>
-          <small class="text-secondary">Online {{ report.revenueByChannel.online | currency:'VND':'symbol':'1.0-0' }} · POS {{ report.revenueByChannel.pos | currency:'VND':'symbol':'1.0-0' }}</small>
-        </article>
-      </div>
-      <div class="col-sm-6 col-xl-4">
-        <article class="card card-body shadow-sm h-100">
-          <span class="text-secondary">Chi phí mua vào</span>
+          <span class="text-secondary">Mua vào</span>
           <strong class="fs-4">{{ report.purchaseCost | currency:'VND':'symbol':'1.0-0' }}</strong>
-          <small class="text-secondary">Theo tổng giá trị phiếu nhập trong kỳ</small>
+          <small class="text-secondary">Tổng giá trị phiếu nhập trong kỳ</small>
         </article>
       </div>
       <div class="col-sm-6 col-xl-4">
         <article class="card card-body shadow-sm h-100">
-          <span class="text-secondary">Tiền hàng tồn kho</span>
-          <strong class="fs-4 text-danger">{{ report.profit | currency:'VND':'symbol':'1.0-0' }}</strong>
-          <small class="text-secondary">Doanh thu trừ chi phí mua vào</small>
+          <span class="text-secondary">Bán ra sản phẩm admin</span>
+          <strong class="fs-4">{{ report.adminSales | currency:'VND':'symbol':'1.0-0' }}</strong>
+          <small class="text-secondary">Không gồm doanh thu gộp của seller</small>
+        </article>
+      </div>
+      <div class="col-sm-6 col-xl-4">
+        <article class="card card-body shadow-sm h-100">
+          <span class="text-secondary">Doanh thu phí sàn</span>
+          <strong class="fs-4 text-success">{{ report.sellerCommission | currency:'VND':'symbol':'1.0-0' }}</strong>
+          <small class="text-secondary">5% đơn online seller; không tính đơn tại quầy seller</small>
         </article>
       </div>
       <div class="col-sm-6 col-xl-4">
@@ -77,7 +77,7 @@
       </div>
       <div class="col-sm-6 col-xl-4">
         <article class="card card-body shadow-sm h-100">
-          <span class="text-secondary">Giá trị đơn trung bình</span>
+          <span class="text-secondary">Giá trị đơn TB (toàn hệ thống)</span>
           <strong class="fs-4">{{ report.avgOrderValue | currency:'VND':'symbol':'1.0-0' }}</strong>
         </article>
       </div>
@@ -87,30 +87,30 @@
     <section class="card card-body shadow-sm report-chart-card" aria-labelledby="report-chart-title">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
-          <h2 id="report-chart-title" class="h5 mb-1">Doanh thu, mua vào và tiền hàng tồn kho</h2>
-          <p class="text-secondary small mb-0">Mua vào: tổng phiếu nhập · Tiền hàng tồn kho: doanh thu hoàn tất trừ mua vào</p>
+          <h2 id="report-chart-title" class="h5 mb-1">Mua vào, bán ra admin và doanh thu phí sàn</h2>
+          <p class="text-secondary small mb-0">Bán ra chỉ gồm đơn sản phẩm admin; phí sàn là 5% đơn online seller</p>
         </div>
         <div class="d-flex flex-wrap gap-3 small" aria-label="Chú thích biểu đồ">
-          <span><i class="report-legend-swatch report-legend-revenue"></i>Doanh thu</span>
           <span><i class="report-legend-swatch report-legend-purchase"></i>Mua vào</span>
-          <span><i class="report-legend-swatch report-legend-profit"></i>Tiền hàng tồn kho</span>
+          <span><i class="report-legend-swatch report-legend-admin-sales"></i>Bán ra sản phẩm admin</span>
+          <span><i class="report-legend-swatch report-legend-commission"></i>Doanh thu phí sàn 5%</span>
         </div>
       </div>
       <div class="report-chart-scroll">
-        <svg class="report-chart" viewBox="0 0 900 290" role="img" aria-label="Biểu đồ cột doanh thu, mua vào và tiền hàng tồn kho">
+        <svg class="report-chart" viewBox="0 0 900 290" role="img" aria-label="Biểu đồ mua vào, bán ra sản phẩm admin và doanh thu phí sàn">
           <line x1="0" y1="238" x2="900" y2="238" stroke="#cbd5e1" stroke-width="1" />
           @for (bar of chartBars(); track bar.label + $index) {
-            <rect [attr.x]="bar.revenueX" [attr.y]="bar.revenueY" [attr.width]="bar.barWidth"
-              [attr.height]="bar.revenueHeight" rx="3" [attr.fill]="bar.revenueFill">
-              <title>{{ 'Doanh thu · ' + bar.label + ': ' + vnd(bar.revenue) }}</title>
-            </rect>
             <rect [attr.x]="bar.purchaseX" [attr.y]="bar.purchaseY" [attr.width]="bar.barWidth"
               [attr.height]="bar.purchaseHeight" rx="3" [attr.fill]="bar.purchaseFill">
               <title>{{ 'Mua vào · ' + bar.label + ': ' + vnd(bar.purchaseCost) }}</title>
             </rect>
-            <rect [attr.x]="bar.profitX" [attr.y]="bar.profitY" [attr.width]="bar.barWidth"
-              [attr.height]="bar.profitHeight" rx="3" [attr.fill]="bar.profitFill">
-              <title>{{ 'Tiền hàng tồn kho · ' + bar.label + ': ' + vnd(bar.profit) }}</title>
+            <rect [attr.x]="bar.adminSalesX" [attr.y]="bar.adminSalesY" [attr.width]="bar.barWidth"
+              [attr.height]="bar.adminSalesHeight" rx="3" [attr.fill]="bar.adminSalesFill">
+              <title>{{ 'Bán ra sản phẩm admin · ' + bar.label + ': ' + vnd(bar.adminSales) }}</title>
+            </rect>
+            <rect [attr.x]="bar.commissionX" [attr.y]="bar.commissionY" [attr.width]="bar.barWidth"
+              [attr.height]="bar.commissionHeight" rx="3" [attr.fill]="bar.commissionFill">
+              <title>{{ 'Doanh thu phí sàn 5% · ' + bar.label + ': ' + vnd(bar.sellerCommission) }}</title>
             </rect>
             @if (bar.showLabel) {
               <text [attr.x]="bar.labelX" y="264" text-anchor="middle" class="report-chart-label">{{ bar.label }}</text>
@@ -127,7 +127,7 @@
       </div>
       <div class="report-top-products-table">
         <table class="table table-sm table-hover align-middle mb-0">
-          <thead><tr><th>Sản phẩm</th><th class="text-end">Đã bán</th><th class="text-end">Doanh thu</th></tr></thead>
+          <thead><tr><th>Sản phẩm</th><th class="text-end">Đã bán</th><th class="text-end">Tổng tiền bán</th></tr></thead>
           <tbody>
             @for (product of report.topProducts; track product.variantId + product.productName) {
               <tr>

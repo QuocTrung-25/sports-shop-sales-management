@@ -2,8 +2,12 @@ package com.sportstore.customer;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import com.sportstore.config.ApiException;
+import com.sportstore.user.UserAccount;
+import com.sportstore.user.UserAccountRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -13,16 +17,46 @@ import org.springframework.transaction.annotation.Transactional;
 public class CustomerService {
 
     private final CustomerRepository customers;
+    private final UserAccountRepository accounts;
 
-    public CustomerService(CustomerRepository customers) {
+    public CustomerService(CustomerRepository customers, UserAccountRepository accounts) {
         this.customers = customers;
+        this.accounts = accounts;
     }
 
     @Transactional(readOnly = true)
-    public List<Customer> search(String query) {
-        if (query == null || query.isBlank()) return customers.findAll();
-        String value = query.trim();
-        return customers.findByFullNameContainingIgnoreCaseOrPhoneContaining(value, value);
+    public List<CustomerSummary> search(String query) {
+        List<Customer> result;
+        if (query == null || query.isBlank()) {
+            result = customers.findAll();
+        } else {
+            String value = query.trim();
+            result = customers.findByFullNameContainingIgnoreCaseOrPhoneContaining(value, value);
+        }
+        return result.stream().map(CustomerSummary::from).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<CustomerSummary> searchForSeller(String query, String username) {
+        Long sellerId = requireSellerId(username);
+        String value = query == null ? "" : query.trim();
+        Map<Long, BigDecimal> spendByCustomer = customers.sumCompletedPaidSpendBySeller(sellerId).stream()
+                .collect(Collectors.toMap(
+                        CustomerRepository.SellerCustomerSpend::getCustomerId,
+                        CustomerRepository.SellerCustomerSpend::getTotalSpent,
+                        BigDecimal::add));
+        return customers.findCustomersForSeller(sellerId, value).stream()
+                .map(customer -> CustomerSummary.from(
+                        customer, spendByCustomer.getOrDefault(customer.getId(), BigDecimal.ZERO)))
+                .toList();
+    }
+
+    public Long requireSellerId(String username) {
+        UserAccount seller = accounts.findByUsername(username)
+                .filter(UserAccount::isEnabled)
+                .filter(account -> "ROLE_SELLER".equals(account.getRole()))
+                .orElseThrow(() -> new ApiException(HttpStatus.FORBIDDEN, "Tài khoản seller không hợp lệ."));
+        return seller.getId();
     }
 
     @Transactional

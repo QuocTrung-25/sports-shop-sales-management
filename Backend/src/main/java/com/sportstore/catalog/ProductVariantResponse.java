@@ -11,7 +11,10 @@ public record ProductVariantResponse(
         Long productId,
         String productName,
         String productBrand,
-        BigDecimal productBasePrice) {
+        BigDecimal productBasePrice,
+        Long productSellerId,
+        BigDecimal posPrice,
+        BigDecimal onlinePrice) {
 
     public static ProductVariantResponse from(ProductVariant variant) {
         SportProduct product = variant.getProduct();
@@ -24,6 +27,9 @@ public record ProductVariantResponse(
                 product != null ? product.getId() : null,
                 product != null ? product.getName() : null,
                 product != null ? product.getBrand() : null,
-                product != null ? product.getBasePrice() : null);
+                product != null ? product.getBasePrice() : null,
+                product != null ? product.getSellerId() : null,
+                variant.salePrice(),
+                variant.onlinePrice());
     }
 }

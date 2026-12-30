@@ -16,20 +16,30 @@ public class AdminReportRepository {
 
     public Object[] getSummary(LocalDate from, LocalDate to) {
         Query query = entityManager.createNativeQuery(
-                "SELECT COALESCE(SUM(o.total_amount), 0), COUNT(*), "
-                        + "COALESCE(SUM(CASE WHEN o.channel = 'ONLINE' THEN o.total_amount ELSE 0 END), 0), "
-                        + "COALESCE(SUM(CASE WHEN o.channel = 'POS' THEN o.total_amount ELSE 0 END), 0) "
-                                + "FROM orders o " + dateFilter(from, to));
+                "SELECT COALESCE(SUM(CASE WHEN seller.role = 'ROLE_ADMIN' OR o.seller_id IS NULL THEN o.total_amount "
+                                + "WHEN seller.role = 'ROLE_SELLER' AND o.channel = 'ONLINE' THEN o.total_amount * 0.05 ELSE 0 END), 0), COUNT(*), "
+                                + "COALESCE(SUM(CASE WHEN o.channel = 'ONLINE' AND (seller.role = 'ROLE_ADMIN' OR o.seller_id IS NULL) THEN o.total_amount "
+                                + "WHEN o.channel = 'ONLINE' AND seller.role = 'ROLE_SELLER' THEN o.total_amount * 0.05 ELSE 0 END), 0), "
+                                + "COALESCE(SUM(CASE WHEN o.channel = 'POS' AND (seller.role = 'ROLE_ADMIN' OR o.seller_id IS NULL) THEN o.total_amount ELSE 0 END), 0), "
+                                        + "COALESCE(SUM(o.total_amount), 0), "
+                                        + "COALESCE(SUM(CASE WHEN seller.role = 'ROLE_ADMIN' OR o.seller_id IS NULL THEN o.total_amount ELSE 0 END), 0), "
+                                        + "COALESCE(SUM(CASE WHEN seller.role = 'ROLE_SELLER' AND o.channel = 'ONLINE' THEN o.total_amount * 0.05 ELSE 0 END), 0) "
+                                + "FROM orders o LEFT JOIN users seller ON seller.id = o.seller_id " + dateFilter(from, to));
         bindDates(query, from, to);
         return (Object[]) query.getSingleResult();
     }
 
     public List<Object[]> getDailyRevenue(LocalDate from, LocalDate to) {
         Query query = entityManager.createNativeQuery(
-                "SELECT DATE(o.created_at), COALESCE(SUM(o.total_amount), 0), "
-                        + "COALESCE(SUM(CASE WHEN o.channel = 'ONLINE' THEN o.total_amount ELSE 0 END), 0), "
-                        + "COALESCE(SUM(CASE WHEN o.channel = 'POS' THEN o.total_amount ELSE 0 END), 0), COUNT(*) "
-                        + "FROM orders o " + dateFilter(from, to)
+                "SELECT DATE(o.created_at), "
+                        + "COALESCE(SUM(CASE WHEN seller.role = 'ROLE_ADMIN' OR o.seller_id IS NULL THEN o.total_amount "
+                        + "WHEN seller.role = 'ROLE_SELLER' AND o.channel = 'ONLINE' THEN o.total_amount * 0.05 ELSE 0 END), 0), "
+                        + "COALESCE(SUM(CASE WHEN o.channel = 'ONLINE' AND (seller.role = 'ROLE_ADMIN' OR o.seller_id IS NULL) THEN o.total_amount "
+                        + "WHEN o.channel = 'ONLINE' AND seller.role = 'ROLE_SELLER' THEN o.total_amount * 0.05 ELSE 0 END), 0), "
+                        + "COALESCE(SUM(CASE WHEN o.channel = 'POS' AND (seller.role = 'ROLE_ADMIN' OR o.seller_id IS NULL) THEN o.total_amount ELSE 0 END), 0), COUNT(*), "
+                        + "COALESCE(SUM(CASE WHEN seller.role = 'ROLE_ADMIN' OR o.seller_id IS NULL THEN o.total_amount ELSE 0 END), 0), "
+                        + "COALESCE(SUM(CASE WHEN seller.role = 'ROLE_SELLER' AND o.channel = 'ONLINE' THEN o.total_amount * 0.05 ELSE 0 END), 0) "
+                        + "FROM orders o LEFT JOIN users seller ON seller.id = o.seller_id " + dateFilter(from, to)
                         + " GROUP BY DATE(o.created_at) ORDER BY DATE(o.created_at)");
         bindDates(query, from, to);
         return query.getResultList();

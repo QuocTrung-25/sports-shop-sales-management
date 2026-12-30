@@ -36,8 +36,10 @@ public class AdminReportService {
         long orderCount = number(summary[1]);
         BigDecimal avgOrderValue = orderCount == 0
                 ? BigDecimal.ZERO
-                : totalRevenue.divide(BigDecimal.valueOf(orderCount), 0, RoundingMode.HALF_UP);
+                : decimal(summary[4]).divide(BigDecimal.valueOf(orderCount), 0, RoundingMode.HALF_UP);
         ChannelRevenue channelRevenue = new ChannelRevenue(decimal(summary[2]), decimal(summary[3]));
+        BigDecimal adminSales = decimal(summary[5]);
+        BigDecimal sellerCommission = decimal(summary[6]);
 
         BigDecimal purchaseCost = decimal(reports.getPurchaseSummary(range.from(), range.to())[0]);
         BigDecimal profit = totalRevenue.subtract(purchaseCost);
@@ -48,7 +50,9 @@ public class AdminReportService {
                         decimal(row[1]),
                         decimal(row[2]),
                         decimal(row[3]),
-                        number(row[4])))
+                        number(row[4]),
+                        decimal(row[5]),
+                        decimal(row[6])))
                 .toList();
         List<TopProduct> topProducts = reports.getTopProducts(range.from(), range.to()).stream()
                 .map(row -> new TopProduct(
@@ -67,6 +71,8 @@ public class AdminReportService {
                 avgOrderValue,
                 channelRevenue,
                 purchaseCost,
+                adminSales,
+                sellerCommission,
                 profit,
                 breakdown,
                 topProducts,
@@ -83,8 +89,9 @@ public class AdminReportService {
         }
 
         for (Object[] row : revenueRows) {
-            amounts.get(bucketStart(date(row[0]), granularity)).revenue =
-                    amounts.get(bucketStart(date(row[0]), granularity)).revenue.add(decimal(row[1]));
+            ChartAmounts bucket = amounts.get(bucketStart(date(row[0]), granularity));
+            bucket.adminSales = bucket.adminSales.add(decimal(row[5]));
+            bucket.sellerCommission = bucket.sellerCommission.add(decimal(row[6]));
         }
         for (Object[] row : purchaseRows) {
             LocalDate bucket = bucketStart(date(row[0]), granularity);
@@ -102,7 +109,9 @@ public class AdminReportService {
                     bucketFrom,
                     bucketTo,
                     values.purchaseCost,
-                    values.revenue.subtract(values.purchaseCost)));
+                    values.adminSales,
+                    values.sellerCommission,
+                    values.adminSales.add(values.sellerCommission).subtract(values.purchaseCost)));
         });
         return points;
     }
@@ -186,8 +195,9 @@ public class AdminReportService {
     }
 
     private static class ChartAmounts {
-        private BigDecimal revenue = BigDecimal.ZERO;
         private BigDecimal purchaseCost = BigDecimal.ZERO;
+        private BigDecimal adminSales = BigDecimal.ZERO;
+        private BigDecimal sellerCommission = BigDecimal.ZERO;
     }
 
     public record RevenueReport(
@@ -199,6 +209,8 @@ public class AdminReportService {
             BigDecimal avgOrderValue,
             ChannelRevenue revenueByChannel,
             BigDecimal purchaseCost,
+            BigDecimal adminSales,
+            BigDecimal sellerCommission,
             BigDecimal profit,
             List<DailyRevenue> breakdown,
             List<TopProduct> topProducts,
@@ -211,7 +223,9 @@ public class AdminReportService {
             BigDecimal revenue,
             BigDecimal onlineRevenue,
             BigDecimal posRevenue,
-            long orders) {}
+            long orders,
+            BigDecimal adminSales,
+            BigDecimal sellerCommission) {}
 
     public record TopProduct(Long variantId, String productName, long quantitySold, BigDecimal revenue) {}
 
@@ -220,5 +234,7 @@ public class AdminReportService {
             LocalDate from,
             LocalDate to,
             BigDecimal purchaseCost,
+            BigDecimal adminSales,
+            BigDecimal sellerCommission,
             BigDecimal profit) {}
 }

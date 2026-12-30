@@ -13,6 +13,7 @@ export interface InventoryImportItem {
 export interface InventoryImport {
   id: number;
   importCode: string;
+  supplierId?: number | null;
   supplier: string;
   createdBy: string;
   totalCost: number;
@@ -47,7 +48,7 @@ export type CreateImportItemRequest =
     };
 
 export interface CreateImportRequest {
-  supplier: string;
+  supplierId: number;
   note?: string;
   requestId?: string;
   items: CreateImportItemRequest[];

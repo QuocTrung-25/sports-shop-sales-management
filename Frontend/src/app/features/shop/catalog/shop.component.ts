@@ -3,8 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { finalize } from 'rxjs';
-import { PRODUCT_TYPES, SportProduct, variantPrice } from '../../../core/models/sport-product.model';
-import { PRODUCT_SIZE_GUIDES } from '../../../core/models/product-size-guide.model';
+import { PRODUCT_TYPES, SportProduct, productOnlinePrice, variantPrice } from '../../../core/models/sport-product.model';
 import { ProductService } from '../../../core/services/product.service';
 import { ListPaginationComponent } from '../../../shared/components/list-pagination/list-pagination.component';
 import { paginateList } from '../../../shared/components/list-pagination/list-pagination';
@@ -35,6 +34,8 @@ export class ShopComponent implements OnInit {
   readonly brandsError = signal('');
   readonly sports = signal<string[]>([]);
   readonly sportsError = signal('');
+  readonly sizeOptions = signal<string[]>([]);
+  readonly sizeOptionsError = signal('');
   readonly loading = signal(false);
   readonly error = signal('');
   readonly priceError = signal('');
@@ -45,7 +46,7 @@ export class ShopComponent implements OnInit {
       || (price !== null && (minPrice === null || price >= minPrice) && (maxPrice === null || price <= maxPrice));
 
     return this.products().flatMap(product => {
-      const basePrice = product.basePrice ?? product.price ?? null;
+      const basePrice = productOnlinePrice(product);
       const variants = product.variants ?? [];
       const matchingVariants = variants.filter(variant =>
         (!size || variant.sizeLabel.toLowerCase() === size.toLowerCase())
@@ -73,8 +74,19 @@ export class ShopComponent implements OnInit {
   minPriceInThousands: number | null = null;
   maxPriceInThousands: number | null = null;
 
-  get sizeOptions(): readonly string[] {
-    return PRODUCT_SIZE_GUIDES.get(this.type)?.rows.map(row => row.size) ?? [];
+  loadSizeOptions(): void {
+    this.sizeOptions.set([]);
+    this.sizeOptionsError.set('');
+    if (!this.type) return;
+    this.productService.search({ type: this.type }).subscribe({
+      next: products => {
+        const sizes = new Set(products.flatMap(product =>
+          (product.variants ?? []).map(variant => variant.sizeLabel.trim()).filter(Boolean)));
+        this.sizeOptions.set(Array.from(sizes).sort((left, right) =>
+          left.localeCompare(right, undefined, { numeric: true })));
+      },
+      error: () => this.sizeOptionsError.set('Không thể tải kích cỡ từ dữ liệu sản phẩm.')
+    });
   }
 
   constructor(private readonly productService: ProductService) {}
@@ -92,6 +104,7 @@ export class ShopComponent implements OnInit {
       next: sports => this.sports.set(sports.map(sport => sport.name)),
       error: () => this.sportsError.set('Không thể tải danh sách môn thể thao. Tải lại trang để thử lại.')
     });
+    this.loadSizeOptions();
     this.search();
   }
 
@@ -131,6 +144,7 @@ export class ShopComponent implements OnInit {
   setType(type: string): void {
     this.type = type;
     this.size = '';
+    this.loadSizeOptions();
   }
 
   setBrand(brand: string, checked: boolean): void {
@@ -146,5 +160,10 @@ export class ShopComponent implements OnInit {
     this.minPriceInThousands = null;
     this.maxPriceInThousands = null;
     this.search();
+  }
+
+  hasActiveFilters(): boolean {
+    return !!(this.name.trim() || this.type || this.sport.trim() || this.selectedBrands.length
+      || this.size.trim() || this.minPriceInThousands !== null || this.maxPriceInThousands !== null);
   }
 }

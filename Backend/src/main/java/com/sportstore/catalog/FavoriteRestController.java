@@ -62,15 +62,22 @@ public class FavoriteRestController {
 
     private List<FavoriteProduct> findFavorites(Long accountId) {
         return jdbc.query("""
-                SELECT p.id, p.name, p.brand, p.base_price, p.image_url, p.is_active
+                SELECT p.id, p.name, p.brand,
+                       CASE WHEN p.seller_id IS NULL THEN ROUND(p.base_price * 1.02, 2)
+                            ELSE ROUND(COALESCE(
+                                (SELECT MIN(COALESCE(v.price_override, p.base_price))
+                                 FROM product_variants v WHERE v.product_id = p.id),
+                                p.base_price) * 1.05, 2)
+                       END AS online_price,
+                       p.image_url, p.is_active
                 FROM favorite_products f JOIN products p ON p.id = f.product_id
                 WHERE f.user_id = ?
                 ORDER BY f.created_at DESC, p.id
                 """, (row, index) -> new FavoriteProduct(
                 row.getLong("id"), row.getString("name"), row.getString("brand"),
-                row.getBigDecimal("base_price"), row.getString("image_url"), row.getBoolean("is_active")), accountId);
+                row.getBigDecimal("online_price"), row.getString("image_url"), row.getBoolean("is_active")), accountId);
     }
 
-    public record FavoriteProduct(Long id, String name, String brand, BigDecimal basePrice,
+    public record FavoriteProduct(Long id, String name, String brand, BigDecimal onlinePrice,
                                   String imageUrl, boolean active) {}
 }

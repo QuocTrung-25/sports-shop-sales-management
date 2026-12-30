@@ -45,12 +45,39 @@
       <input id="brand" class="form-control" formControlName="brand">
     </div>
     <div class="col-md-4">
-      <label class="form-label" for="basePrice">Giá cơ bản (VNĐ) <span class="text-danger">*</span></label>
+      <label class="form-label" for="basePrice">Giá nhập cơ bản (VNĐ) <span class="text-danger">*</span></label>
       <input id="basePrice" type="number" min="0" class="form-control" formControlName="basePrice">
+      <small class="form-text">
+        {{ isSellerPricing ? 'Giá quầy lấy theo giá riêng; giá trên sàn tự cộng 5%.' : 'Giá bán admin tự cộng 2% từ giá nhập.' }}
+      </small>
+      @if (!isSellerPricing) {
+        <small class="form-text d-block">
+          Giá hiển thị: {{ platformPrice(null) | number:'1.0-0' }} VNĐ
+        </small>
+      }
+    </div>
+    <div class="col-md-4">
+      <label class="form-label" for="salesChannel">Kênh bán <span class="text-danger">*</span></label>
+      <select id="salesChannel" class="form-select" formControlName="salesChannel">
+        <option value="ONLINE">Chỉ bán online</option>
+        <option value="POS">Chỉ bán tại quầy</option>
+        <option value="BOTH">Online và tại quầy</option>
+      </select>
     </div>
     <div class="col-md-4">
       <label class="form-label" for="imageUrl">URL hình ảnh</label>
-      <input id="imageUrl" class="form-control" formControlName="imageUrl" placeholder="https://...">
+      <div class="input-group">
+        <input id="imageUrl" class="form-control" formControlName="imageUrl" placeholder="https://...">
+        <label class="btn btn-outline-secondary" for="product-image-upload">
+          {{ imageUploading() ? 'Đang tải...' : 'Chọn ảnh' }}
+        </label>
+      </div>
+      <input id="product-image-upload" class="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,image/gif"
+        [disabled]="imageUploading()" (change)="uploadImage($event)">
+      @if (imageError()) { <div class="text-danger small mt-1">{{ imageError() }}</div> }
+      @if (form.controls.imageUrl.value) {
+        <img class="img-thumbnail mt-2" [src]="form.controls.imageUrl.value" alt="Ảnh sản phẩm" style="max-height: 100px">
+      }
     </div>
     <div class="col-12">
       <label class="form-label" for="description">Mô tả</label>
@@ -81,13 +108,33 @@
           <input class="form-control form-control-sm" formControlName="sizeLabel" placeholder="M, 40...">
         </div>
         <div>
-          <label class="form-label small mb-1">Giá riêng (tuỳ chọn)</label>
-          <input type="number" min="0" class="form-control form-control-sm" formControlName="priceOverride" placeholder="Mặc định theo giá cơ bản">
+          @if (isSellerPricing) {
+            <label class="form-label small mb-1">Giá bán tại quầy (tuỳ chọn)</label>
+            <input type="number" min="0" class="form-control form-control-sm" formControlName="priceOverride" placeholder="Mặc định theo giá nhập">
+            @if (variantCtrl.controls.priceOverride.value != null
+              && variantCtrl.controls.priceOverride.value <= form.controls.basePrice.value) {
+              <small class="text-danger d-block">Giá tại quầy phải lớn hơn giá nhập.</small>
+            }
+            <small class="text-secondary d-block mt-1">
+              Giá trên sàn tự tính: {{ platformPrice(variantCtrl.controls.priceOverride.value) | number:'1.0-0' }} VNĐ (+5%)
+            </small>
+          }
         </div>
+        @if (allowStockEdit) {
         <div>
           <label class="form-label small mb-1">Tồn kho</label>
-          <input type="number" min="0" class="form-control form-control-sm" formControlName="stock">
+          <input type="number" step="1" [min]="variantCtrl.controls.id.value === null ? 1 : 0"
+            class="form-control form-control-sm" formControlName="stock">
+          @if (variantCtrl.controls.stock.hasError('min')) {
+            <small class="text-danger d-block">
+              {{ variantCtrl.controls.id.value === null ? 'Tồn kho ban đầu phải lớn hơn 0.' : 'Tồn kho không được âm.' }}
+            </small>
+          }
+          @if (variantCtrl.controls.stock.hasError('pattern')) {
+            <small class="text-danger d-block">Tồn kho phải là số nguyên.</small>
+          }
         </div>
+        }
         <div class="text-end">
           <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="variantsArray.length <= 1" (click)="removeVariant($index)">Xóa</button>
         </div>

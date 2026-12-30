@@ -9,7 +9,7 @@
     </div>
 
     <div class="row g-4">
-      <aside class="col-md-4 col-xl-3" aria-label="Bộ lọc sản phẩm">
+      <aside class="col-md-5 col-xl-4" aria-label="Bộ lọc sản phẩm">
         <div class="card card-body">
           <h2 class="h6 mb-3">Bộ lọc sản phẩm</h2>
           <fieldset class="mb-3">
@@ -68,6 +68,9 @@
           <div class="mb-4">
             <label for="product-size-filter" class="form-label fw-semibold">Kích cỡ</label>
             <ng-container [ngTemplateOutlet]="sizeFilter"></ng-container>
+            @if (sizeOptionsError()) {
+              <p class="form-text text-danger mb-0" role="status">{{ sizeOptionsError() }}</p>
+            }
           </div>
 
           <div class="d-grid gap-2">
@@ -79,7 +82,7 @@
         </div>
       </aside>
 
-      <section #catalogResults class="col-md-8 col-xl-9" aria-labelledby="catalog-results-title">
+      <section #catalogResults class="col-md-7 col-xl-8" aria-labelledby="catalog-results-title">
         <h2 id="catalog-results-title" class="visually-hidden">Kết quả tìm kiếm</h2>
         <ng-container [ngTemplateOutlet]="productResults"></ng-container>
       </section>
@@ -101,17 +104,17 @@
 
 <ng-template #sizeFilter>
   <select id="product-size-filter" class="form-select" name="size" [(ngModel)]="size"
-          [disabled]="sizeOptions.length === 0">
+          [disabled]="sizeOptions().length === 0">
     <option value="">
       @if (!type) {
         Chọn loại sản phẩm trước
-      } @else if (sizeOptions.length === 0) {
+      } @else if (sizeOptions().length === 0) {
         Không có bộ lọc kích cỡ
       } @else {
         Mọi kích cỡ
       }
     </option>
-    @for (option of sizeOptions; track option) {
+    @for (option of sizeOptions(); track option) {
       <option [value]="option">{{ option }}</option>
     }
   </select>
@@ -123,7 +126,7 @@
   } @else if (error()) {
     <p class="alert alert-danger" role="alert">{{ error() }}</p>
   } @else if (!cards().length) {
-    <p class="text-secondary">Không tìm thấy sản phẩm phù hợp.</p>
+    <p class="text-secondary">{{ hasActiveFilters() ? 'Không tìm thấy sản phẩm phù hợp với bộ lọc.' : 'Hiện chưa có sản phẩm nào.' }}</p>
   }
   <div class="row g-4">
     @for (card of pagination.visibleItems(); track card.product.id) {

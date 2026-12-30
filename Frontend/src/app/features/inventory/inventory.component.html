@@ -68,7 +68,9 @@
                 <th>SKU</th>
                 <th>Sản phẩm</th>
                 <th>Kích cỡ</th>
-                <th class="text-end">Giá</th>
+                <th class="text-end">Giá nhập</th>
+                <th class="text-end">Giá tại quầy</th>
+                <th class="text-end">Giá trên sàn</th>
                 <th class="text-end">Tồn</th>
                 @if (isAdmin) {
                   <th class="text-end">Cập nhật tồn tuyệt đối</th>
@@ -81,7 +83,9 @@
                   <td><span class="inventory-truncate fw-semibold" [title]="variant.sku">{{ variant.sku }}</span></td>
                   <td><span class="inventory-truncate" [title]="variant.productName || ('SP #' + variant.productId)">{{ variant.productName || ('SP #' + variant.productId) }}</span></td>
                   <td><span class="badge text-bg-secondary" [title]="variant.sizeLabel">{{ variant.sizeLabel }}</span></td>
+                  <td class="text-end text-nowrap">{{ getBasePrice(variant) | currency:'VND':'symbol':'1.0-0' }}</td>
                   <td class="text-end text-nowrap">{{ getPrice(variant) | currency:'VND':'symbol':'1.0-0' }}</td>
+                  <td class="text-end text-nowrap">{{ getOnlinePrice(variant) | currency:'VND':'symbol':'1.0-0' }}</td>
                   <td class="text-end">
                     <span class="badge" [class.text-bg-danger]="variant.stock <= 5" [class.text-bg-success]="variant.stock > 5">
                       {{ variant.stock }}
@@ -106,7 +110,7 @@
                 </tr>
               } @empty {
                 <tr>
-                  <td [attr.colspan]="isAdmin ? 6 : 5" class="text-center text-secondary py-4">Không tìm thấy biến thể phù hợp.</td>
+                  <td [attr.colspan]="isAdmin ? 8 : 7" class="text-center text-secondary py-4">Không tìm thấy biến thể phù hợp.</td>
                 </tr>
               }
             </tbody>

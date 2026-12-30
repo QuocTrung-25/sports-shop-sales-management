@@ -2,7 +2,7 @@ import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angula
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { catchError, finalize, forkJoin, map, of } from 'rxjs';
-import { SportProduct } from '../../../core/models/sport-product.model';
+import { SportProduct, productOnlinePrice } from '../../../core/models/sport-product.model';
 import { ProductService } from '../../../core/services/product.service';
 import { ProductCard, ProductCardComponent } from '../product-card/product-card.component';
 
@@ -12,7 +12,7 @@ const BRAND_COVER_TYPES = new Set(['SHOES', 'EQUIPMENT']);
 function toProductCard(product: SportProduct): ProductCard {
   return {
     product,
-    price: product.basePrice ?? product.price ?? null,
+    price: productOnlinePrice(product),
     inStock: product.variants?.some(variant => variant.stock > 0) ?? false
   };
 }

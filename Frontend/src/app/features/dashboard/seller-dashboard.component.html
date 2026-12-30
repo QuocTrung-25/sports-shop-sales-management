@@ -22,6 +22,68 @@
     </div>
   </div>
 
+  <section class="card shadow-sm mb-4" aria-labelledby="seller-revenue-chart-title">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <h2 id="seller-revenue-chart-title" class="h5 mb-1">Doanh thu seller và lợi nhuận ước tính</h2>
+        <p class="small text-secondary mb-0">Chỉ đơn hoàn tất · online trừ phí sàn 5% · tại quầy không trừ phí</p>
+      </div>
+      <div class="btn-group btn-group-sm" role="group" aria-label="Kỳ biểu đồ doanh thu seller">
+        <button type="button" class="btn" [class.btn-primary]="chartPeriod() === 'MONTH'"
+                [class.btn-outline-secondary]="chartPeriod() !== 'MONTH'" (click)="selectChartPeriod('MONTH')">Tháng</button>
+        <button type="button" class="btn" [class.btn-primary]="chartPeriod() === 'YEAR'"
+                [class.btn-outline-secondary]="chartPeriod() !== 'YEAR'" (click)="selectChartPeriod('YEAR')">Năm</button>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="d-flex flex-wrap gap-3 small mb-3" aria-label="Chú thích biểu đồ seller">
+        <span><i class="d-inline-block rounded me-1" style="width:.7rem;height:.7rem;background:#64748b"></i>Giá nhập cơ bản</span>
+        <span><i class="d-inline-block rounded me-1" style="width:.7rem;height:.7rem;background:#22c55e"></i>Bán online</span>
+        <span><i class="d-inline-block rounded me-1" style="width:.7rem;height:.7rem;background:#f97316"></i>Bán tại quầy</span>
+        <span><i class="d-inline-block rounded me-1" style="width:.7rem;height:.7rem;background:#ef4444"></i>Phí sàn 5%</span>
+        <span><i class="d-inline-block rounded me-1" style="width:.7rem;height:.7rem;background:#2563eb"></i>Seller thực nhận (online + quầy − phí)</span>
+        <span><i class="d-inline-block rounded me-1" style="width:.7rem;height:.7rem;background:#8b5cf6"></i>Lãi ước tính</span>
+      </div>
+      @if (chartLoading()) {
+        <p class="text-secondary mb-0" role="status">Đang tải biểu đồ doanh thu…</p>
+      } @else if (chartError()) {
+        <div class="alert alert-danger" role="alert">{{ chartError() }}</div>
+      } @else {
+        @if (legacyCostCount() > 0) {
+          <p class="alert alert-warning small py-2">
+            {{ legacyCostCount() }} dòng hàng cũ chưa có ảnh chụp giá nhập; đang tính theo giá nhập cơ bản hiện tại của sản phẩm. Đơn mới dùng giá nhập tại thời điểm bán.
+          </p>
+        }
+        @if (missingCostCount() > 0) {
+          <p class="alert alert-danger small py-2">
+            {{ missingCostCount() }} dòng hàng không tìm thấy giá nhập cơ bản; lãi ước tính chưa đầy đủ.
+          </p>
+        }
+        <div class="table-responsive">
+          <svg viewBox="0 0 900 270" role="img" aria-label="Biểu đồ giá nhập cơ bản, doanh thu theo kênh, phí sàn và thu nhập seller" style="min-width: 680px;width:100%;height:auto">
+            <line x1="0" y1="220" x2="900" y2="220" stroke="#cbd5e1" stroke-width="1" />
+            @for (row of chartBars(); track row.label) {
+              @for (bar of row.bars; track $index) {
+                <rect [attr.x]="bar.x" [attr.y]="bar.y" width="10" [attr.height]="bar.height" rx="2" [attr.fill]="bar.color">
+                  <title>{{ bar.label }} · {{ row.label }}: {{ bar.value | currency:'VND':'symbol':'1.0-0' }}</title>
+                </rect>
+              }
+              <text [attr.x]="row.labelX" y="248" text-anchor="middle" class="dashboard-chart-label">{{ row.label }}</text>
+            }
+          </svg>
+        </div>
+        <div class="row g-2 mt-3 small">
+          <div class="col-6 col-lg-2"><span class="text-secondary d-block">Tổng giá nhập cơ bản</span><strong>{{ chartTotals().cost | currency:'VND':'symbol':'1.0-0' }}</strong></div>
+          <div class="col-6 col-lg-2"><span class="text-secondary d-block">Bán online</span><strong>{{ chartTotals().onlineGross | currency:'VND':'symbol':'1.0-0' }}</strong></div>
+          <div class="col-6 col-lg-2"><span class="text-secondary d-block">Bán tại quầy</span><strong>{{ chartTotals().posGross | currency:'VND':'symbol':'1.0-0' }}</strong></div>
+          <div class="col-6 col-lg-2"><span class="text-secondary d-block">Phí sàn</span><strong>{{ chartTotals().fee | currency:'VND':'symbol':'1.0-0' }}</strong></div>
+          <div class="col-6 col-lg-2"><span class="text-secondary d-block">Seller thực nhận</span><strong>{{ chartTotals().netRevenue | currency:'VND':'symbol':'1.0-0' }}</strong></div>
+          <div class="col-6 col-lg-2"><span class="text-secondary d-block">Lãi ước tính</span><strong>{{ chartTotals().profit | currency:'VND':'symbol':'1.0-0' }}</strong></div>
+        </div>
+      }
+    </div>
+  </section>
+
   <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-4"><a class="admin-shortcut-card h-100" routerLink="/seller/pos"><span class="admin-shortcut-icon"><i class="bi bi-cart-check"></i></span><span><strong>Mở POS</strong><small>Tạo hóa đơn bán tại quầy</small></span><i class="bi bi-arrow-up-right ms-auto"></i></a></div>
     <div class="col-sm-6 col-xl-4"><a class="admin-shortcut-card h-100" routerLink="/seller/orders"><span class="admin-shortcut-icon"><i class="bi bi-receipt"></i></span><span><strong>Đơn online</strong><small>Duyệt, hoàn tất hoặc hủy đơn</small></span><i class="bi bi-arrow-up-right ms-auto"></i></a></div>

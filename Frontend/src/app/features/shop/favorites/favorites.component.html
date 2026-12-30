@@ -34,7 +34,7 @@
               <span class="small text-secondary">{{ item.brand }}</span>
               <h2 class="h6 mb-1">{{ item.name }}</h2>
               @if (item.active) {
-                <span class="text-primary fw-semibold">{{ item.basePrice | currency:'VND':'symbol':'1.0-2' }}</span>
+                <span class="text-primary fw-semibold">{{ item.onlinePrice | currency:'VND':'symbol':'1.0-2' }}</span>
               } @else {
                 <span class="text-secondary">Ngừng kinh doanh</span>
               }

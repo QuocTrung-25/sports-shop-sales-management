@@ -35,6 +35,8 @@ bin/
 **/node_modules/
 **/dist/
 **/.angular/
+Backend/uploads/images/*
+!Backend/uploads/images/.gitkeep
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

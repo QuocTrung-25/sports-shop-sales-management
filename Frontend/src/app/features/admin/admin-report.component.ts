@@ -29,19 +29,15 @@ export class AdminReportComponent implements OnInit {
     const report = this.revenue();
     const points = report?.chart ?? [];
     if (!points.length) return [];
-    const breakdown = report?.breakdown ?? [];
-
     const values = points.map(point => ({
-      revenue: breakdown
-        .filter(day => day.date >= point.from && day.date <= point.to)
-        .reduce((total, day) => total + day.revenue, 0),
       purchaseCost: Number(point.purchaseCost) || 0,
-      profit: Number(point.profit) || 0
+      adminSales: Number(point.adminSales) || 0,
+      sellerCommission: Number(point.sellerCommission) || 0
     }));
     const maximum = Math.max(1, ...values.flatMap(point => [
-      Math.abs(point.revenue),
       Math.abs(point.purchaseCost),
-      Math.abs(point.profit)
+      Math.abs(point.adminSales),
+      Math.abs(point.sellerCommission)
     ]));
     const groupWidth = 900 / points.length;
     const barWidth = Math.min(18, groupWidth * 0.2);
@@ -51,27 +47,27 @@ export class AdminReportComponent implements OnInit {
 
     return points.map((point, index) => {
       const center = groupWidth * (index + 0.5);
-      const { revenue, purchaseCost, profit } = values[index];
-      const revenueHeight = revenue === 0 ? 0 : Math.max(4, Math.abs(revenue) / maximum * positiveHeight);
+      const { purchaseCost, adminSales, sellerCommission } = values[index];
       const purchaseHeight = purchaseCost === 0 ? 0 : Math.max(4, Math.abs(purchaseCost) / maximum * positiveHeight);
-      const profitHeight = profit === 0 ? 0 : Math.max(4, Math.abs(profit) / maximum * positiveHeight);
+      const adminSalesHeight = adminSales === 0 ? 0 : Math.max(4, adminSales / maximum * positiveHeight);
+      const commissionHeight = sellerCommission === 0 ? 0 : Math.max(4, sellerCommission / maximum * positiveHeight);
       return {
         ...point,
-        revenue,
         purchaseCost,
-        profit,
-        revenueX: center - barWidth * 1.5 - 2,
-        revenueY: baseline - revenueHeight,
-        revenueHeight,
-        revenueFill: revenue < 0 ? '#EF4444' : '#22C55E',
-        purchaseX: center - barWidth / 2,
+        adminSales,
+        sellerCommission,
+        purchaseX: center - barWidth * 1.5 - 2,
         purchaseY: baseline - purchaseHeight,
         purchaseHeight,
-        purchaseFill: purchaseCost < 0 ? '#EF4444' : '#F97316',
-        profitX: center + barWidth / 2 + 2,
-        profitY: baseline - profitHeight,
-        profitHeight,
-        profitFill: '#EF4444',
+        purchaseFill: '#F97316',
+        adminSalesX: center - barWidth / 2,
+        adminSalesY: baseline - adminSalesHeight,
+        adminSalesHeight,
+        adminSalesFill: '#2563EB',
+        commissionX: center + barWidth / 2 + 2,
+        commissionY: baseline - commissionHeight,
+        commissionHeight,
+        commissionFill: '#22C55E',
         barWidth,
         showLabel: points.length <= 14 || index % labelStep === 0,
         labelX: center

@@ -15,9 +15,13 @@ public interface SportProductRepository extends JpaRepository<SportProduct, Long
     @Query("SELECT p FROM SportProduct p WHERE p.id = :id")
     Optional<SportProduct> findByIdForUpdate(@Param("id") Long id);
 
+    List<SportProduct> findBySellerIdOrderByIdDesc(Long sellerId);
+    List<SportProduct> findAllByActiveTrueOrderByNameAsc();
+
     @Query(value = """
             SELECT p.* FROM products p
             WHERE p.is_active = TRUE
+              AND p.sales_channel IN ('ONLINE', 'BOTH')
             ORDER BY p.created_at DESC, p.id DESC
             LIMIT 4
             """, nativeQuery = true)
@@ -34,6 +38,7 @@ public interface SportProductRepository extends JpaRepository<SportProduct, Long
                 GROUP BY v.product_id
             ) sales ON sales.product_id = p.id
             WHERE p.is_active = TRUE
+              AND p.sales_channel IN ('ONLINE', 'BOTH')
             ORDER BY sales.units_sold DESC, p.id
             LIMIT 4
             """, nativeQuery = true)

@@ -45,6 +45,10 @@ public class SalespointCatalogAdapter {
 
         SportCatalogItem saved = catalog.save(item);
         variant.setSalespointProductId(saved.getId().toString());
+        if (inventory.findByProductIdentifier(saved.getId()).isEmpty()) {
+            inventory.save(new UniqueInventoryItem(saved, org.salespointframework.quantity.Quantity.of(
+                    0, org.salespointframework.quantity.Metric.UNIT)));
+        }
     }
 
     public void remove(ProductVariant variant) {

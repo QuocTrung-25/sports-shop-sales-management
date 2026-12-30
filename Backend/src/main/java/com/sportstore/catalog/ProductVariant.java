@@ -1,6 +1,7 @@
 package com.sportstore.catalog;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
@@ -49,7 +50,19 @@ public class ProductVariant {
     public void setSku(String sku) { this.sku = sku; }
     public String getSizeLabel() { return sizeLabel; }
     public void setSizeLabel(String sizeLabel) { this.sizeLabel = sizeLabel; }
-    public BigDecimal salePrice() { return priceOverride == null ? product.getBasePrice() : priceOverride; }
+    public BigDecimal salePrice() {
+        BigDecimal basePrice = product != null ? product.getBasePrice() : null;
+        if (basePrice == null) return null;
+        if (product.getSellerId() == null) return applyMarkup(basePrice, "1.02");
+        return priceOverride == null ? basePrice : priceOverride;
+    }
+    public BigDecimal onlinePrice() {
+        BigDecimal price = salePrice();
+        return price == null || product.getSellerId() == null ? price : applyMarkup(price, "1.05");
+    }
+    private static BigDecimal applyMarkup(BigDecimal price, String multiplier) {
+        return price.multiply(new BigDecimal(multiplier)).setScale(2, RoundingMode.HALF_UP);
+    }
     public BigDecimal getPriceOverride() { return priceOverride; }
     public void setPriceOverride(BigDecimal priceOverride) { this.priceOverride = priceOverride; }
     public String getSalespointProductId() { return salespointProductId; }

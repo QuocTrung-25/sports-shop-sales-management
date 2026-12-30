@@ -5,7 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, of, switchMap } from 'rxjs';
-import { SportProduct, ProductVariant, variantPrice } from '../../../core/models/sport-product.model';
+import { SportProduct, ProductVariant, productOnlinePrice, variantPrice } from '../../../core/models/sport-product.model';
 import { ProductService } from '../../../core/services/product.service';
 import { CartService } from '../../../core/services/cart.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -30,15 +30,7 @@ export class ProductDetailComponent implements OnInit {
   readonly showSizePicker = computed(() => !!this.sizeGuide() ||
     this.variants().some(variant => variant.sizeLabel.trim().toLowerCase() !== 'mặc định'));
   readonly sizeOptions = computed(() => {
-    const variants = this.variants();
-    if (this.product()?.type !== 'CLOTHING') {
-      return variants.map(variant => ({ label: variant.sizeLabel, variant }));
-    }
-
-    const bySize = new Map(variants.map(variant => [variant.sizeLabel.trim().toUpperCase(), variant]));
-    const standardSizes = this.sizeGuide()?.rows.map(row => row.size) ?? [];
-    const labels = new Set([...standardSizes, ...bySize.keys()]);
-    return Array.from(labels, label => ({ label, variant: bySize.get(label) }));
+    return this.variants().map(variant => ({ label: variant.sizeLabel, variant }));
   });
   readonly selected = signal<ProductVariant | null>(null);
   readonly loading = signal(true);
@@ -47,7 +39,7 @@ export class ProductDetailComponent implements OnInit {
   readonly price = computed(() => {
     const product = this.product();
     const variant = this.selected();
-    return product && variant ? variantPrice(product, variant) : product?.basePrice ?? product?.price ?? null;
+    return product && variant ? variantPrice(product, variant) : product ? productOnlinePrice(product) : null;
   });
   readonly addableStock = computed(() => {
     const variant = this.selected();

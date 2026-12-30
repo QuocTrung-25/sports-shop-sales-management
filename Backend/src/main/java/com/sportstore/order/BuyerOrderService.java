@@ -123,24 +123,37 @@ public class BuyerOrderService {
 
     StoreOrder buildOrder(PreparedCheckout checkout) {
         StoreOrder order = emptyOrder(checkout);
+        Long ownerId = null;
+        boolean ownerResolved = false;
         for (var entry : checkout.quantities().entrySet()) {
             var variant = variants.findById(entry.getKey()).orElseThrow(() -> conflict("Biến thể không còn bán."));
-            BigDecimal price = variant.salePrice();
-            if (!variant.getProduct().isActive() || price == null || price.signum() < 0) {
+            BigDecimal price = variant.onlinePrice();
+            if (!variant.getProduct().isActive() || "POS".equals(variant.getProduct().getSalesChannel())
+                    || price == null || price.signum() < 0) {
                 throw conflict("Biến thể không còn bán.");
             }
-            addItem(order, variant.getId(), entry.getValue(), price, variant.getProduct().getName(), variant.getSizeLabel());
+            Long productOwner = variant.getProduct().getSellerId();
+            if (ownerResolved && !java.util.Objects.equals(ownerId, productOwner)) {
+                throw conflict("Mỗi đơn hàng chỉ được chứa sản phẩm của cùng một gian hàng.");
+            }
+            ownerId = productOwner;
+            ownerResolved = true;
+            addItem(order, variant.getId(), entry.getValue(), price, variant.getProduct().getBasePrice(),
+                    variant.getProduct().getName(), variant.getSizeLabel());
         }
+        order.setSellerId(ownerId);
         if (order.getTotalAmount().compareTo(MAX_TOTAL) > 0) throw invalid("Tổng tiền vượt giới hạn của một đơn hàng.");
         return order;
     }
 
-    static void addItem(StoreOrder order, Long variantId, int quantity, BigDecimal price, String name, String size) {
+    static void addItem(StoreOrder order, Long variantId, int quantity, BigDecimal price, BigDecimal basePrice,
+                        String name, String size) {
         StoreOrderItem item = new StoreOrderItem();
         item.setVariantId(variantId);
         item.setProductName(name);
         item.setSizeLabel(size);
         item.setUnitPrice(price);
+        item.setBasePriceSnapshot(basePrice);
         item.setQuantity(quantity);
         order.addItem(item);
         BigDecimal total = order.getTotalAmount().add(price.multiply(BigDecimal.valueOf(quantity)));

@@ -23,7 +23,7 @@ public class OrderPaymentService {
 
     @Transactional
     public Payment collectCod(Long accountId, Long id) {
-        accounts.findById(accountId).filter(UserAccount::isEnabled)
+        UserAccount staff = accounts.findById(accountId).filter(UserAccount::isEnabled)
                 .filter(account -> STAFF_ROLES.contains(account.getRole()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
         StoreOrder order = orders.findByIdForUpdate(id)
@@ -31,6 +31,9 @@ public class OrderPaymentService {
         if (!(order.getChannel() == OrderChannel.ONLINE && order.getStatus() == OrderStatus.CONFIRMED
                 && order.getPaymentMethod() == PaymentMethod.COD)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Chỉ xác nhận thu tiền cho đơn COD đã được xác nhận.");
+        }
+        if ("ROLE_SELLER".equals(staff.getRole()) && !staff.getId().equals(order.getSellerId())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng của gian hàng.");
         }
         if (!order.paid()) order.markPaid();
         return new Payment(order.paymentStatus());

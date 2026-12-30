@@ -103,9 +103,27 @@ export class InventoryComponent implements OnInit {
   }
 
   getPrice(variant: ProductVariant): number | null {
+    if (variant.posPrice != null) return variant.posPrice;
     if (variant.priceOverride != null) return variant.priceOverride;
     if (variant.productBasePrice != null) return variant.productBasePrice;
     return this.products().find(product => product.id === variant.productId)?.basePrice ?? null;
+  }
+
+  getOnlinePrice(variant: ProductVariant): number | null {
+    if (variant.onlinePrice != null) return variant.onlinePrice;
+    const product = this.products().find(item => item.id === variant.productId);
+    if (!product) return null;
+    return product.sellerId == null
+      ? this.roundPrice((product.basePrice ?? 0) * 1.02)
+      : this.roundPrice((variant.priceOverride ?? product.basePrice ?? 0) * 1.05);
+  }
+
+  getBasePrice(variant: ProductVariant): number | null {
+    return variant.productBasePrice ?? this.products().find(item => item.id === variant.productId)?.basePrice ?? null;
+  }
+
+  private roundPrice(value: number): number {
+    return Math.round((value + Number.EPSILON) * 100) / 100;
   }
 
   goToPage(page: number): void {

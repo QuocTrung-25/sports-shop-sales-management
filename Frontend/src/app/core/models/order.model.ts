@@ -8,6 +8,7 @@ export interface OrderItem {
   sizeLabel: string;
   quantity: number;
   unitPrice: number;
+  basePriceSnapshot?: number | null;
   lineTotal: number;
 }
 

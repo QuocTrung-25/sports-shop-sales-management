@@ -3,6 +3,12 @@ import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { CreateImportRequest, InventoryImport } from '../models/inventory-import.model';
+import {
+  CreateInventorySupplierRequest,
+  InventorySupplier,
+  SupplierProduct,
+  SupplierProductOption
+} from '../models/inventory-supplier.model';
 import { ProductVariant } from '../models/sport-product.model';
 
 export interface LowStockItem {
@@ -42,6 +48,26 @@ export class InventoryService {
 
   getImportSuppliers(): Observable<string[]> {
     return this.http.get<string[]>(`${environment.apiUrl}/admin/imports/suppliers`);
+  }
+
+  getSuppliers(): Observable<InventorySupplier[]> {
+    return this.http.get<InventorySupplier[]>(`${environment.apiUrl}/admin/suppliers`);
+  }
+
+  createSupplier(request: CreateInventorySupplierRequest): Observable<InventorySupplier> {
+    return this.http.post<InventorySupplier>(`${environment.apiUrl}/admin/suppliers`, request);
+  }
+
+  getAvailableSupplierProducts(): Observable<SupplierProductOption[]> {
+    return this.http.get<SupplierProductOption[]>(`${environment.apiUrl}/admin/suppliers/products`);
+  }
+
+  getSupplierProducts(supplierId: number): Observable<SupplierProduct[]> {
+    return this.http.get<SupplierProduct[]>(`${environment.apiUrl}/admin/suppliers/${supplierId}/products`);
+  }
+
+  addProductToSupplier(supplierId: number, productId: number): Observable<void> {
+    return this.http.post<void>(`${environment.apiUrl}/admin/suppliers/${supplierId}/products`, { productId });
   }
 
   getLowStock(): Observable<LowStockItem[]> {

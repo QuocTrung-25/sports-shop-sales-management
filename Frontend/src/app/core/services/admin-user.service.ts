@@ -15,14 +15,26 @@ export interface RevenueReport {
   avgOrderValue: number;
   revenueByChannel: { online: number; pos: number };
   purchaseCost: number;
+  adminSales: number;
+  sellerCommission: number;
   profit: number;
-  chart: { label: string; from: string; to: string; purchaseCost: number; profit: number }[];
+  chart: {
+    label: string;
+    from: string;
+    to: string;
+    purchaseCost: number;
+    adminSales: number;
+    sellerCommission: number;
+    profit: number;
+  }[];
   breakdown: {
     date: string;
     revenue: number;
     onlineRevenue: number;
     posRevenue: number;
     orders: number;
+    adminSales: number;
+    sellerCommission: number;
   }[];
   topProducts: {
     variantId: number;

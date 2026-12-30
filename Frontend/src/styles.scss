@@ -1253,6 +1253,8 @@ hr {
 .seller-header-actions { display: flex; align-items: center; gap: 12px; }
 .seller-header-user { color: #475569; font-size: 13px; }
 .seller-page-content { min-width: 0; }
+.seller-products-page { max-width: 1800px; }
+.seller-product-thumbnail { width: 48px; height: 48px; object-fit: cover; border-radius: 8px; }
 .app-main-content-seller { min-height: 100vh; padding: 0; }
 
 @media (max-width: 760px) {
@@ -1331,6 +1333,14 @@ hr {
 }
 
 .report-legend-revenue {
+  background: #22c55e;
+}
+
+.report-legend-admin-sales {
+  background: #2563eb;
+}
+
+.report-legend-commission {
   background: #22c55e;
 }
 
@@ -1424,7 +1434,7 @@ hr {
 }
 
 .inventory-layout-admin {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
 }
 
 .inventory-layout > * {
@@ -1473,19 +1483,19 @@ hr {
 }
 
 .inventory-main-table.inventory-admin-table th:first-child {
-  width: 15%;
+  width: 12%;
 }
 
 .inventory-main-table.inventory-admin-table th:nth-child(2) {
-  width: 25%;
+  width: 20%;
 }
 
 .inventory-main-table.inventory-admin-table th:nth-child(3) {
-  width: 10%;
+  width: 8%;
 }
 
 .inventory-main-table.inventory-admin-table th:nth-child(4) {
-  width: 15%;
+  width: 12%;
 }
 
 .inventory-main-table.inventory-admin-table th:nth-child(5) {
@@ -1493,7 +1503,15 @@ hr {
 }
 
 .inventory-main-table.inventory-admin-table th:nth-child(6) {
-  width: 23%;
+  width: 12%;
+}
+
+.inventory-main-table.inventory-admin-table th:nth-child(7) {
+  width: 8%;
+}
+
+.inventory-main-table.inventory-admin-table th:nth-child(8) {
+  width: 16%;
 }
 
 .inventory-main-table:not(.inventory-admin-table) th:first-child {
@@ -1541,7 +1559,7 @@ hr {
   white-space: nowrap;
 }
 
-@media (max-width: 1023.98px) {
+@media (max-width: 1199.98px) {
   .inventory-layout-admin {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1567,7 +1585,7 @@ hr {
 
 .dashboard-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
 
@@ -1578,7 +1596,7 @@ hr {
 
 .dashboard-middle-grid {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   align-items: stretch;
 }
@@ -1622,16 +1640,16 @@ hr {
   border-radius: 0.2rem;
 }
 
-.dashboard-chart-revenue {
-  background: #22c55e;
-}
-
-.dashboard-chart-profit {
-  background: #ef4444;
-}
-
 .dashboard-chart-purchase {
   background: #f97316;
+}
+
+.dashboard-chart-admin-sales {
+  background: #2563eb;
+}
+
+.dashboard-chart-commission {
+  background: #22c55e;
 }
 
 .dashboard-chart-scroll {

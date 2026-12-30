@@ -18,10 +18,12 @@ public interface OrderSupportRepository extends JpaRepository<OrderSupportMessag
             select o.id as orderId, o.orderCode as orderCode, max(m.createdAt) as lastMessageAt
             from StoreOrder o, OrderSupportMessage m
             where o.id = m.orderId and o.channel = :channel
+              and (:sellerId is null or o.sellerId = :sellerId)
             group by o.id, o.orderCode
             order by max(m.createdAt) desc, o.id desc
             """)
-    List<ConversationSummary> findConversations(@Param("channel") OrderChannel channel);
+    List<ConversationSummary> findConversations(@Param("channel") OrderChannel channel,
+                                                @Param("sellerId") Long sellerId);
 
     interface ConversationSummary {
         Long getOrderId();

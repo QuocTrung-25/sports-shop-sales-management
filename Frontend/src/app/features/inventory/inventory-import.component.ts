@@ -1,9 +1,10 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, computed, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 
 import { CreateImportItemRequest, InventoryImport } from '../../core/models/inventory-import.model';
-import { ProductVariant } from '../../core/models/sport-product.model';
+import { InventorySupplier, SupplierProduct, SupplierProductVariant } from '../../core/models/inventory-supplier.model';
 import { InventoryService } from '../../core/services/inventory.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { ProductService, SportOption } from '../../core/services/product.service';
@@ -11,14 +12,13 @@ import { ProductService, SportOption } from '../../core/services/product.service
 type ImportMode = 'EXISTING' | 'NEW';
 type ImportLineForm = FormGroup<{
   mode: FormControl<ImportMode>;
+  productId: FormControl<number | null>;
   variantId: FormControl<number | null>;
   productName: FormControl<string>;
   brand: FormControl<string>;
   sportId: FormControl<number | null>;
   category: FormControl<string>;
-  basePrice: FormControl<number | null>;
   sizeLabel: FormControl<string>;
-  priceOverride: FormControl<number | null>;
   minStockThreshold: FormControl<number>;
   quantity: FormControl<number>;
   unitCost: FormControl<number>;
@@ -27,12 +27,12 @@ type ImportLineForm = FormGroup<{
 @Component({
   selector: 'app-inventory-import',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, ReactiveFormsModule],
+  imports: [CurrencyPipe, DatePipe, ReactiveFormsModule, RouterLink],
   templateUrl: './inventory-import.component.html'
 })
 export class InventoryImportComponent implements OnInit {
-  readonly variants = signal<ProductVariant[]>([]);
-  readonly suppliers = signal<string[]>([]);
+  readonly suppliers = signal<InventorySupplier[]>([]);
+  readonly supplierProducts = signal<SupplierProduct[]>([]);
   readonly sports = signal<SportOption[]>([]);
   readonly imports = signal<InventoryImport[]>([]);
   readonly error = signal('');
@@ -41,13 +41,16 @@ export class InventoryImportComponent implements OnInit {
   readonly successMessage = signal('');
   readonly lastReceipt = signal<InventoryImport | null>(null);
   readonly submitting = signal(false);
+  readonly supplierVariantCount = computed(() =>
+    this.supplierProducts().reduce((count, product) => count + product.variants.length, 0));
   private currentRequestId = this.generateRequestId();
 
   readonly importForm = new FormGroup({
-    supplier: new FormControl('', { nonNullable: true, validators: Validators.required }),
+    supplierId: new FormControl<number | null>(null, Validators.required),
     note: new FormControl('', { nonNullable: true }),
     items: new FormArray<ImportLineForm>([])
   });
+  private supplierProductsRequestId = 0;
 
   constructor(
     private readonly inventory: InventoryService,
@@ -62,17 +65,9 @@ export class InventoryImportComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.loadVariants();
     this.loadImports();
     this.loadSuppliers();
     this.loadSports();
-  }
-
-  loadVariants(): void {
-    this.inventory.getInventory().subscribe({
-      next: (items) => this.variants.set(items),
-      error: (err) => this.error.set(err?.error?.message || 'Không thể tải danh sách biến thể để nhập kho.')
-    });
   }
 
   loadImports(): void {
@@ -84,10 +79,42 @@ export class InventoryImportComponent implements OnInit {
 
   loadSuppliers(): void {
     this.supplierError.set('');
-    this.inventory.getImportSuppliers().subscribe({
+    this.inventory.getSuppliers().subscribe({
       next: (suppliers) => this.suppliers.set(suppliers),
       error: (err) => this.supplierError.set(err?.error?.message || 'Không thể tải gợi ý nhà cung cấp.')
     });
+  }
+
+  onSupplierChanged(): void {
+    const requestId = ++this.supplierProductsRequestId;
+    const supplierId = this.importForm.controls.supplierId.value;
+    this.supplierProducts.set([]);
+    this.supplierError.set('');
+    this.importLines.controls.forEach(line => {
+      line.controls.productId.setValue(null);
+      line.controls.variantId.setValue(null);
+    });
+    if (supplierId == null) return;
+
+    this.inventory.getSupplierProducts(supplierId).subscribe({
+      next: products => {
+        if (requestId === this.supplierProductsRequestId) this.supplierProducts.set(products);
+      },
+      error: err => {
+        if (requestId === this.supplierProductsRequestId) {
+          this.supplierError.set(err?.error?.message || 'Không thể tải sản phẩm của nhà cung cấp.');
+        }
+      }
+    });
+  }
+
+  productVariants(line: ImportLineForm): SupplierProductVariant[] {
+    const productId = line.controls.productId.value;
+    return this.supplierProducts().find(product => product.id === productId)?.variants ?? [];
+  }
+
+  selectProduct(index: number): void {
+    this.importLines.at(index).controls.variantId.setValue(null);
   }
 
   loadSports(): void {
@@ -101,14 +128,13 @@ export class InventoryImportComponent implements OnInit {
   addImportLine(): void {
     const line = new FormGroup({
       mode: new FormControl<ImportMode>('EXISTING', { nonNullable: true }),
+      productId: new FormControl<number | null>(null),
       variantId: new FormControl<number | null>(null),
       productName: new FormControl('', { nonNullable: true }),
       brand: new FormControl('', { nonNullable: true }),
       sportId: new FormControl<number | null>(null),
       category: new FormControl('', { nonNullable: true }),
-      basePrice: new FormControl<number | null>(null),
       sizeLabel: new FormControl('', { nonNullable: true }),
-      priceOverride: new FormControl<number | null>(null),
       minStockThreshold: new FormControl(5, { nonNullable: true }),
       quantity: new FormControl(1, { nonNullable: true, validators: [Validators.required, Validators.min(1)] }),
       unitCost: new FormControl(0, { nonNullable: true, validators: [Validators.required, Validators.min(0)] })
@@ -120,16 +146,13 @@ export class InventoryImportComponent implements OnInit {
   setLineMode(index: number, mode: ImportMode): void {
     const line = this.importLines.at(index);
     line.controls.mode.setValue(mode);
+    line.controls.productId.setValidators(mode === 'EXISTING' ? Validators.required : null);
     line.controls.variantId.setValidators(mode === 'EXISTING' ? Validators.required : null);
     line.controls.productName.setValidators(mode === 'NEW' ? Validators.required : null);
     line.controls.brand.setValidators(mode === 'NEW' ? Validators.required : null);
     line.controls.sportId.setValidators(mode === 'NEW' ? Validators.required : null);
     line.controls.category.setValidators(mode === 'NEW' ? Validators.required : null);
-    line.controls.basePrice.setValidators(mode === 'NEW'
-      ? [Validators.required, Validators.min(0)]
-      : null);
     line.controls.sizeLabel.setValidators(mode === 'NEW' ? Validators.required : null);
-    line.controls.priceOverride.setValidators(Validators.min(0));
     line.controls.minStockThreshold.setValidators(mode === 'NEW'
       ? [Validators.required, Validators.min(0)]
       : null);
@@ -151,6 +174,10 @@ export class InventoryImportComponent implements OnInit {
     }, 0);
   }
 
+  adminSalePrice(unitCost: number | null): number {
+    return Math.round(((Number(unitCost) || 0) * 1.02 + Number.EPSILON) * 100) / 100;
+  }
+
   submitImport(): void {
     if (this.submitting()) return;
     if (this.importForm.invalid) {
@@ -161,10 +188,10 @@ export class InventoryImportComponent implements OnInit {
     this.error.set('');
     this.successMessage.set('');
     const raw = this.importForm.getRawValue();
-    const supplier = raw.supplier.trim();
-    if (!supplier) {
-      this.importForm.controls.supplier.markAsTouched();
-      this.error.set('Nhà cung cấp là bắt buộc.');
+    const supplierId = raw.supplierId;
+    if (supplierId == null) {
+      this.importForm.controls.supplierId.markAsTouched();
+      this.error.set('Vui lòng chọn nhà cung cấp.');
       return;
     }
 
@@ -182,7 +209,7 @@ export class InventoryImportComponent implements OnInit {
         items.push({ mode: 'EXISTING', variantId: line.variantId, ...common });
         continue;
       }
-      if (line.sportId == null || line.basePrice == null) {
+      if (line.sportId == null) {
         this.error.set('Vui lòng nhập đầy đủ thông tin sản phẩm mới.');
         return;
       }
@@ -193,9 +220,8 @@ export class InventoryImportComponent implements OnInit {
           brand: line.brand.trim(),
           sportId: line.sportId,
           category: line.category,
-          basePrice: Number(line.basePrice),
+          basePrice: Number(line.unitCost),
           sizeLabel: line.sizeLabel.trim(),
-          ...(line.priceOverride != null ? { priceOverride: Number(line.priceOverride) } : {}),
           minStockThreshold: Number(line.minStockThreshold)
         },
         ...common
@@ -204,7 +230,7 @@ export class InventoryImportComponent implements OnInit {
 
     this.submitting.set(true);
     this.inventory.createImport({
-      supplier,
+      supplierId,
       note: raw.note.trim() || undefined,
       requestId: this.currentRequestId,
       items
@@ -215,12 +241,11 @@ export class InventoryImportComponent implements OnInit {
         this.successMessage.set(`Đã lập phiếu nhập ${receipt.importCode} thành công.`);
         this.notifications.show(`Đã lập phiếu nhập ${receipt.importCode} thành công.`, 'success');
         this.currentRequestId = this.generateRequestId();
-        this.importForm.reset({ supplier: '', note: '' });
+        this.importForm.reset({ supplierId, note: '' });
         this.importLines.clear();
         this.addImportLine();
-        this.loadVariants();
+        this.onSupplierChanged();
         this.loadImports();
-        this.loadSuppliers();
       },
       error: (err) => {
         this.submitting.set(false);

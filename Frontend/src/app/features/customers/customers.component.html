@@ -36,7 +36,7 @@
           } @else {
             <div class="table-responsive border-0 shadow-none">
               <table class="table table-hover align-middle">
-                <thead><tr><th>Khách hàng</th><th>Số điện thoại</th><th>Hạng</th><th>Tổng chi tiêu</th><th></th></tr></thead>
+                <thead><tr><th>Khách hàng</th><th>Số điện thoại</th><th>Hạng</th><th>Tổng mua tại gian hàng</th><th></th></tr></thead>
                 <tbody>
                   @for (customer of customers(); track customer.id) {
                     <tr [class.table-active]="selectedCustomer()?.id === customer.id">
@@ -60,7 +60,7 @@
     <div class="col-xl-5">
       <div class="card">
         <div class="card-header">
-          <h2 class="h5 mb-0">{{ selectedCustomer() ? 'Lịch sử mua hàng' : 'Chi tiết khách hàng' }}</h2>
+          <h2 class="h5 mb-0">{{ selectedCustomer() ? 'Lịch sử mua tại gian hàng này' : 'Chi tiết khách hàng' }}</h2>
         </div>
         <div class="card-body">
           @if (selectedCustomer(); as customer) {
@@ -72,7 +72,35 @@
                 <article class="border rounded-3 p-3 mb-2">
                   <div class="d-flex justify-content-between gap-2"><strong>{{ order.orderCode }}</strong><span class="badge text-bg-light">{{ order.status }}</span></div>
                   <div class="small text-secondary mt-1">{{ order.channel === 'POS' ? 'Tại quầy' : 'Online' }} · {{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</div>
-                  <div class="d-flex justify-content-between mt-2"><span>{{ order.items.length }} dòng sản phẩm</span><strong>{{ order.totalAmount | currency:'VND':'symbol':'1.0-0' }}</strong></div>
+                  <div class="mt-3 border-top">
+                    @for (item of order.items; track item.variantId) {
+                      <div class="d-flex justify-content-between align-items-start gap-3 border-bottom py-2">
+                        <div>
+                          <div class="fw-semibold">{{ item.productName }}</div>
+                          <div class="small text-secondary">
+                            Cỡ {{ item.sizeLabel }} · {{ item.quantity }} × {{ item.unitPrice | currency:'VND':'symbol':'1.0-0' }}
+                          </div>
+                        </div>
+                        <strong class="text-nowrap">{{ item.lineTotal | currency:'VND':'symbol':'1.0-0' }}</strong>
+                      </div>
+                    } @empty {
+                      <div class="small text-secondary py-2">Đơn hàng chưa có chi tiết sản phẩm.</div>
+                    }
+                  </div>
+                  <div class="d-flex justify-content-between mt-2">
+                    <span>Tạm tính</span>
+                    <strong>{{ order.subtotalAmount | currency:'VND':'symbol':'1.0-0' }}</strong>
+                  </div>
+                  @if (order.discountAmount > 0) {
+                    <div class="d-flex justify-content-between small text-secondary">
+                      <span>Giảm giá</span>
+                      <span>-{{ order.discountAmount | currency:'VND':'symbol':'1.0-0' }}</span>
+                    </div>
+                  }
+                  <div class="d-flex justify-content-between mt-1">
+                    <span>Tổng thanh toán</span>
+                    <strong>{{ order.totalAmount | currency:'VND':'symbol':'1.0-0' }}</strong>
+                  </div>
                 </article>
               } @empty {
                 <div class="text-center text-secondary py-4">Khách hàng chưa có đơn hàng.</div>

@@ -6,7 +6,9 @@
     </div>
     <div class="d-flex align-items-center gap-2">
       <span class="badge text-bg-primary">{{ products().length }} sản phẩm</span>
-      <button type="button" class="btn btn-primary btn-sm" (click)="openCreate()">+ Thêm sản phẩm</button>
+      @if (!bestSelling()) {
+        <button type="button" class="btn btn-primary btn-sm" (click)="openCreate()">+ Thêm sản phẩm</button>
+      }
     </div>
   </div>
 
@@ -27,6 +29,7 @@
       [editingProduct]="editingProduct()"
       [serverError]="formError()"
       [saving]="saving()"
+      [allowStockEdit]="false"
       (productSaved)="saveProduct($event)"
       (cancelled)="cancelForm()" />
   }
@@ -70,15 +73,20 @@
     <p class="text-secondary mt-4">Đang tải sản phẩm...</p>
   } @else {
     <div class="table-responsive">
-      <table class="table table-hover align-middle">
+      <table class="table table-hover align-middle catalog-admin-product-table"
+        [class.catalog-best-selling-table]="bestSelling()">
         <thead class="table-dark">
           <tr>
             <th>ID</th>
-            <th>Tên</th>
+            <th>Sản phẩm</th>
+            <th>Trạng thái</th>
+            <th>Chủ gian hàng</th>
+            <th>Kênh bán</th>
             <th>Loại / Môn</th>
             <th>Thương hiệu</th>
             <th>Biến thể (SKU · Size · Tồn)</th>
-            <th class="text-end">Giá cơ bản</th>
+            <th class="text-end">Giá nhập</th>
+            <th class="text-end">Giá trên sàn</th>
             @if (bestSelling()) { <th class="text-end">Đã bán</th> }
             <th class="text-end">Thao tác</th>
           </tr>
@@ -86,11 +94,31 @@
         <tbody>
           <tr *ngFor="let product of visibleProducts(); trackBy: trackProduct">
             <td>{{ product.id ?? '—' }}</td>
-            <td class="fw-semibold"><span class="catalog-product-name" [title]="product.name || 'Chưa có tên sản phẩm'">{{ product.name || 'Chưa có tên sản phẩm' }}</span></td>
-            <td>{{ product.type || '—' }} · {{ product.sport || '—' }}</td>
-            <td>{{ product.brand || '—' }}</td>
+            <td class="fw-semibold">
+              @if (product.imageUrl) {
+                <img class="seller-product-thumbnail me-2" [src]="product.imageUrl" [alt]="product.name">
+              }
+              <span class="catalog-product-name" [title]="product.name || 'Chưa có tên sản phẩm'">{{ product.name || 'Chưa có tên sản phẩm' }}</span>
+              @if (product.description) { <small class="catalog-product-name d-block text-secondary fw-normal" [title]="product.description">{{ product.description }}</small> }
+            </td>
             <td>
-              <div class="d-flex flex-wrap gap-1">
+              <span class="badge" [class.text-bg-success]="product.active !== false"
+                [class.text-bg-secondary]="product.active === false">
+                {{ product.active === false ? 'Ngừng kinh doanh' : 'Đang bán' }}
+              </span>
+            </td>
+            <td><span class="catalog-cell-truncate" [title]="product.sellerId == null ? 'Quản trị' : 'Seller #' + product.sellerId">{{ product.sellerId == null ? 'Quản trị' : 'Seller #' + product.sellerId }}</span></td>
+            <td>
+              @switch (product.salesChannel) {
+                @case ('ONLINE') { <span class="badge text-bg-info">Online</span> }
+                @case ('POS') { <span class="badge text-bg-warning">Tại quầy</span> }
+                @default { <span class="badge text-bg-success">Online + quầy</span> }
+              }
+            </td>
+            <td><span class="catalog-cell-truncate" [title]="(product.type || '—') + ' · ' + (product.sport || '—')">{{ product.type || '—' }} · {{ product.sport || '—' }}</span></td>
+            <td><span class="catalog-cell-truncate" [title]="product.brand || '—'">{{ product.brand || '—' }}</span></td>
+            <td>
+              <div class="d-flex flex-wrap gap-1 catalog-variants-list">
                 @if (product.variants?.length) {
                   <span
                     *ngFor="let variant of product.variants; trackBy: trackVariant"
@@ -103,11 +131,25 @@
                 }
               </div>
             </td>
-            <td class="text-end">
+            <td class="text-end text-nowrap">
               @if (product.basePrice != null) {
                 {{ product.basePrice | currency:'VND':'symbol':'1.0-0' }}
               } @else if (product.price != null) {
                 {{ product.price | currency:'VND':'symbol':'1.0-0' }}
+              } @else {
+                <span class="text-secondary">Chưa có giá</span>
+              }
+            </td>
+            <td class="text-end">
+              @if (minOnlinePrice(product); as minimumPrice) {
+                <span class="text-nowrap" [title]="'Giá thấp nhất - cao nhất trên sàn'">
+                  {{ minimumPrice | currency:'VND':'symbol':'1.0-0' }}
+                  @if (maxOnlinePrice(product); as maximumPrice) {
+                    @if (maximumPrice > minimumPrice) {
+                      <small class="d-block text-secondary text-nowrap">đến {{ maximumPrice | currency:'VND':'symbol':'1.0-0' }}</small>
+                    }
+                  }
+                </span>
               } @else {
                 <span class="text-secondary">Chưa có giá</span>
               }
@@ -117,14 +159,23 @@
             }
             <td class="text-end text-nowrap">
               <button type="button" class="btn btn-sm btn-outline-primary me-1" [disabled]="saving() || changingStatusId() !== null" (click)="openEdit(product)">Sửa</button>
-              <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="saving() || changingStatusId() !== null" (click)="deactivateProduct(product)">
-                {{ changingStatusId() === product.id ? 'Đang cập nhật...' : 'Ngừng KD' }}
+              <button type="button" class="btn btn-sm btn-outline-danger"
+                [disabled]="product.active === false || saving() || changingStatusId() !== null"
+                (click)="deactivateProduct(product)">
+                {{ product.active === false ? 'Đã ngừng' : changingStatusId() === product.id ? 'Đang cập nhật...' : 'Ngừng KD' }}
               </button>
             </td>
           </tr>
-          @if (visibleProducts().length === 0) {
+          @if (visibleProducts().length === 0 && !error()) {
             <tr>
-              <td [attr.colspan]="bestSelling() ? 8 : 7" class="text-center text-secondary py-4">Không có sản phẩm phù hợp.</td>
+              <td [attr.colspan]="bestSelling() ? 12 : 11" class="text-center text-secondary py-4">
+                @if (products().length === 0 && !bestSelling()) {
+                  Chưa có sản phẩm nào.
+                  <button type="button" class="btn btn-link btn-sm" (click)="openCreate()">Thêm sản phẩm ngay</button>
+                } @else {
+                  Không có sản phẩm phù hợp.
+                }
+              </td>
             </tr>
           }
         </tbody>

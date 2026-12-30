@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { SportProduct } from '../models/sport-product.model';
@@ -17,6 +17,11 @@ export class ProductService {
 
   getProducts(): Observable<SportProduct[]> {
     return this.http.get<SportProduct[]>(`${environment.apiUrl}/products`);
+  }
+
+  getSellerProducts(channel?: 'ONLINE' | 'POS'): Observable<SportProduct[]> {
+    return this.http.get<SportProduct[]>(`${environment.apiUrl}/seller/products`,
+      channel ? { params: { channel } } : {});
   }
 
   getProduct(id: number): Observable<SportProduct> {
@@ -52,6 +57,30 @@ export class ProductService {
 
   createProduct(product: SportProduct): Observable<SportProduct> {
     return this.http.post<SportProduct>(`${environment.apiUrl}/products`, product);
+  }
+
+  createSellerProduct(product: SportProduct): Observable<SportProduct> {
+    return this.http.post<SportProduct>(`${environment.apiUrl}/seller/products`, product);
+  }
+
+  updateSellerProduct(id: number, product: SportProduct): Observable<SportProduct> {
+    return this.http.put<SportProduct>(`${environment.apiUrl}/seller/products/${id}`, product);
+  }
+
+  deactivateSellerProduct(id: number): Observable<void> {
+    return this.http.delete<void>(`${environment.apiUrl}/seller/products/${id}`);
+  }
+
+  uploadImage(image: File): Observable<{ imageUrl: string }> {
+    const form = new FormData();
+    form.append('image', image);
+    const baseUrl = environment.apiUrl.replace(/\/api\/?$/, '');
+    return this.http.post<{ imageUrl: string }>(`${environment.apiUrl}/uploads/images`, form).pipe(
+      map(response => ({
+        ...response,
+        imageUrl: response.imageUrl.startsWith('http') ? response.imageUrl : `${baseUrl}${response.imageUrl}`
+      }))
+    );
   }
 
   updateProduct(id: number, product: SportProduct): Observable<SportProduct> {

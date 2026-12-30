@@ -32,6 +32,7 @@ public interface OrderRepository extends JpaRepository<StoreOrder, Long> {
             where (:channel is null or o.channel = :channel)
               and (:status is null or o.status = :status)
               and (:customerId is null or o.customerId = :customerId)
+              and (:sellerId is null or o.sellerId = :sellerId)
               and (:fromTime is null or o.createdAt >= :fromTime)
               and (:toTime is null or o.createdAt <= :toTime)
               and (:search is null
@@ -43,6 +44,7 @@ public interface OrderRepository extends JpaRepository<StoreOrder, Long> {
     List<StoreOrder> search(@Param("channel") OrderChannel channel,
                             @Param("status") OrderStatus status,
                             @Param("customerId") Long customerId,
+                            @Param("sellerId") Long sellerId,
                             @Param("fromTime") LocalDateTime fromTime,
                             @Param("toTime") LocalDateTime toTime,
                             @Param("search") String search);

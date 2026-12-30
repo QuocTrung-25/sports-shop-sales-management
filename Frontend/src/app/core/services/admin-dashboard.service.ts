@@ -16,6 +16,8 @@ export interface AdminDashboardSummary {
   completedOrders: number;
   totalImportCost: number;
   estimatedProfit: number;
+  adminSales: number;
+  sellerCommission: number;
   pendingOrders: PendingOrder[];
 }
 

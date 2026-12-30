@@ -8,7 +8,7 @@ export interface FavoriteProduct {
   id: number;
   name: string;
   brand: string;
-  basePrice: number;
+  onlinePrice: number;
   imageUrl: string | null;
   active: boolean;
 }

@@ -38,8 +38,9 @@ public class OrderSupportService {
 
     @Transactional(readOnly = true)
     public List<Conversation> inbox(Long accountId) {
-        requireStaff(accountId);
-        return messages.findConversations(OrderChannel.ONLINE).stream()
+        UserAccount staff = requireStaff(accountId);
+        Long sellerId = AccountRole.ROLE_SELLER.name().equals(staff.getRole()) ? staff.getId() : null;
+        return messages.findConversations(OrderChannel.ONLINE, sellerId).stream()
                 .map(row -> new Conversation(row.getOrderId(), row.getOrderCode(), row.getLastMessageAt()))
                 .toList();
     }
@@ -71,7 +72,9 @@ public class OrderSupportService {
         if (staff) {
             StoreOrder order = (lock ? orders.findByIdForUpdate(orderId) : orders.findById(orderId))
                     .orElseThrow(OrderSupportService::missing);
-            if (order.getChannel() != OrderChannel.ONLINE || !messages.existsByOrderId(orderId)) throw missing();
+            if (order.getChannel() != OrderChannel.ONLINE || !messages.existsByOrderId(orderId)
+                    || (AccountRole.ROLE_SELLER.name().equals(user.getRole())
+                    && !user.getId().equals(order.getSellerId()))) throw missing();
             return order;
         }
 

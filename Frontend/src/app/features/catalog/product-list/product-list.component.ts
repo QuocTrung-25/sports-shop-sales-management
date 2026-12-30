@@ -3,7 +3,7 @@ import { CurrencyPipe, NgFor } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 
-import { ProductVariant, SportProduct } from '../../../core/models/sport-product.model';
+import { ProductVariant, SportProduct, productOnlinePrice, variantPrice } from '../../../core/models/sport-product.model';
 import { ProductService } from '../../../core/services/product.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { ProductFormComponent } from '../product-form/product-form.component';
@@ -12,7 +12,33 @@ import { ProductFormComponent } from '../product-form/product-form.component';
   selector: 'app-product-list',
   standalone: true,
   imports: [CurrencyPipe, NgFor, ReactiveFormsModule, ProductFormComponent],
-  templateUrl: './product-list.component.html'
+  templateUrl: './product-list.component.html',
+  styles: [`
+    .catalog-admin-product-table { min-width: 1400px; table-layout: fixed; }
+    .catalog-admin-product-table.catalog-best-selling-table { min-width: 1480px; }
+    .catalog-admin-product-table thead th {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.2;
+      vertical-align: middle;
+    }
+    .catalog-admin-product-table th:nth-child(1) { width: 3rem; }
+    .catalog-admin-product-table th:nth-child(2) { width: 12rem; }
+    .catalog-admin-product-table th:nth-child(3) { width: 6rem; }
+    .catalog-admin-product-table th:nth-child(4) { width: 7rem; }
+    .catalog-admin-product-table th:nth-child(5) { width: 8rem; }
+    .catalog-admin-product-table th:nth-child(6) { width: 8rem; }
+    .catalog-admin-product-table th:nth-child(7) { width: 6rem; }
+    .catalog-admin-product-table th:nth-child(8) { width: 11rem; }
+    .catalog-admin-product-table th:nth-child(9),
+    .catalog-admin-product-table th:nth-child(10) { width: 8rem; }
+    .catalog-admin-product-table th:nth-child(11) { width: 5rem; }
+    .catalog-admin-product-table th:last-child { width: 8rem; }
+    .catalog-admin-product-table .catalog-product-name,
+    .catalog-admin-product-table .catalog-cell-truncate { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .catalog-admin-product-table .catalog-variants-list { max-height: 2.5rem; overflow: hidden; }
+    .catalog-admin-product-table .catalog-variant-badge { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  `]
 })
 export class ProductListComponent implements OnInit {
   private readonly pageSize = 12;
@@ -67,6 +93,7 @@ export class ProductListComponent implements OnInit {
     this.loading.set(true);
     this.error.set('');
     const filters: Record<string, string> = { ...this.filterForm.getRawValue() };
+    filters['includeInactive'] = 'true';
     if (this.bestSelling()) {
       filters['sort'] = 'best_selling';
       filters['period'] = this.period();
@@ -100,6 +127,17 @@ export class ProductListComponent implements OnInit {
 
   trackVariant(_index: number, variant: ProductVariant): ProductVariant {
     return variant;
+  }
+
+  minOnlinePrice(product: SportProduct): number | null {
+    return productOnlinePrice(product);
+  }
+
+  maxOnlinePrice(product: SportProduct): number | null {
+    const prices = (product.variants ?? [])
+      .map(variant => variantPrice(product, variant))
+      .filter((price): price is number => price != null);
+    return prices.length ? Math.max(...prices) : productOnlinePrice(product);
   }
 
   resetFilters(): void {

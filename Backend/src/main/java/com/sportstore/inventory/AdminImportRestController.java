@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/admin/imports")
-@PreAuthorize("hasRole('ADMIN')")
 public class AdminImportRestController {
 
     private final InventoryImportService importService;
@@ -29,11 +28,13 @@ public class AdminImportRestController {
     }
 
     @GetMapping("/suppliers")
+    @PreAuthorize("hasRole('ADMIN')")
     public List<String> getSuppliers() {
         return importService.listSuppliers();
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<InventoryImport> createImport(
             @RequestBody InventoryImportService.ImportRequest request,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,

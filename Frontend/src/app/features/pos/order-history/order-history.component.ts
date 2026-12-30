@@ -35,7 +35,7 @@ export class OrderHistoryComponent implements OnInit {
   load(): void {
     this.loading.set(true);
     this.error.set('');
-    this.orderService.search({
+    this.orderService.searchSeller({
       channel: 'ONLINE',
       status: (this.status || undefined) as OrderStatus | undefined,
       from: this.from || undefined,
@@ -61,17 +61,17 @@ export class OrderHistoryComponent implements OnInit {
 
   confirm(order: Order): void {
     this.runAction(order, 'Xác nhận đơn này?',
-      () => this.orderService.confirm(order.id), 'Đã xác nhận đơn hàng.');
+      () => this.orderService.confirmSeller(order.id), 'Đã xác nhận đơn hàng.');
   }
 
   reject(order: Order): void {
     this.runAction(order, 'Từ chối đơn PENDING này?',
-      () => this.orderService.reject(order.id), 'Đã từ chối đơn hàng.');
+      () => this.orderService.rejectSeller(order.id), 'Đã từ chối đơn hàng.');
   }
 
   cancel(order: Order): void {
     this.runAction(order, 'Hủy đơn đã xác nhận? Tồn kho sẽ được hoàn lại.',
-      () => this.orderService.cancel(order.id), 'Đã hủy đơn và hoàn tồn kho.');
+      () => this.orderService.cancelSeller(order.id), 'Đã hủy đơn và hoàn tồn kho.');
   }
 
   collectCod(order: Order): void {
@@ -82,7 +82,7 @@ export class OrderHistoryComponent implements OnInit {
 
   complete(order: Order): void {
     this.runAction(order, 'Xác nhận đã giao đơn hàng?',
-      () => this.orderService.complete(order.id), 'Đã hoàn tất đơn hàng.');
+      () => this.orderService.completeSeller(order.id), 'Đã hoàn tất đơn hàng.');
   }
 
   statusLabel(status: OrderStatus): string {

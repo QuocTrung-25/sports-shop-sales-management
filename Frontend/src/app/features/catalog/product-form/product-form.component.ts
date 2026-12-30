@@ -1,7 +1,8 @@
+import { DecimalPipe } from '@angular/common';
 import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges, signal } from '@angular/core';
-import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormArray, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 
-import { ProductVariant, SportProduct } from '../../../core/models/sport-product.model';
+import { ProductSalesChannel, ProductVariant, SportProduct } from '../../../core/models/sport-product.model';
 import { ProductService, SportOption } from '../../../core/services/product.service';
 
 type VariantFormGroup = FormGroup<{
@@ -12,10 +13,20 @@ type VariantFormGroup = FormGroup<{
   stock: FormControl<number>;
 }>;
 
+function variantPricesMustExceedBasePrice(control: AbstractControl): ValidationErrors | null {
+  const basePrice = Number(control.get('basePrice')?.value);
+  const variants = control.get('variants') as FormArray<VariantFormGroup> | null;
+  if (!variants || !Number.isFinite(basePrice)) return null;
+  return variants.controls.some(variant => {
+    const priceOverride = variant.controls.priceOverride.value;
+    return priceOverride != null && Number(priceOverride) <= basePrice;
+  }) ? { priceOverrideMustExceedBasePrice: true } : null;
+}
+
 @Component({
   selector: 'app-product-form',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [DecimalPipe, ReactiveFormsModule],
   templateUrl: './product-form.component.html'
 })
 export class ProductFormComponent implements OnChanges, OnInit {
@@ -23,11 +34,14 @@ export class ProductFormComponent implements OnChanges, OnInit {
   @Input() editingProduct: SportProduct | null = null;
   @Input() serverError = '';
   @Input() saving = false;
+  @Input() allowStockEdit = true;
   @Output() readonly productSaved = new EventEmitter<SportProduct>();
   @Output() readonly cancelled = new EventEmitter<void>();
 
   readonly sports = signal<SportOption[]>([]);
   readonly sportsError = signal('');
+  readonly imageUploading = signal(false);
+  readonly imageError = signal('');
 
   readonly form = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: Validators.required }),
@@ -38,13 +52,33 @@ export class ProductFormComponent implements OnChanges, OnInit {
       nonNullable: true,
       validators: [Validators.required, Validators.min(0)]
     }),
+    salesChannel: new FormControl<ProductSalesChannel>('BOTH', { nonNullable: true, validators: Validators.required }),
     imageUrl: new FormControl('', { nonNullable: true }),
     description: new FormControl('', { nonNullable: true }),
     variants: new FormArray<VariantFormGroup>([])
-  });
+  }, { validators: variantPricesMustExceedBasePrice });
 
   constructor(private readonly productService: ProductService) {
     this.addVariant();
+  }
+
+  uploadImage(event: Event): void {
+    const input = event.currentTarget as HTMLInputElement;
+    const image = input.files?.[0];
+    input.value = '';
+    if (!image) return;
+    this.imageError.set('');
+    this.imageUploading.set(true);
+    this.productService.uploadImage(image).subscribe({
+      next: response => {
+        this.form.controls.imageUrl.setValue(response.imageUrl);
+        this.imageUploading.set(false);
+      },
+      error: error => {
+        this.imageError.set(error?.error?.message || 'Không thể tải ảnh lên.');
+        this.imageUploading.set(false);
+      }
+    });
   }
 
   ngOnInit(): void {
@@ -58,6 +92,16 @@ export class ProductFormComponent implements OnChanges, OnInit {
     return this.form.controls.variants;
   }
 
+  get isSellerPricing(): boolean {
+    return this.editingProduct ? this.editingProduct.sellerId != null : this.allowStockEdit;
+  }
+
+  platformPrice(priceOverride: number | null): number {
+    const salePrice = priceOverride ?? this.form.controls.basePrice.value;
+    const multiplier = this.isSellerPricing ? 1.05 : 1.02;
+    return Math.round((salePrice * multiplier + Number.EPSILON) * 100) / 100;
+  }
+
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['editingProduct']) {
       this.variantsArray.clear();
@@ -68,6 +112,7 @@ export class ProductFormComponent implements OnChanges, OnInit {
           sport: this.editingProduct.sport ?? '',
           brand: this.editingProduct.brand ?? '',
           basePrice: this.editingProduct.basePrice ?? this.editingProduct.price ?? 0,
+          salesChannel: this.editingProduct.salesChannel ?? 'BOTH',
           imageUrl: this.editingProduct.imageUrl ?? '',
           description: this.editingProduct.description ?? ''
         });
@@ -86,6 +131,7 @@ export class ProductFormComponent implements OnChanges, OnInit {
           sport: '',
           brand: '',
           basePrice: 0,
+          salesChannel: 'BOTH',
           imageUrl: '',
           description: ''
         });
@@ -95,12 +141,17 @@ export class ProductFormComponent implements OnChanges, OnInit {
   }
 
   addVariant(variant?: ProductVariant): void {
+    const requiresInitialStock = this.allowStockEdit && variant?.id == null;
     this.variantsArray.push(new FormGroup({
       id: new FormControl<number | null>(variant?.id ?? null),
       sku: new FormControl(variant?.sku ?? '', { nonNullable: true }),
       sizeLabel: new FormControl(variant?.sizeLabel ?? '', { nonNullable: true, validators: Validators.required }),
-      priceOverride: new FormControl<number | null>(variant?.priceOverride ?? null, [Validators.min(0)]),
-      stock: new FormControl(variant?.stock ?? 0, { nonNullable: true, validators: [Validators.required, Validators.min(0)] })
+      priceOverride: new FormControl<number | null>(
+        this.isSellerPricing ? variant?.priceOverride ?? null : null, [Validators.min(0)]),
+      stock: new FormControl(variant?.stock ?? (this.allowStockEdit ? 1 : 0), {
+        nonNullable: true,
+        validators: [Validators.required, Validators.min(requiresInitialStock ? 1 : 0), Validators.pattern(/^\d+$/)]
+      })
     }));
   }
 
@@ -121,8 +172,9 @@ export class ProductFormComponent implements OnChanges, OnInit {
       ...(v.id != null ? { id: v.id } : {}),
       sku: v.id != null ? v.sku.trim() : '',
       sizeLabel: v.sizeLabel.trim(),
-      priceOverride: v.priceOverride != null && v.priceOverride !== ('' as unknown) ? Number(v.priceOverride) : null,
-      stock: Number(v.stock)
+      priceOverride: this.isSellerPricing && v.priceOverride != null && v.priceOverride !== ('' as unknown)
+        ? Number(v.priceOverride) : null,
+      stock: this.allowStockEdit ? Number(v.stock) : 0
     }));
 
     this.productSaved.emit({
@@ -132,6 +184,7 @@ export class ProductFormComponent implements OnChanges, OnInit {
       sport: raw.sport.trim(),
       brand: raw.brand.trim(),
       basePrice: Number(raw.basePrice),
+      salesChannel: raw.salesChannel,
       imageUrl: raw.imageUrl.trim(),
       description: raw.description.trim(),
       active: true,

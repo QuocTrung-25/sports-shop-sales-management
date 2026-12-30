@@ -3,13 +3,11 @@ package com.sportstore.catalog;
 import javax.money.Monetary;
 import javax.money.MonetaryAmount;
 
-import com.sportstore.config.ApiException;
 import org.salespointframework.catalog.Product.ProductIdentifier;
 import org.salespointframework.inventory.UniqueInventory;
 import org.salespointframework.inventory.UniqueInventoryItem;
 import org.salespointframework.quantity.Metric;
 import org.salespointframework.quantity.Quantity;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,34 +28,24 @@ public class SalespointCatalogSyncService {
     public void synchronize(SportProduct product, ProductVariant variant) {
         MonetaryAmount price = Monetary.getDefaultAmountFactory()
                 .setCurrency("VND")
-                .setNumber(variant.getPriceOverride() != null ? variant.getPriceOverride() : product.getBasePrice())
+                .setNumber(variant.salePrice())
                 .create();
 
         String salespointProductId = variant.getSalespointProductId();
-        if (salespointProductId == null || salespointProductId.isBlank()) {
-            SportCatalogItem item = new SportCatalogItem(
-                    product.getName(),
-                    price,
-                    variant.getSku(),
-                    variant.getSizeLabel(),
-                    product.getType(),
-                    product.getSport(),
-                    product.getBrand());
-            SportCatalogItem saved = sportCatalog.save(item);
-            variant.setSalespointProductId(saved.getId().toString());
-            ensureInventoryItem(saved);
-            return;
-        }
-
-        SportCatalogItem item = sportCatalog.findById(ProductIdentifier.of(salespointProductId))
-                .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT,
-                        "Không tìm thấy sản phẩm Salespoint với ID " + salespointProductId + "."));
+        SportCatalogItem item = (salespointProductId == null || salespointProductId.isBlank()
+                ? java.util.Optional.<SportCatalogItem>empty()
+                : sportCatalog.findById(ProductIdentifier.of(salespointProductId)))
+                .or(() -> sportCatalog.findBySkuIgnoreCase(variant.getSku()))
+                .orElseGet(() -> new SportCatalogItem(
+                        product.getName(), price, variant.getSku(), variant.getSizeLabel(),
+                        product.getType(), product.getSport(), product.getBrand()));
         item.setName(product.getName());
         item.setPrice(price);
         item.setSku(variant.getSku());
         item.setSizeLabel(variant.getSizeLabel());
         item.syncCategories(product.getType(), product.getSport(), product.getBrand());
         SportCatalogItem saved = sportCatalog.save(item);
+        variant.setSalespointProductId(saved.getId().toString());
         ensureInventoryItem(saved);
     }
 

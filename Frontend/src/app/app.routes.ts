@@ -4,10 +4,8 @@ import { ProductListComponent } from './features/catalog/product-list/product-li
 import { LoginComponent } from './features/auth/login/login.component';
 import { ShopComponent } from './features/shop/catalog/shop.component';
 import { ProductDetailComponent } from './features/shop/product-detail/product-detail.component';
-import { InventoryComponent } from './features/inventory/inventory.component';
 import { CustomersComponent } from './features/customers/customers.component';
 import { AdminUsersComponent } from './features/admin/admin-users.component';
-import { InventoryImportComponent } from './features/inventory/inventory-import.component';
 import { AdminReportComponent } from './features/admin/admin-report.component';
 import { AdminOrdersComponent } from './features/admin/admin-orders.component';
 import { DashboardComponent } from './features/dashboard/dashboard.component';
@@ -16,6 +14,10 @@ import { SellerDashboardComponent } from './features/dashboard/seller-dashboard.
 import { CartCheckoutComponent } from './features/pos/cart-checkout/cart-checkout.component';
 import { SellerLayoutComponent } from './features/seller/seller-layout.component';
 import { SellerProductsComponent } from './features/seller/seller-products.component';
+import { SellerSalesHistoryComponent } from './features/seller/sales-history/seller-sales-history.component';
+import { InventoryComponent } from './features/inventory/inventory.component';
+import { InventoryImportComponent } from './features/inventory/inventory-import.component';
+import { AdminSuppliersComponent } from './features/inventory/admin-suppliers.component';
 import { authGuard } from './core/guards/auth.guard';
 import { buyerGuard } from './core/guards/buyer.guard';
 import { adminGuard } from './core/guards/admin.guard';
@@ -54,13 +56,13 @@ export const routes: Routes = [
   },
   { path: 'admin/dashboard', component: DashboardComponent, canActivate: [adminGuard] },
   { path: 'admin/products', component: ProductListComponent, canActivate: [adminGuard] },
-  { path: 'admin/products/new', component: ProductListComponent, canActivate: [adminGuard] },
   { path: 'admin/products/edit/:id', component: ProductListComponent, canActivate: [adminGuard] },
-  { path: 'admin/inventory', component: InventoryComponent, canActivate: [adminGuard] },
-  { path: 'admin/imports', component: InventoryImportComponent, canActivate: [adminGuard] },
   { path: 'admin/users', component: AdminUsersComponent, canActivate: [adminGuard] },
   { path: 'admin/reports', component: AdminReportComponent, canActivate: [adminGuard] },
   { path: 'admin/orders', component: AdminOrdersComponent, canActivate: [adminGuard] },
+  { path: 'admin/inventory', component: InventoryComponent, canActivate: [adminGuard] },
+  { path: 'admin/imports', component: InventoryImportComponent, canActivate: [adminGuard] },
+  { path: 'admin/suppliers', component: AdminSuppliersComponent, canActivate: [adminGuard] },
   {
     path: 'seller',
     component: SellerLayoutComponent,
@@ -70,6 +72,7 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
       { path: 'dashboard', component: SellerDashboardComponent },
       { path: 'products', component: SellerProductsComponent },
+      { path: 'sales-history', component: SellerSalesHistoryComponent },
       { path: 'customers', component: CustomersComponent },
       { path: 'pos', component: CartCheckoutComponent },
       { path: 'orders', component: OrderHistoryComponent },

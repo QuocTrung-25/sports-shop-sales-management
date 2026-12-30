@@ -31,6 +31,7 @@ public record OrderResponse(
             String sizeLabel,
             int quantity,
             BigDecimal unitPrice,
+            BigDecimal basePriceSnapshot,
             BigDecimal lineTotal,
             String imageUrl) {
     }

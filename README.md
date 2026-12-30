@@ -2,7 +2,7 @@
 
 Ứng dụng quản lý cửa hàng đồ thể thao, gồm REST API viết bằng Spring Boot và giao diện Angular. Backend đọc sản phẩm, người dùng, tồn kho, phiếu nhập và đơn hàng từ MySQL `sport_store`.
 
-> **Nhánh tích hợp:** Admin quản lý danh mục và tồn kho, Buyer mua hàng trực tuyến, Seller xử lý đơn chờ và bán tại quầy.
+> **Nhánh tích hợp:** Seller đăng sản phẩm, quản lý tồn và đơn của gian hàng; Admin xem, kiểm tra, sửa và ngừng kinh doanh sản phẩm.
 
 ## Công nghệ
 
@@ -34,8 +34,10 @@
 │       ├── core/          # Guards, models, services
 │       ├── features/      # Auth, catalog, customers, inventory, shop, POS
 │       └── shared/        # Components dùng chung
-└── database/
-    └── sport_store.sql
+├── database/
+│   ├── migrations/
+│   └── sport_store.sql
+└── Backend/uploads/images/  # Nơi lưu ảnh sản phẩm đã tải lên
 ```
 
 ## Yêu cầu cài đặt
@@ -55,7 +57,7 @@ Chạy file duy nhất `database/sport_store.sql` bằng MySQL Workbench hoặc 
 mysql -u root -p < database/sport_store.sql
 ```
 
-File tạo schema mới, không phải migration và không nên chạy trên database đã có dữ liệu. Với database ID số đã dùng cho `feature/dev`, áp dụng lần lượt `add_shoes_category.sql`, `add_catalog_sports.sql`, `add_catalog_brands.sql` và `add_cart_item_selection.sql` trong `database/migrations`. Có thể nạp `database/demo_products.sql` để thử cửa hàng. Xem [các migration cho giỏ hàng, đơn mua và SePay](docs/buyer-api.md#cập-nhật-cơ-sở-dữ-liệu-featuredev-hiện-có) khi nâng cấp database đã dùng với `feature/dev`.
+File tạo schema mới, không phải migration và không nên chạy trên database đã có dữ liệu. Với database ID số hiện có, chỉ chạy các migration chưa được áp dụng: `add_product_seller_owner.sql`, `add_product_sales_channel.sql`, `add_order_item_base_price_snapshot.sql` và `add_inventory_suppliers.sql`. Migration nhà cung cấp tạo bảng quan hệ sản phẩm, giữ lịch sử tên nhà cung cấp và nối lại sản phẩm từ các phiếu nhập cũ. Migration giá nhập chụp giá vốn trên các đơn mới; đơn cũ không được cập nhật hồi tố. Sản phẩm hiện có mặc định được bán online và tại quầy; seller có thể chọn một kênh hoặc cả hai khi tạo/cập nhật sản phẩm. Các ảnh tải lên được lưu trong `Backend/uploads/images` (có thể đổi bằng `UPLOAD_IMAGE_DIR`). Xem [các migration cho giỏ hàng, đơn mua và SePay](docs/buyer-api.md#cập-nhật-cơ-sở-dữ-liệu-featuredev-hiện-có) khi nâng cấp database đã dùng với `feature/dev`.
 
 Database UUID của nhánh Buyer cũ cần giữ ở schema riêng. Để chạy bản tích hợp song song, tạo schema ID số dưới tên khác (đổi tên trong các dòng `CREATE DATABASE` và `USE` của bản sao script), rồi trỏ `DB_URL` tới schema đó.
 
@@ -124,39 +126,47 @@ Backend không tự tạo tài khoản hoặc sản phẩm mẫu khi khởi đ�
 ### Backend
 
 - Sản phẩm và biến thể được đọc/ghi trực tiếp từ `products` và `product_variants`; ID là số tự tăng.
-- Số lượng tồn kho nghiệp vụ được đọc/ghi từ `inventory`; các cập nhật tồn kho đồng bộ trong cùng transaction với `unique_inventory_item` theo `salespoint_product_id`.
+- Sản phẩm seller tạo lưu chủ sở hữu trong `products.seller_id`; admin có thể xem, sửa và ngừng kinh doanh sản phẩm.
+- `products.sales_channel` giới hạn mỗi sản phẩm ở kênh Online, POS hoặc cả hai; backend kiểm tra kênh khi tìm sản phẩm và tạo đơn.
+- Sản phẩm seller cần ít nhất một biến thể có tồn ban đầu lớn hơn 0; nếu nhập giá riêng thì giá đó phải lớn hơn giá cơ bản.
+- Giá cơ bản là giá nhập; seller dùng giá riêng làm giá tại quầy và giá online tự cộng 5%. Giá sản phẩm admin tự cộng 2% từ giá nhập.
+- Báo cáo admin tính toàn bộ doanh thu sản phẩm admin và 5% phí trên đơn online seller; đơn POS seller không được tính là doanh thu admin. Seller nhận doanh thu online sau khi trừ 5% và doanh thu POS đầy đủ.
+- Giá nhập được chụp lại trên từng dòng đơn mới để biểu đồ seller tính lãi theo giá tại thời điểm bán; các đơn cũ không có ảnh chụp giá vốn sẽ được đánh dấu chưa đầy đủ.
+- Seller chỉ xem/sửa/ngừng bán sản phẩm của mình, quản lý tồn kho của sản phẩm mình bán và xử lý đơn/khách hàng thuộc gian hàng.
+- Đơn online chỉ chứa sản phẩm của một seller để đảm bảo phân quyền seller và hạch toán người bán nhất quán.
+- Tồn kho lưu trong `inventory` và đồng bộ với `unique_inventory_item` của Salespoint Framework.
 - Tạo/cập nhật sản phẩm đồng bộ biến thể với Salespoint catalog và tạo tồn kho Salespoint tương ứng.
-- Phiếu nhập ghi `inventory_imports`/`inventory_import_items`, chống request lặp bằng header `Idempotency-Key` (hoặc `requestId`), và cộng tồn trong transaction.
-- Cảnh báo tồn thấp lấy các biến thể có `quantity <= min_stock_threshold`.
+- API tải ảnh JPEG/PNG/WebP/GIF lưu dưới `Backend/uploads/images` và trả đường dẫn ảnh để hiển thị trên giao diện.
 - Báo cáo doanh thu hỗ trợ tuần/tháng/năm/khoảng ngày tùy chọn, chỉ tính đơn `COMPLETED`, tách `ONLINE`/`POS`, tính chi phí nhập, lợi nhuận, số đơn và giá trị đơn trung bình; biểu đồ tháng gom theo các khoảng ngày 1–10, 11–20 và 21–cuối tháng.
 - Báo cáo hiển thị tối đa 5 sản phẩm bán chạy; danh sách sản phẩm hỗ trợ `sort=best_selling` và trả số lượng đã bán theo kỳ.
 - Dashboard admin tổng hợp doanh thu/lợi nhuận toàn thời gian và hiển thị 5 đơn ONLINE `PENDING` mới nhất; API dashboard và danh sách đơn chờ đều yêu cầu ADMIN.
-- Có API tra cứu/lọc sản phẩm, lấy chi tiết, tạo/cập nhật và ngừng kinh doanh sản phẩm.
-- Có API đọc tồn kho toàn bộ hoặc theo sản phẩm, cập nhật tồn kho một biến thể.
+- Có API tra cứu/lọc sản phẩm và lấy chi tiết; seller tạo sản phẩm mới, admin/seller sửa hoặc ngừng kinh doanh theo quyền sở hữu.
 - Có API tìm kiếm và tạo hồ sơ khách hàng tại quầy.
 - Có API đăng nhập/đăng ký; đăng ký tạo tài khoản Customer và hồ sơ khách hàng.
-- Có API quản lý tài khoản, phiếu nhập kho và báo cáo doanh thu cho admin.
+- Có API quản lý tài khoản và báo cáo doanh thu cho admin.
 
 ### Frontend
 
 | Đường dẫn | Mục đích | Trạng thái |
 |---|---|---|
 | `/shop` | Danh sách sản phẩm và bộ lọc tên, loại, môn thể thao, thương hiệu, size | Đã kết nối API |
-| `/shop/product/:id` | Chi tiết, chọn size và kiểm tra số lượng theo tồn | Đã kết nối API; nút giỏ hàng chưa tạo đơn |
+| `/shop/product/:id` | Chi tiết, chọn size lấy từ các biến thể trong database và kiểm tra số lượng theo tồn | Đã kết nối API |
 | `/login` | Đăng nhập, điều hướng theo vai trò | Đã kết nối API |
 | `/register` | Đăng ký Customer | Đã kết nối API |
-| `/admin/dashboard` | KPI, biểu đồ và cảnh báo tổng quan | Đã kết nối API |
+| `/admin/dashboard` | KPI, biểu đồ kinh doanh | Đã kết nối API |
 | `/admin/orders` | Danh sách đơn ONLINE đang chờ xử lý | Đã kết nối API |
-| `/admin/products` | Danh sách và quản lý sản phẩm | Đã kết nối API |
-| `/admin/products/new` | Tạo sản phẩm | Đã kết nối API |
+| `/admin/products` | Danh sách sản phẩm, giá nhập và giá online tính tự động | Đã kết nối API |
+| `/admin/inventory` | Quản lý tồn kho và cảnh báo sắp hết hàng | Đã kết nối API |
+| `/admin/imports` | Chọn nhà cung cấp, sản phẩm và biến thể từ dữ liệu đã lưu; lập phiếu nhập | Đã kết nối API |
+| `/admin/suppliers` | Thêm nhà cung cấp, liên kết sản phẩm và xem các SKU/kích cỡ họ cung cấp | Đã kết nối API |
 | `/admin/products/edit/:id` | Sửa sản phẩm | Đã kết nối API |
-| `/admin/inventory` | Tồn kho và cảnh báo tồn thấp | Đã kết nối API |
-| `/admin/imports` | Tạo phiếu nhập và xem lịch sử | Đã kết nối API |
 | `/admin/users` | Quản lý tài khoản | Đã kết nối API |
 | `/admin/reports` | Doanh thu, chi phí nhập, lợi nhuận và top sản phẩm theo kỳ | Đã kết nối API |
-| `/seller/products` | Tra cứu biến thể/tồn kho | Đã kết nối API |
+| `/seller/products` | Danh sách sản phẩm của mình, tồn kho, thêm/sửa/ngừng bán và tải ảnh | Đã kết nối API |
 | `/seller/customers` | Tìm và tạo khách hàng tại quầy | Đã kết nối API |
-| `/seller/pos` | Route POS | Hiện đang hiển thị component tồn kho |
+| `/seller/pos` | Bán hàng tại quầy từ danh sách sản phẩm của seller | Đã kết nối API |
+| `/seller/sales-history` | Lọc lịch sử đơn online/tại quầy, người mua và chi tiết sản phẩm/giá | Đã kết nối API |
+| `/contact` (buyer) | Danh sách đơn đã mua, lọc và nhắn tin với seller theo từng đơn | Đã kết nối API |
 
 ## REST API
 
@@ -180,6 +190,9 @@ Các endpoint hiện được khai báo dưới `/api`.
 | `GET/POST` | `/inventory-imports` | Xem phiếu nhập và giữ tương thích với API tạo phiếu cũ (admin) |
 | `POST` | `/admin/imports` | Tạo phiếu nhập với các dòng `EXISTING` hoặc `NEW`; gửi `Idempotency-Key` để chống lặp |
 | `GET` | `/admin/imports/suppliers` | Danh sách nhà cung cấp đã dùng, đã trim và sắp xếp (admin) |
+| `GET/POST` | `/admin/suppliers` | Liệt kê và thêm nhà cung cấp (admin) |
+| `GET` | `/admin/suppliers/products` | Danh sách sản phẩm đang kinh doanh để liên kết (admin) |
+| `GET/POST` | `/admin/suppliers/{supplierId}/products` | Xem/liên kết sản phẩm và các biến thể của nhà cung cấp (admin) |
 | `GET` | `/admin/users` | Danh sách tài khoản (admin) |
 | `PATCH` | `/admin/users/{id}/status` | Khóa/mở tài khoản, đồng bộ `is_active` và `enabled` |
 | `GET` | `/admin/inventory/low-stock` | Danh sách tồn kho dưới ngưỡng (admin) |

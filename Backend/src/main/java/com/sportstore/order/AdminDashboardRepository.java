@@ -17,10 +17,20 @@ public class AdminDashboardRepository {
     public Object[] getLifetimeSummary() {
         Query query = entityManager.createNativeQuery("""
                 SELECT
-                    COALESCE(SUM(CASE WHEN o.status = 'COMPLETED' THEN o.total_amount ELSE 0 END), 0),
+                    COALESCE(SUM(CASE WHEN o.status = 'COMPLETED'
+                                           AND (seller.role = 'ROLE_ADMIN' OR o.seller_id IS NULL) THEN o.total_amount
+                                      WHEN o.status = 'COMPLETED' AND seller.role = 'ROLE_SELLER'
+                                           AND o.channel = 'ONLINE' THEN o.total_amount * 0.05
+                                      ELSE 0 END), 0),
                     COALESCE(SUM(CASE WHEN o.status = 'COMPLETED' THEN 1 ELSE 0 END), 0),
-                    (SELECT COALESCE(SUM(i.total_cost), 0) FROM inventory_imports i)
-                FROM orders o
+                    (SELECT COALESCE(SUM(i.total_cost), 0) FROM inventory_imports i),
+                    COALESCE(SUM(CASE WHEN o.status = 'COMPLETED'
+                                           AND (seller.role = 'ROLE_ADMIN' OR o.seller_id IS NULL) THEN o.total_amount
+                                      ELSE 0 END), 0),
+                    COALESCE(SUM(CASE WHEN o.status = 'COMPLETED' AND seller.role = 'ROLE_SELLER'
+                                           AND o.channel = 'ONLINE' THEN o.total_amount * 0.05
+                                      ELSE 0 END), 0)
+                FROM orders o LEFT JOIN users seller ON seller.id = o.seller_id
                 """);
         return (Object[]) query.getSingleResult();
     }

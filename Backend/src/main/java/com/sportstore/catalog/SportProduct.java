@@ -39,8 +39,12 @@ public class SportProduct {
     private String imageUrl;
     private String description;
     private BigDecimal basePrice;
+    @Column(name = "sales_channel", nullable = false, length = 10)
+    private String salesChannel = "BOTH";
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
+    @Column(name = "seller_id")
+    private Long sellerId;
     @Transient
     private long quantitySold;
 
@@ -66,8 +70,12 @@ public class SportProduct {
     public void setDescription(String description) { this.description = description; }
     public BigDecimal getBasePrice() { return basePrice; }
     public void setBasePrice(BigDecimal basePrice) { this.basePrice = basePrice; }
+    public String getSalesChannel() { return salesChannel; }
+    public void setSalesChannel(String salesChannel) { this.salesChannel = salesChannel; }
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
+    public Long getSellerId() { return sellerId; }
+    public void setSellerId(Long sellerId) { this.sellerId = sellerId; }
     public long getQuantitySold() { return quantitySold; }
     public void setQuantitySold(long quantitySold) { this.quantitySold = quantitySold; }
     public List<ProductVariant> getVariants() { return variants; }

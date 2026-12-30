@@ -12,7 +12,9 @@ public record SportProductResponse(
         BigDecimal basePrice,
         String imageUrl,
         String description,
+        String salesChannel,
         boolean active,
+        Long sellerId,
         long quantitySold,
         List<ProductVariantResponse> variants) {
 
@@ -26,7 +28,9 @@ public record SportProductResponse(
                 product.getBasePrice(),
                 product.getImageUrl(),
                 product.getDescription(),
+                product.getSalesChannel(),
                 product.isActive(),
+                product.getSellerId(),
                 product.getQuantitySold(),
                 product.getVariants().stream().map(ProductVariantResponse::from).toList());
     }

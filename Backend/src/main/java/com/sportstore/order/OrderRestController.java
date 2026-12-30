@@ -42,7 +42,11 @@ public class OrderRestController {
                                       @RequestParam(required = false) Long customerId,
                                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-                                      @RequestParam(required = false) String q) {
+                                      @RequestParam(required = false) String q,
+                                      Authentication authentication) {
+        if (authentication.getAuthorities().stream().anyMatch(a -> "ROLE_SELLER".equals(a.getAuthority()))) {
+            return orderService.searchSellerOrders(authentication.getName(), channel, status, from, to, q);
+        }
         return orderService.searchOrders(channel, status, customerId, from, to, q);
     }
 
@@ -51,6 +55,9 @@ public class OrderRestController {
                              @RequestHeader(name = EXPECTED_ACCOUNT_HEADER, required = false) String expectedAccount) {
         if (authentication.getAuthorities().stream().anyMatch(a -> "ROLE_CUSTOMER".equals(a.getAuthority()))) {
             return buyerOrders.get(requireSessionAccount(authentication, expectedAccount), id);
+        }
+        if (authentication.getAuthorities().stream().anyMatch(a -> "ROLE_SELLER".equals(a.getAuthority()))) {
+            return orderService.getSellerOrder(id, authentication.getName());
         }
         return orderService.getOrder(id);
     }

@@ -2,9 +2,9 @@
   <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
       <p class="text-uppercase text-primary fw-semibold mb-1">Quản trị hệ thống</p>
-      <h1 class="h3 mb-0">Quản lý nhân viên</h1>
+      <h1 class="h3 mb-0">Quản lý tài khoản</h1>
     </div>
-    <span class="badge text-bg-primary">{{ users().length }} tài khoản</span>
+    <span class="badge text-bg-primary">{{ filteredUsers().length }} {{ selectedRoleLabel() }}</span>
   </div>
 
   @if (error()) {
@@ -54,12 +54,25 @@
     </div>
 
     <div class="col-lg-7">
+      <div class="btn-group w-100 mb-3" role="group" aria-label="Lọc tài khoản theo vai trò">
+        @for (option of roleOptions; track option.role) {
+          <button type="button" class="btn"
+            [class.btn-primary]="selectedRole() === option.role"
+            [class.btn-outline-primary]="selectedRole() !== option.role"
+            [attr.aria-pressed]="selectedRole() === option.role"
+            (click)="setRole(option.role)">
+            {{ option.label }} <span class="badge rounded-pill ms-1"
+              [class.text-bg-light]="selectedRole() === option.role"
+              [class.text-bg-secondary]="selectedRole() !== option.role">{{ roleCounts()[option.role] }}</span>
+          </button>
+        }
+      </div>
       <div class="card shadow-sm">
         <div class="card-header bg-dark text-white">
           <div class="d-flex justify-content-between align-items-center gap-3">
-            <h2 class="h6 mb-0">Danh sách tài khoản</h2>
+            <h2 class="h6 mb-0">Danh sách {{ selectedRoleLabel().toLowerCase() }}</h2>
             <input class="form-control form-control-sm" style="max-width: 240px" type="search"
-              placeholder="Tìm tài khoản hoặc vai trò..." [value]="searchTerm()"
+              placeholder="Tìm tên đăng nhập..." [value]="searchTerm()"
               (input)="setSearchTerm($any($event.target).value)" aria-label="Tìm tài khoản">
           </div>
         </div>
@@ -103,7 +116,13 @@
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="5" class="text-center text-secondary py-4">Không tìm thấy tài khoản phù hợp.</td>
+                  <td colspan="5" class="text-center text-secondary py-4">
+                    @if (searchTerm().trim()) {
+                      Không tìm thấy tài khoản phù hợp.
+                    } @else {
+                      Chưa có tài khoản {{ selectedRoleLabel().toLowerCase() }}.
+                    }
+                  </td>
                 </tr>
               }
               }
@@ -115,7 +134,7 @@
             <span class="small text-secondary">
               Trang {{ currentPage() + 1 }} / {{ pageCount() }} · Tối đa 12 tài khoản mỗi trang
             </span>
-            <div class="btn-group btn-group-sm" aria-label="Phân trang danh sách nhân viên">
+            <div class="btn-group btn-group-sm" aria-label="Phân trang danh sách tài khoản">
               <button type="button" class="btn btn-outline-secondary" [disabled]="currentPage() === 0" (click)="goToPage(currentPage() - 1)">Trước</button>
               <button type="button" class="btn btn-outline-secondary" [disabled]="currentPage() + 1 >= pageCount()" (click)="goToPage(currentPage() + 1)">Sau</button>
             </div>

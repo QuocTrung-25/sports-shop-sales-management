@@ -159,7 +159,7 @@ public class CartService {
     }
 
     private void checkAvailability(ProductVariant variant, long quantity) {
-        BigDecimal price = variant.salePrice();
+        BigDecimal price = variant.onlinePrice();
         if (!variant.getProduct().isActive() || price == null || price.signum() < 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Biến thể hiện không thể đặt hàng.");
         }
@@ -172,7 +172,7 @@ public class CartService {
         List<CartLine> lines = cart.getItems().stream().map(item -> {
             ProductVariant variant = item.getVariant();
             SportProduct product = variant.getProduct();
-            BigDecimal price = variant.salePrice();
+            BigDecimal price = variant.onlinePrice();
             int stock = product.isActive() && price != null && price.signum() >= 0 ? inventory.getStock(variant.getId()) : 0;
             BigDecimal lineTotal = price == null || price.signum() < 0
                     ? BigDecimal.ZERO : price.multiply(BigDecimal.valueOf(item.getQuantity()));

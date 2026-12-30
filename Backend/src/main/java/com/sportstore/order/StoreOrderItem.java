@@ -41,6 +41,9 @@ public class StoreOrderItem {
     @Column(name = "unit_price", nullable = false, precision = 15, scale = 2)
     private BigDecimal unitPrice;
 
+    @Column(name = "base_price_snapshot", precision = 15, scale = 2)
+    private BigDecimal basePriceSnapshot;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public StoreOrder getOrder() { return order; }
@@ -55,4 +58,6 @@ public class StoreOrderItem {
     public void setQuantity(int quantity) { this.quantity = quantity; }
     public BigDecimal getUnitPrice() { return unitPrice; }
     public void setUnitPrice(BigDecimal unitPrice) { this.unitPrice = unitPrice; }
+    public BigDecimal getBasePriceSnapshot() { return basePriceSnapshot; }
+    public void setBasePriceSnapshot(BigDecimal basePriceSnapshot) { this.basePriceSnapshot = basePriceSnapshot; }
 }

@@ -14,6 +14,8 @@ import com.sportstore.inventory.InventoryRepository;
 import com.sportstore.inventory.InventoryService;
 import com.sportstore.reporting.ReportingPeriodResolver;
 import com.sportstore.reporting.ReportingPeriodResolver.DateRange;
+import com.sportstore.user.UserAccount;
+import com.sportstore.user.UserAccountRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.http.HttpStatus;
@@ -24,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class CatalogService {
 
     private static final Set<String> CATEGORIES = Set.of("CLOTHING", "BALL", "EQUIPMENT", "ACCESSORY", "SHOES");
+    private static final Set<String> SALES_CHANNELS = Set.of("ONLINE", "POS", "BOTH");
 
     private final SportProductRepository products;
     private final ProductVariantRepository variants;
@@ -35,6 +38,7 @@ public class CatalogService {
     private final SalespointCatalogSyncService salespointCatalogSync;
     private final ProductSalesRepository productSales;
     private final ReportingPeriodResolver periodResolver;
+    private final UserAccountRepository accounts;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -48,7 +52,8 @@ public class CatalogService {
                           InventoryService inventoryService,
                           SalespointCatalogSyncService salespointCatalogSync,
                           ProductSalesRepository productSales,
-                          ReportingPeriodResolver periodResolver) {
+                          ReportingPeriodResolver periodResolver,
+                          UserAccountRepository accounts) {
         this.products = products;
         this.variants = variants;
         this.sports = sports;
@@ -59,6 +64,7 @@ public class CatalogService {
         this.salespointCatalogSync = salespointCatalogSync;
         this.productSales = productSales;
         this.periodResolver = periodResolver;
+        this.accounts = accounts;
     }
 
     @Transactional(readOnly = true)
@@ -92,6 +98,7 @@ public class CatalogService {
         }
         List<SportProduct> matched = products.findAll().stream()
                 .filter(p -> includeInactive || p.isActive())
+                .filter(p -> includeInactive || availableOn(p, "ONLINE"))
                 .filter(p -> matches(p.getName(), name))
                 .filter(p -> matchesExact(p.getType(), type))
                 .filter(p -> matchesExact(p.getSport(), sport))
@@ -116,7 +123,7 @@ public class CatalogService {
     @Transactional(readOnly = true)
     public SportProduct getActiveProduct(Long id) {
         SportProduct product = products.findById(id)
-                .filter(SportProduct::isActive)
+                .filter(p -> p.isActive() && availableOn(p, "ONLINE"))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy sản phẩm với ID: " + id));
         enrichProductStocks(product);
         return product;
@@ -124,20 +131,37 @@ public class CatalogService {
 
     @Transactional
     public SportProduct createProduct(SportProduct request) {
+        return createProduct(request, null);
+    }
+
+    @Transactional
+    public SportProduct createSellerProduct(SportProduct request, String username) {
+        return createProduct(request, requireSellerId(username));
+    }
+
+    private SportProduct createProduct(SportProduct request, Long sellerId) {
         validateProductFields(request);
+        if (sellerId != null && (request.getVariants() == null || request.getVariants().isEmpty())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Sản phẩm seller cần ít nhất một biến thể.");
+        }
 
         SportProduct product = new SportProduct();
         copyProductFields(request, product);
         product.setSportRecord(resolveSport(request.getSport()));
+        product.setSellerId(sellerId);
         product.setActive(true);
 
         SportProduct saved = products.saveAndFlush(product);
         Set<String> generatedSkus = new HashSet<>();
         List<ProductVariant> incomingVariants = request.getVariants() != null ? request.getVariants() : List.of();
         for (ProductVariant incoming : incomingVariants) {
-            validateVariantFields(incoming);
+            validateVariantFields(incoming, request.getBasePrice(), sellerId != null, sellerId != null);
             ProductVariant variant = new ProductVariant();
             copyVariantFields(incoming, variant);
+            if (sellerId == null) {
+                variant.setStock(0);
+                variant.setPriceOverride(null);
+            }
             variant.setSku(generateSku(saved.getId(), incoming.getSizeLabel(), generatedSkus));
             variant.setSalespointProductId(null);
             variant.setProduct(saved);
@@ -155,9 +179,27 @@ public class CatalogService {
 
     @Transactional
     public SportProduct updateProduct(Long id, SportProduct request) {
+        return updateProduct(id, request, null);
+    }
+
+    @Transactional
+    public SportProduct updateSellerProduct(Long id, SportProduct request, String username) {
+        return updateProduct(id, request, requireSellerId(username));
+    }
+
+    private SportProduct updateProduct(Long id, SportProduct request, Long requiredSellerId) {
         SportProduct existing = products.findByIdForUpdate(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy sản phẩm với ID: " + id));
+        if (requiredSellerId != null && !requiredSellerId.equals(existing.getSellerId())) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy sản phẩm thuộc gian hàng của bạn.");
+        }
+        enrichProductStocks(existing);
+        Map<Long, Integer> currentStockByVariant = new HashMap<>();
+        existing.getVariants().forEach(variant -> currentStockByVariant.put(variant.getId(), variant.getStock()));
         validateProductFields(request);
+        if (requiredSellerId != null && (request.getVariants() == null || request.getVariants().isEmpty())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Sản phẩm seller cần ít nhất một biến thể.");
+        }
         copyProductFields(request, existing);
         existing.setSportRecord(resolveSport(request.getSport()));
 
@@ -171,14 +213,19 @@ public class CatalogService {
         Set<Long> retainedIds = new HashSet<>();
 
         for (ProductVariant incoming : incomingList) {
-            validateVariantFields(incoming);
             ProductVariant target = incoming.getId() != null ? existingById.get(incoming.getId()) : null;
+            validateVariantFields(incoming, request.getBasePrice(),
+                    requiredSellerId != null && target == null, existing.getSellerId() != null);
             if (target != null) {
                 copyVariantFields(incoming, target);
+                if (existing.getSellerId() == null) target.setPriceOverride(null);
+                if (requiredSellerId == null) target.setStock(currentStockByVariant.getOrDefault(target.getId(), 0));
                 retainedIds.add(target.getId());
             } else {
                 ProductVariant created = new ProductVariant();
                 copyVariantFields(incoming, created);
+                if (existing.getSellerId() == null) created.setPriceOverride(null);
+                if (requiredSellerId == null) created.setStock(0);
                 created.setSku(generateSku(id, incoming.getSizeLabel(), generatedSkus));
                 created.setSalespointProductId(null);
                 created.setProduct(existing);
@@ -211,10 +258,51 @@ public class CatalogService {
 
     @Transactional
     public void deactivateProduct(Long id) {
+        deactivateProduct(id, null);
+    }
+
+    @Transactional
+    public void deactivateSellerProduct(Long id, String username) {
+        deactivateProduct(id, requireSellerId(username));
+    }
+
+    private void deactivateProduct(Long id, Long requiredSellerId) {
         SportProduct product = products.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy sản phẩm với ID: " + id));
+        if (requiredSellerId != null && !requiredSellerId.equals(product.getSellerId())) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy sản phẩm thuộc gian hàng của bạn.");
+        }
         product.getVariants().forEach(salespointCatalog::remove);
         product.setActive(false);
+    }
+
+    @Transactional(readOnly = true)
+    public List<SportProductResponse> sellerProducts(String username) {
+        return sellerProducts(username, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<SportProductResponse> sellerProducts(String username, String channel) {
+        Long sellerId = requireSellerId(username);
+        String requestedChannel = channel == null || channel.isBlank()
+                ? null : channel.trim().toUpperCase(Locale.ROOT);
+        if (requestedChannel != null && !Set.of("ONLINE", "POS").contains(requestedChannel)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Kênh bán cần là ONLINE hoặc POS.");
+        }
+        List<SportProduct> owned = products.findBySellerIdOrderByIdDesc(sellerId);
+        owned.forEach(this::enrichProductStocks);
+        return owned.stream()
+                .filter(product -> requestedChannel == null || availableOn(product, requestedChannel))
+                .map(SportProductResponse::from)
+                .toList();
+    }
+
+    private Long requireSellerId(String username) {
+        UserAccount seller = accounts.findByUsername(username)
+                .filter(UserAccount::isEnabled)
+                .filter(account -> "ROLE_SELLER".equals(account.getRole()))
+                .orElseThrow(() -> new ApiException(HttpStatus.FORBIDDEN, "Tài khoản seller không hợp lệ."));
+        return seller.getId();
     }
 
     @Transactional(readOnly = true)
@@ -248,10 +336,15 @@ public class CatalogService {
     private boolean matchesVariant(SportProduct product, String size, BigDecimal min, BigDecimal max) {
         if ((size == null || size.isBlank()) && min == null && max == null) return true;
         if (product.getVariants().isEmpty()) {
-            return (size == null || size.isBlank()) && matchesPrice(product.getBasePrice(), min, max);
+            BigDecimal basePrice = product.getBasePrice();
+            BigDecimal onlinePrice = basePrice == null ? null
+                    : basePrice.multiply(product.getSellerId() == null
+                            ? new BigDecimal("1.02") : new BigDecimal("1.05"))
+                            .setScale(2, java.math.RoundingMode.HALF_UP);
+            return (size == null || size.isBlank()) && matchesPrice(onlinePrice, min, max);
         }
         return product.getVariants().stream().anyMatch(variant ->
-                matchesExact(variant.getSizeLabel(), size) && matchesPrice(variant.salePrice(), min, max));
+                matchesExact(variant.getSizeLabel(), size) && matchesPrice(variant.onlinePrice(), min, max));
     }
 
     private boolean matchesPrice(BigDecimal price, BigDecimal min, BigDecimal max) {
@@ -268,6 +361,11 @@ public class CatalogService {
         return filter == null || filter.isBlank() || (value != null && value.equalsIgnoreCase(filter));
     }
 
+    private boolean availableOn(SportProduct product, String channel) {
+        return product.getSalesChannel() == null || "BOTH".equals(product.getSalesChannel())
+                || channel.equals(product.getSalesChannel());
+    }
+
     private void validateProductFields(SportProduct request) {
         if (request == null || request.getName() == null || request.getName().isBlank()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Tên sản phẩm là bắt buộc.");
@@ -281,17 +379,25 @@ public class CatalogService {
         if (request.getBasePrice() == null || request.getBasePrice().compareTo(BigDecimal.ZERO) < 0) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Giá sản phẩm không được âm.");
         }
+        String salesChannel = request.getSalesChannel() == null
+                ? "BOTH" : request.getSalesChannel().trim().toUpperCase(Locale.ROOT);
+        if (!SALES_CHANNELS.contains(salesChannel)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Kênh bán sản phẩm không hợp lệ.");
+        }
     }
 
-    private void validateVariantFields(ProductVariant variant) {
+    private void validateVariantFields(ProductVariant variant, BigDecimal basePrice,
+                                       boolean requirePositiveStock, boolean validateSellerPrice) {
         if (variant.getSizeLabel() == null || variant.getSizeLabel().isBlank()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Kích cỡ biến thể không được để trống.");
         }
-        if (variant.getStock() < 0) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Tồn kho biến thể không được âm.");
+        if (variant.getStock() < 0 || (requirePositiveStock && variant.getStock() == 0)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    requirePositiveStock ? "Tồn kho ban đầu phải lớn hơn 0." : "Tồn kho biến thể không được âm.");
         }
-        if (variant.getPriceOverride() != null && variant.getPriceOverride().compareTo(BigDecimal.ZERO) < 0) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Giá biến thể không được âm.");
+        if (validateSellerPrice && variant.getPriceOverride() != null
+                && variant.getPriceOverride().compareTo(basePrice) <= 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Giá riêng phải lớn hơn giá cơ bản.");
         }
     }
 
@@ -302,6 +408,8 @@ public class CatalogService {
         brands.ensureExists(brand);
         target.setBrand(brand);
         target.setBasePrice(source.getBasePrice());
+        target.setSalesChannel(source.getSalesChannel() == null
+                ? "BOTH" : source.getSalesChannel().trim().toUpperCase(Locale.ROOT));
         target.setImageUrl(source.getImageUrl());
         target.setDescription(source.getDescription());
     }

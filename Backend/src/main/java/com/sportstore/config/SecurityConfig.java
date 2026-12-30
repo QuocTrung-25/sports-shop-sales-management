@@ -111,7 +111,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/csrf").permitAll()
                         .requestMatchers("/api/auth/session", "/api/auth/profile", "/api/auth/password").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/products", "/api/products/**", "/api/sports", "/api/brands",
-                                "/api/inventory/product/**").permitAll()
+                                "/images/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/payments/sepay/ipn").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/payments/sepay/return").permitAll()
                         .requestMatchers("/api/cart/**", "/api/favorites/**", "/api/orders/*/messages",
@@ -122,8 +122,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/orders/me").access(buyer)
                         .requestMatchers(HttpMethod.GET, "/api/orders/*").authenticated()
                         .requestMatchers("/api/admin/**", "/api/inventory-imports/**", "/api/products/**").access(admin)
-                        .requestMatchers(HttpMethod.PUT, "/api/inventory/**").access(admin)
-                        .requestMatchers("/api/orders/**", "/api/customers/**", "/api/seller/**", "/api/inventory/**").access(staff)
+                        .requestMatchers("/api/uploads/images/**", "/api/seller/**").access(staff)
+                        .requestMatchers(HttpMethod.PUT, "/api/inventory/**").access(staff)
+                        .requestMatchers("/api/orders/**", "/api/customers/**", "/api/seller/**").access(staff)
+                        .requestMatchers(HttpMethod.GET, "/api/inventory/**").access(admin)
                         .anyRequest().authenticated());
     }
 

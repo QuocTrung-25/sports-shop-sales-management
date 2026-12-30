@@ -16,12 +16,34 @@ export class AdminUsersComponent implements OnInit {
 
   readonly users = signal<UserSummary[]>([]);
   readonly searchTerm = signal('');
+  readonly selectedRole = signal<UserRole>('ROLE_ADMIN');
+  readonly roleOptions: { role: UserRole; label: string }[] = [
+    { role: 'ROLE_ADMIN', label: 'Quản trị viên' },
+    { role: 'ROLE_SELLER', label: 'Bán hàng' },
+    { role: 'ROLE_CUSTOMER', label: 'Khách hàng' }
+  ];
   readonly currentPage = signal(0);
+  readonly roleCounts = computed(() => {
+    const users = this.users();
+    return {
+      ROLE_ADMIN: users.filter(user => user.role === 'ROLE_ADMIN').length,
+      ROLE_SELLER: users.filter(user => user.role === 'ROLE_SELLER').length,
+      ROLE_CUSTOMER: users.filter(user => user.role === 'ROLE_CUSTOMER').length
+    };
+  });
+  readonly selectedRoleLabel = computed(() =>
+    this.roleOptions.find(option => option.role === this.selectedRole())?.label ?? ''
+  );
   readonly filteredUsers = computed(() => {
     const query = this.searchTerm().trim().toLowerCase();
-    return query
-      ? this.users().filter(user => user.username.toLowerCase().includes(query) || user.role.toLowerCase().includes(query))
-      : this.users();
+    return this.users().filter(user => {
+      if (user.role !== this.selectedRole()) return false;
+      if (!query) return true;
+      const roleLabel = this.roleOptions.find(option => option.role === user.role)?.label.toLowerCase() ?? '';
+      return user.username.toLowerCase().includes(query)
+        || user.role.toLowerCase().includes(query)
+        || roleLabel.includes(query);
+    });
   });
   readonly pageCount = computed(() => Math.ceil(this.filteredUsers().length / this.pageSize));
   readonly visibleUsers = computed(() => {
@@ -56,7 +78,7 @@ export class AdminUsersComponent implements OnInit {
     this.loading.set(true);
     this.adminService.getUsers().subscribe({
       next: (list) => {
-        this.users.set(list.filter(user => user.role === 'ROLE_ADMIN' || user.role === 'ROLE_SELLER'));
+        this.users.set(list);
         this.currentPage.set(Math.min(this.currentPage(), Math.max(0, Math.ceil(this.filteredUsers().length / this.pageSize) - 1)));
         this.loading.set(false);
       },
@@ -69,6 +91,11 @@ export class AdminUsersComponent implements OnInit {
 
   setSearchTerm(value: string): void {
     this.searchTerm.set(value);
+    this.currentPage.set(0);
+  }
+
+  setRole(role: UserRole): void {
+    this.selectedRole.set(role);
     this.currentPage.set(0);
   }
 

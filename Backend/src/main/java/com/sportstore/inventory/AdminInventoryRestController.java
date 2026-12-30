@@ -9,7 +9,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/admin/inventory")
-@PreAuthorize("hasRole('ADMIN')")
 public class AdminInventoryRestController {
 
     private final InventoryService inventoryService;
@@ -19,6 +18,7 @@ public class AdminInventoryRestController {
     }
 
     @GetMapping("/low-stock")
+    @PreAuthorize("hasRole('ADMIN')")
     public List<LowStockItem> getLowStock() {
         return inventoryService.getLowStock().stream()
                 .map(item -> new LowStockItem(

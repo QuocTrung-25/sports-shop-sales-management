@@ -67,7 +67,7 @@ class SepayOrderCheckoutService {
         StoreOrder draft = orderService.buildOrder(prepared);
         orderService.requireStock(draft);
         List<Line> lines = draft.getItems().stream().map(item -> new Line(item.getVariantId(), item.getQuantity(),
-                item.getUnitPrice(), item.getProductName(), item.getSizeLabel())).toList();
+                item.getUnitPrice(), item.getBasePriceSnapshot(), item.getProductName(), item.getSizeLabel())).toList();
         Snapshot snapshot = new Snapshot(prepared, draft.getOrderCode(), method, lines);
         session = new SepayCheckoutSession(invoice, prepared.buyerId(), draft.getTotalAmount(), serialize(snapshot));
         Checkout checkout = checkout(session, snapshot);
@@ -120,7 +120,7 @@ class SepayOrderCheckoutService {
         StoreOrder order = orderService.emptyOrder(prepared);
         for (Line line : snapshot.lines()) {
             BuyerOrderService.addItem(order, line.variantId(), line.quantity(), line.unitPrice(),
-                    line.productName(), line.sizeLabel());
+                    line.basePriceSnapshot(), line.productName(), line.sizeLabel());
         }
         order.setSepayInvoice(session.invoice());
         order.markPaidBySepay(transactionId);
@@ -162,5 +162,6 @@ class SepayOrderCheckoutService {
 
     record Result(String checkoutId, String paymentStatus, Long orderId, Checkout checkout) {}
     record Snapshot(PreparedCheckout prepared, String orderCode, QrPaymentMethod method, List<Line> lines) {}
-    record Line(Long variantId, int quantity, BigDecimal unitPrice, String productName, String sizeLabel) {}
+    record Line(Long variantId, int quantity, BigDecimal unitPrice, BigDecimal basePriceSnapshot,
+                String productName, String sizeLabel) {}
 }

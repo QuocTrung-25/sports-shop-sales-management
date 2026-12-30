@@ -1,3 +1,5 @@
+export type ProductSalesChannel = 'ONLINE' | 'POS' | 'BOTH';
+
 export interface SportProduct {
   id?: number;
   name: string;
@@ -9,7 +11,9 @@ export interface SportProduct {
   basePrice: number;
   imageUrl?: string;
   description?: string;
+  salesChannel?: ProductSalesChannel;
   active?: boolean;
+  sellerId?: number | null;
   quantitySold?: number;
   variants?: ProductVariant[];
 }
@@ -24,6 +28,9 @@ export interface ProductVariant {
   productName?: string;
   productBrand?: string;
   productBasePrice?: number;
+  productSellerId?: number | null;
+  posPrice?: number | null;
+  onlinePrice?: number | null;
 }
 
 export const PRODUCT_TYPES = [
@@ -35,5 +42,30 @@ export const PRODUCT_TYPES = [
 ];
 
 export function variantPrice(product: SportProduct, variant: ProductVariant): number | null {
-  return variant.priceOverride ?? product.basePrice ?? product.price ?? null;
+  if (variant.onlinePrice != null) return variant.onlinePrice;
+  const salePrice = product.sellerId == null
+    ? product.basePrice ?? product.price ?? null
+    : variant.priceOverride ?? product.basePrice ?? product.price ?? null;
+  return salePrice == null ? null : roundPrice(salePrice * (product.sellerId == null ? 1.02 : 1.05));
+}
+
+export function variantPosPrice(product: SportProduct, variant: ProductVariant): number | null {
+  if (variant.posPrice != null) return variant.posPrice;
+  const salePrice = product.sellerId == null
+    ? product.basePrice ?? product.price ?? null
+    : variant.priceOverride ?? product.basePrice ?? product.price ?? null;
+  return salePrice == null ? null : roundPrice(salePrice * (product.sellerId == null ? 1.02 : 1));
+}
+
+export function productOnlinePrice(product: SportProduct): number | null {
+  const prices = (product.variants ?? [])
+    .map(variant => variantPrice(product, variant))
+    .filter((price): price is number => price != null);
+  if (prices.length) return Math.min(...prices);
+  const basePrice = product.basePrice ?? product.price ?? null;
+  return basePrice == null ? null : roundPrice(basePrice * (product.sellerId == null ? 1.02 : 1.05));
+}
+
+function roundPrice(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
 }

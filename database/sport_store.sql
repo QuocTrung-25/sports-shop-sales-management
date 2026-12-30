@@ -47,6 +47,15 @@ CREATE TABLE brands (
   name VARCHAR(100) NOT NULL UNIQUE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE suppliers (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(200) NOT NULL UNIQUE,
+  phone VARCHAR(30) NULL,
+  email VARCHAR(150) NULL,
+  address VARCHAR(500) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE products (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(200) NOT NULL,
@@ -54,14 +63,18 @@ CREATE TABLE products (
   sport_id BIGINT NOT NULL,
   category ENUM('CLOTHING','BALL','EQUIPMENT','ACCESSORY','SHOES') NOT NULL,
   base_price DECIMAL(15,2) NOT NULL,
+  seller_id BIGINT NULL,
+  sales_channel ENUM('ONLINE','POS','BOTH') NOT NULL DEFAULT 'BOTH',
   description TEXT NULL,
   image_url VARCHAR(500) NULL,
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_product_sport FOREIGN KEY (sport_id) REFERENCES sports(id),
+  CONSTRAINT fk_product_seller FOREIGN KEY (seller_id) REFERENCES users(id) ON DELETE SET NULL,
   CONSTRAINT fk_product_brand FOREIGN KEY (brand) REFERENCES brands(name) ON UPDATE CASCADE,
-  INDEX idx_products_filter (sport_id, category, brand, is_active)
+  INDEX idx_products_filter (sport_id, category, brand, is_active),
+  INDEX idx_products_seller_active (seller_id, is_active)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE product_variants (
@@ -73,6 +86,17 @@ CREATE TABLE product_variants (
   salespoint_product_id VARCHAR(64) NULL UNIQUE,
   CONSTRAINT fk_variant_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
   UNIQUE KEY uk_product_size (product_id, size_label)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE supplier_products (
+  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  supplier_id BIGINT NOT NULL,
+  product_id BIGINT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_supplier_product_supplier FOREIGN KEY (supplier_id) REFERENCES suppliers(id) ON DELETE CASCADE,
+  CONSTRAINT fk_supplier_product_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+  UNIQUE KEY uk_supplier_product (supplier_id, product_id),
+  INDEX idx_supplier_products_product (product_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE inventory (
@@ -88,6 +112,7 @@ CREATE TABLE inventory (
 CREATE TABLE inventory_imports (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   import_code VARCHAR(30) NOT NULL UNIQUE,
+  supplier_id BIGINT NULL,
   supplier_name VARCHAR(200) NOT NULL,
   supplier VARCHAR(200) NOT NULL,
   created_by BIGINT NOT NULL,
@@ -96,7 +121,9 @@ CREATE TABLE inventory_imports (
   idempotency_key VARCHAR(100) NULL UNIQUE,
   created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   imported_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  CONSTRAINT fk_import_user FOREIGN KEY (created_by) REFERENCES users(id)
+  CONSTRAINT fk_import_user FOREIGN KEY (created_by) REFERENCES users(id),
+  CONSTRAINT fk_import_supplier FOREIGN KEY (supplier_id) REFERENCES suppliers(id) ON DELETE SET NULL,
+  INDEX idx_inventory_import_supplier (supplier_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE inventory_import_items (
@@ -166,6 +193,7 @@ CREATE TABLE order_items (
   size_label_snapshot VARCHAR(30) NOT NULL,
   quantity INT NOT NULL CHECK (quantity > 0),
   unit_price DECIMAL(15,2) NOT NULL,
+  base_price_snapshot DECIMAL(15,2) NULL,
   line_total DECIMAL(15,2) GENERATED ALWAYS AS (quantity * unit_price) STORED,
   CONSTRAINT fk_order_item_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
   CONSTRAINT fk_order_item_variant FOREIGN KEY (variant_id) REFERENCES product_variants(id)

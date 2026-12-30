@@ -32,8 +32,20 @@
             </div>
           </div>
 
-          @if (loading()) {
+          @if (productLoadError()) {
+            <div class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center gap-2 mb-0" role="alert">
+              <span>{{ productLoadError() }}</span>
+              <button type="button" class="btn btn-sm btn-outline-danger" (click)="loadProducts()">Thử tải lại</button>
+            </div>
+          } @else if (loading()) {
             <div class="text-center py-5" role="status"><span class="spinner-border spinner-border-sm me-2"></span>Đang tải sản phẩm...</div>
+          } @else if (products().length === 0) {
+            <div class="text-center text-secondary py-5">
+              <i class="bi bi-box-seam display-5" aria-hidden="true"></i>
+              <h3 class="h6 text-dark mt-3">Bạn chưa có sản phẩm nào để bán</h3>
+              <p class="mb-3">Thêm sản phẩm vào gian hàng để bắt đầu tạo hóa đơn tại quầy.</p>
+              <a class="btn btn-primary" routerLink="/seller/products">+ Thêm sản phẩm ngay</a>
+            </div>
           } @else {
             <div class="row g-3">
               @for (product of filteredProducts(); track product.id) {
@@ -64,7 +76,7 @@
                   </article>
                 </div>
               } @empty {
-                <div class="col-12 text-center text-secondary py-5">Không tìm thấy sản phẩm phù hợp.</div>
+                <div class="col-12 text-center text-secondary py-5">Không tìm thấy sản phẩm phù hợp với từ khóa.</div>
               }
             </div>
           }
@@ -140,7 +152,7 @@
                   @for (line of cart(); track line.variantId) {
                     <tr>
                       <td><strong>{{ line.productName }}</strong><div class="small text-secondary">{{ line.sku }} · size {{ line.sizeLabel }} · tồn {{ line.stock }}</div></td>
-                      <td><input class="form-control form-control-sm" type="number" min="1" [max]="line.stock" [ngModel]="line.quantity" (ngModelChange)="changeQuantity(line.variantId, $event)" [attr.aria-label]="'Số lượng ' + line.productName"></td>
+                      <td><input class="form-control form-control-sm" type="number" min="0" step="1" [max]="line.stock" [ngModel]="line.quantity" (ngModelChange)="changeQuantity(line.variantId, $event)" [attr.aria-label]="'Số lượng ' + line.productName"></td>
                       <td class="text-end text-nowrap">{{ line.unitPrice * line.quantity | currency:'VND':'symbol':'1.0-0' }}</td>
                       <td><button class="btn btn-sm btn-outline-danger" type="button" (click)="removeFromCart(line.variantId)" [attr.aria-label]="'Xóa ' + line.productName"><i class="bi bi-trash"></i></button></td>
                     </tr>
@@ -169,11 +181,16 @@
             <div class="d-flex justify-content-between small mb-2"><span>Giảm giá</span><strong>-{{ discountAmount() | currency:'VND':'symbol':'1.0-0' }}</strong></div>
             <div class="d-flex justify-content-between fs-5"><strong>Khách cần trả</strong><strong>{{ total() | currency:'VND':'symbol':'1.0-0' }}</strong></div>
           </div>
-          <button class="btn btn-primary w-100 mt-3" type="button" [disabled]="cart().length === 0 || submitting() || loading()" (click)="checkout()">
+          <button class="btn btn-primary w-100 mt-3" type="button"
+            [disabled]="!hasOrderableItems() || hasInvalidQuantity() || submitting() || loading()" (click)="checkout()">
             @if (submitting()) { <span class="spinner-border spinner-border-sm me-2"></span>Đang tạo hóa đơn... }
             @else { Xác nhận thanh toán }
           </button>
-          <p class="small text-secondary text-center mt-2 mb-0">Tồn kho và giá sẽ được kiểm tra lại tại máy chủ.</p>
+          @if (hasOrderableItems()) {
+            <p class="small text-secondary text-center mt-2 mb-0">Tồn kho và giá sẽ được kiểm tra lại tại máy chủ.</p>
+          } @else {
+            <p class="small text-secondary text-center mt-2 mb-0">Cần ít nhất một sản phẩm có số lượng lớn hơn 0 để thanh toán.</p>
+          }
         </div>
       </div>
     </div>
@@ -194,6 +211,7 @@
           <div class="col-sm-6"><span class="small text-secondary">Khách hàng</span><div class="fw-semibold">{{ order.recipientName }}</div></div>
           <div class="col-sm-6"><span class="small text-secondary">Số điện thoại</span><div class="fw-semibold">{{ order.recipientPhone || 'Khách lẻ' }}</div></div>
           <div class="col-sm-6"><span class="small text-secondary">Thời gian</span><div>{{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</div></div>
+          <div class="col-sm-6"><span class="small text-secondary">Kênh bán</span><div class="fw-semibold">Bán tại quầy (POS)</div></div>
           <div class="col-sm-6"><span class="small text-secondary">Thanh toán</span><div>{{ order.paymentMethod === 'CASH' ? 'Tiền mặt' : 'Chuyển khoản' }}</div></div>
         </div>
         <div class="table-responsive">

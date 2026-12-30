@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.core.Authentication;
 
 @RestController
 @RequestMapping("/api/customers")
@@ -27,7 +28,11 @@ public class CustomerRestController {
     }
 
     @GetMapping
-    public List<Customer> search(@RequestParam(required = false, defaultValue = "") String q) {
+    public List<CustomerSummary> search(@RequestParam(required = false, defaultValue = "") String q,
+                                        Authentication authentication) {
+        if (authentication.getAuthorities().stream().anyMatch(a -> "ROLE_SELLER".equals(a.getAuthority()))) {
+            return customerService.searchForSeller(q, authentication.getName());
+        }
         return customerService.search(q);
     }
 
@@ -37,7 +42,10 @@ public class CustomerRestController {
     }
 
     @GetMapping("/{customerId}/orders")
-    public List<OrderResponse> customerOrders(@PathVariable Long customerId) {
+    public List<OrderResponse> customerOrders(@PathVariable Long customerId, Authentication authentication) {
+        if (authentication.getAuthorities().stream().anyMatch(a -> "ROLE_SELLER".equals(a.getAuthority()))) {
+            return orderService.searchSellerCustomerOrders(customerId, authentication.getName());
+        }
         return orderService.searchOrders(null, null, customerId, null, null, null);
     }
 }

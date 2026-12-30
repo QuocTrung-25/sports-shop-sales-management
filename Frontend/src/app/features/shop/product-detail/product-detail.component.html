@@ -21,9 +21,9 @@
                 <button type="button" class="btn" [attr.aria-pressed]="selected() === option.variant"
                   [class.btn-primary]="selected() === option.variant"
                   [class.btn-outline-secondary]="selected() !== option.variant"
-                  [disabled]="!option.variant" (click)="selectSize(option.variant ?? null)">
+                  (click)="selectSize(option.variant)">
                   {{ option.label }}
-                  @if (!option.variant || option.variant.stock <= 0) { <span> (Hết hàng)</span> }
+                  @if (option.variant.stock <= 0) { <span> (Hết hàng)</span> }
                 </button>
               }
             </div>

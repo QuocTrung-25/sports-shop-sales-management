@@ -24,15 +24,21 @@ public class InventoryImportService {
     private final InventoryService inventoryService;
     private final CatalogService catalogService;
     private final SportRepository sports;
+    private final InventorySupplierRepository suppliers;
+    private final SupplierProductRepository supplierProducts;
 
     public InventoryImportService(InventoryImportRepository imports,
                                   InventoryService inventoryService,
                                   CatalogService catalogService,
-                                  SportRepository sports) {
+                                  SportRepository sports,
+                                  InventorySupplierRepository suppliers,
+                                  SupplierProductRepository supplierProducts) {
         this.imports = imports;
         this.inventoryService = inventoryService;
         this.catalogService = catalogService;
         this.sports = sports;
+        this.suppliers = suppliers;
+        this.supplierProducts = supplierProducts;
     }
 
     @Transactional(readOnly = true)
@@ -58,12 +64,9 @@ public class InventoryImportService {
     @Transactional
     public InventoryImport createImport(
             ImportRequest request, Long createdById, String createdByName, String headerIdempotencyKey) {
-        if (request == null || request.supplier() == null || request.supplier().trim().isEmpty()) {
+        if (request == null || (request.supplierId() == null
+                && (request.supplier() == null || request.supplier().trim().isEmpty()))) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Nhà cung cấp là bắt buộc.");
-        }
-        String supplier = request.supplier().trim();
-        if (supplier.length() > 200) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Tên nhà cung cấp không được dài quá 200 ký tự.");
         }
         if (request.items() == null || request.items().isEmpty()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Danh sách hàng nhập không được rỗng.");
@@ -82,7 +85,9 @@ public class InventoryImportService {
 
         InventoryImport receipt = new InventoryImport();
         receipt.setImportCode("IMP-" + Instant.now().toEpochMilli() + "-" + UUID.randomUUID().toString().substring(0, 4).toUpperCase());
-        receipt.setSupplier(supplier);
+        InventorySupplier supplier = resolveSupplier(request);
+        receipt.setSupplier(supplier.getName());
+        receipt.setSupplierRecord(supplier);
         receipt.setNote(request.note());
         if (createdById == null) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Không xác định được tài khoản lập phiếu.");
@@ -109,6 +114,7 @@ public class InventoryImportService {
                 case EXISTING -> addToExistingVariant(itemReq, receipt);
                 case NEW -> createNewVariant(itemReq);
             };
+            linkSupplierProduct(supplier, updatedVariant);
 
             BigDecimal subtotal = itemReq.unitCost().multiply(BigDecimal.valueOf(itemReq.quantity()));
             totalCost = totalCost.add(subtotal);
@@ -126,6 +132,32 @@ public class InventoryImportService {
         InventoryImport saved = imports.save(receipt);
         enrichImportVariantStocks(saved);
         return saved;
+    }
+
+    private InventorySupplier resolveSupplier(ImportRequest request) {
+        if (request.supplierId() != null) {
+            return suppliers.findById(request.supplierId())
+                    .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "Nhà cung cấp đã chọn không tồn tại."));
+        }
+
+        String name = request.supplier().trim();
+        if (name.length() > 200) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Tên nhà cung cấp không được dài quá 200 ký tự.");
+        }
+        return suppliers.findByNameIgnoreCase(name).orElseGet(() -> {
+            InventorySupplier supplier = new InventorySupplier();
+            supplier.setName(name);
+            return suppliers.save(supplier);
+        });
+    }
+
+    private void linkSupplierProduct(InventorySupplier supplier, ProductVariant variant) {
+        Long productId = variant.getProduct().getId();
+        if (supplierProducts.existsBySupplier_IdAndProduct_Id(supplier.getId(), productId)) return;
+        SupplierProduct link = new SupplierProduct();
+        link.setSupplier(supplier);
+        link.setProduct(variant.getProduct());
+        supplierProducts.save(link);
     }
 
     private void enrichImportVariantStocks(InventoryImport receipt) {
@@ -187,7 +219,7 @@ public class InventoryImportService {
 
         ProductVariant variant = new ProductVariant();
         variant.setSizeLabel(details.sizeLabel().trim());
-        variant.setPriceOverride(details.priceOverride());
+        variant.setPriceOverride(null);
         variant.setStock(itemReq.quantity());
         product.setVariants(new ArrayList<>(List.of(variant)));
 
@@ -201,7 +233,11 @@ public class InventoryImportService {
         EXISTING, NEW
     }
 
-    public record ImportRequest(String supplier, String note, String requestId, List<ImportItemRequest> items) {}
+    public record ImportRequest(Long supplierId, String supplier, String note, String requestId, List<ImportItemRequest> items) {
+        public ImportRequest(String supplier, String note, String requestId, List<ImportItemRequest> items) {
+            this(null, supplier, note, requestId, items);
+        }
+    }
 
     public record ImportItemRequest(
             Long variantId,

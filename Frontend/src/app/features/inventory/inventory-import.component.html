@@ -4,7 +4,7 @@
       <p class="text-uppercase text-primary fw-semibold mb-1">Kho hàng</p>
       <h1 class="h3 mb-0">Nhập kho</h1>
     </div>
-    <span class="badge text-bg-dark">{{ variants().length }} biến thể</span>
+    <span class="badge text-bg-dark">{{ supplierVariantCount() }} biến thể của nhà cung cấp đã chọn</span>
   </div>
 
   @if (error()) {
@@ -23,15 +23,22 @@
         <div class="row g-3 mb-3">
           <div class="col-md-6">
             <label class="form-label">Nhà cung cấp <span class="text-danger">*</span></label>
-            <input class="form-control" formControlName="supplier" list="supplierOptions" placeholder="Chọn hoặc nhập nhà cung cấp mới">
-            <datalist id="supplierOptions">
-              @for (supplier of suppliers(); track supplier) {
-                <option [value]="supplier"></option>
+            <select class="form-select" formControlName="supplierId" (change)="onSupplierChanged()">
+              <option [ngValue]="null">-- Chọn nhà cung cấp --</option>
+              @for (supplier of suppliers(); track supplier.id) {
+                <option [ngValue]="supplier.id">{{ supplier.name }}</option>
               }
-            </datalist>
+            </select>
             @if (supplierError()) {
               <small class="text-danger">{{ supplierError() }}</small>
             }
+            @if (!supplierError() && suppliers().length === 0) {
+              <small class="text-secondary d-block mt-1">
+                Chưa có nhà cung cấp.
+                <a routerLink="/admin/suppliers">Thêm nhà cung cấp</a>.
+              </small>
+            }
+            <a class="small d-inline-block mt-1" routerLink="/admin/suppliers">Quản lý nhà cung cấp</a>
           </div>
           <div class="col-md-6">
             <label class="form-label">Ghi chú</label>
@@ -70,12 +77,27 @@
 
               <div class="row g-2 align-items-end">
                 @if (line.controls.mode.value === 'EXISTING') {
-                  <div class="col-lg-6">
-                    <label class="form-label small mb-1">Biến thể (SKU · Sản phẩm · Size) <span class="text-danger">*</span></label>
-                    <select class="form-select form-select-sm" formControlName="variantId">
-                      <option [ngValue]="null">-- Chọn biến thể --</option>
-                      @for (variant of variants(); track variant.id) {
-                        <option [ngValue]="variant.id">{{ variant.sku }} - {{ variant.productName }} ({{ variant.sizeLabel }}) [Tồn: {{ variant.stock }}]</option>
+                  <div class="col-lg-5">
+                    <label class="form-label small mb-1">Sản phẩm của nhà cung cấp <span class="text-danger">*</span></label>
+                    <select class="form-select form-select-sm" formControlName="productId" (change)="selectProduct($index)"
+                      [disabled]="importForm.controls.supplierId.value == null || supplierProducts().length === 0">
+                      <option [ngValue]="null">-- Chọn sản phẩm --</option>
+                      @for (product of supplierProducts(); track product.id) {
+                        <option [ngValue]="product.id">{{ product.name }} · {{ product.brand }}</option>
+                      }
+                    </select>
+                    @if (importForm.controls.supplierId.value != null && supplierProducts().length === 0 && !supplierError()) {
+                      <small class="text-secondary">Nhà cung cấp chưa có sản phẩm. Liên kết tại
+                        <a routerLink="/admin/suppliers">trang nhà cung cấp</a> hoặc chọn “Nhập mới”.</small>
+                    }
+                  </div>
+                  <div class="col-lg-5">
+                    <label class="form-label small mb-1">Biến thể / SKU <span class="text-danger">*</span></label>
+                    <select class="form-select form-select-sm" formControlName="variantId"
+                      [disabled]="line.controls.productId.value == null">
+                      <option [ngValue]="null">-- Chọn kích cỡ / SKU --</option>
+                      @for (variant of productVariants(line); track variant.id) {
+                        <option [ngValue]="variant.id">{{ variant.sizeLabel }} · {{ variant.sku }} [Tồn: {{ variant.stock }}]</option>
                       }
                     </select>
                   </div>
@@ -107,17 +129,9 @@
                       <option value="ACCESSORY">Phụ kiện</option>
                     </select>
                   </div>
-                  <div class="col-md-6 col-lg-3">
-                    <label class="form-label small mb-1">Giá bán cơ bản <span class="text-danger">*</span></label>
-                    <input type="number" min="0" class="form-control form-control-sm" formControlName="basePrice">
-                  </div>
                   <div class="col-md-6 col-lg-2">
                     <label class="form-label small mb-1">Kích cỡ <span class="text-danger">*</span></label>
                     <input class="form-control form-control-sm" formControlName="sizeLabel" placeholder="M, 40...">
-                  </div>
-                  <div class="col-md-6 col-lg-2">
-                    <label class="form-label small mb-1">Giá riêng</label>
-                    <input type="number" min="0" class="form-control form-control-sm" formControlName="priceOverride" placeholder="Tùy chọn">
                   </div>
                   <div class="col-md-6 col-lg-2">
                     <label class="form-label small mb-1">Ngưỡng cảnh báo</label>
@@ -135,6 +149,10 @@
                 <div class="col-md-6 col-lg-3">
                   <label class="form-label small mb-1">Đơn giá nhập (VNĐ) <span class="text-danger">*</span></label>
                   <input type="number" min="0" class="form-control form-control-sm" formControlName="unitCost">
+                  @if (line.controls.mode.value === 'NEW') {
+                    <small class="text-secondary d-block">Giá nhập cơ bản; giá bán admin tự tính:
+                      {{ adminSalePrice(line.controls.unitCost.value) | currency:'VND':'symbol':'1.0-0' }} (+2%).</small>
+                  }
                 </div>
               </div>
             </article>

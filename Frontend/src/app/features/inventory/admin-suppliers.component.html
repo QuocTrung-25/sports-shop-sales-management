@@ -1,0 +1,128 @@
+<section class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+      <p class="text-uppercase text-primary fw-semibold mb-1">Kho hàng</p>
+      <h1 class="h3 mb-0">Nhà cung cấp</h1>
+    </div>
+    <a class="btn btn-outline-primary" routerLink="/admin/imports">Lập phiếu nhập kho</a>
+  </div>
+
+  @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+  @if (success()) { <div class="alert alert-success" role="status">{{ success() }}</div> }
+
+  <div class="row g-4">
+    <div class="col-xl-4">
+      <div class="card shadow-sm">
+        <div class="card-header"><h2 class="h5 mb-0">Thêm nhà cung cấp</h2></div>
+        <div class="card-body">
+          <form [formGroup]="supplierForm" (ngSubmit)="createSupplier()" class="row g-3">
+            <div class="col-12">
+              <label class="form-label" for="supplier-name">Tên nhà cung cấp <span class="text-danger">*</span></label>
+              <input id="supplier-name" class="form-control" formControlName="name" maxlength="200">
+              @if (supplierForm.controls.name.touched && supplierForm.controls.name.invalid) {
+                <small class="text-danger">Vui lòng nhập tên (tối đa 200 ký tự).</small>
+              }
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="supplier-phone">Số điện thoại</label>
+              <input id="supplier-phone" class="form-control" formControlName="phone" maxlength="30">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="supplier-email">Email</label>
+              <input id="supplier-email" type="email" class="form-control" formControlName="email" maxlength="150">
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="supplier-address">Địa chỉ</label>
+              <input id="supplier-address" class="form-control" formControlName="address" maxlength="500">
+            </div>
+            <div class="col-12 text-end">
+              <button class="btn btn-primary" type="submit" [disabled]="saving() || supplierForm.invalid">
+                {{ saving() ? 'Đang lưu...' : 'Thêm nhà cung cấp' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="card shadow-sm mt-4">
+        <div class="card-header"><h2 class="h5 mb-0">Danh sách nhà cung cấp</h2></div>
+        <div class="list-group list-group-flush">
+          @for (supplier of suppliers(); track supplier.id) {
+            <button type="button" class="list-group-item list-group-item-action"
+              [class.active]="selectedSupplierId() === supplier.id" (click)="selectSupplier(supplier.id)">
+              <strong>{{ supplier.name }}</strong>
+              @if (supplier.phone) { <small class="d-block">{{ supplier.phone }}</small> }
+            </button>
+          } @empty {
+            <div class="p-3 text-secondary">
+              {{ loading() ? 'Đang tải nhà cung cấp...' : 'Chưa có nhà cung cấp. Hãy thêm nhà cung cấp đầu tiên.' }}
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-8">
+      <div class="card shadow-sm">
+        <div class="card-header"><h2 class="h5 mb-0">Sản phẩm nhà cung cấp</h2></div>
+        <div class="card-body">
+          @if (!selectedSupplierId()) {
+            <p class="text-secondary mb-0">Chọn nhà cung cấp để xem và liên kết sản phẩm.</p>
+          } @else {
+            <div class="row g-2 align-items-end mb-3">
+              <div class="col">
+                <label class="form-label" for="supplier-product">Liên kết sản phẩm có sẵn</label>
+                @if (availableProductsError()) {
+                  <small class="text-danger d-block">{{ availableProductsError() }}</small>
+                }
+                <select id="supplier-product" class="form-select" [ngModel]="selectedProductId()"
+                  (ngModelChange)="setSelectedProduct($event)"
+                  [ngModelOptions]="{standalone: true}">
+                  <option [ngValue]="null">-- Chọn sản phẩm --</option>
+                  @for (product of unlinkedProducts(); track product.id) {
+                    <option [ngValue]="product.id">{{ product.name }} · {{ product.brand }}</option>
+                  }
+                </select>
+                @if (!availableProductsError() && availableProducts().length === 0) {
+                  <small class="text-secondary d-block mt-1">Chưa có sản phẩm để liên kết. Bạn có thể thêm sản phẩm mới từ phiếu nhập kho.</small>
+                }
+              </div>
+              <div class="col-auto">
+                <button type="button" class="btn btn-outline-primary" (click)="addProduct()"
+                  [disabled]="saving() || selectedProductId() == null">Liên kết</button>
+              </div>
+            </div>
+            @if (productsError()) { <div class="alert alert-danger py-2">{{ productsError() }}</div> }
+            @if (loadingProducts()) {
+              <p class="text-secondary" role="status">Đang tải sản phẩm...</p>
+            } @else if (!productsError() && supplierProducts().length === 0) {
+              <div class="alert alert-light border d-flex flex-wrap justify-content-between align-items-center gap-3 mb-0" role="status">
+                <span>Nhà cung cấp này chưa có sản phẩm.</span>
+                <a class="btn btn-sm btn-primary" routerLink="/admin/imports">Thêm sản phẩm ngay</a>
+              </div>
+            } @else {
+              <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                  <thead><tr><th>Sản phẩm</th><th>Thương hiệu</th><th>Biến thể đã lưu trong CSDL</th></tr></thead>
+                  <tbody>
+                    @for (product of supplierProducts(); track product.id) {
+                      <tr>
+                        <td>{{ product.name }}</td>
+                        <td>{{ product.brand }}</td>
+                        <td>
+                          @for (variant of product.variants; track variant.id) {
+                            <span class="badge text-bg-light border me-1 mb-1">{{ variant.sizeLabel }} · {{ variant.sku }}</span>
+                          } @empty { <span class="text-secondary">Chưa có biến thể</span> }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

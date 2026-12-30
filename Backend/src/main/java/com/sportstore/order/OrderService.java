@@ -59,11 +59,13 @@ public class OrderService {
         if (from != null && to != null && from.isAfter(to)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Ngày bắt đầu không được sau ngày kết thúc.");
         }
+
         String search = query == null || query.isBlank() ? null : query.trim();
         return orders.search(
                         parseChannel(channelValue),
                         parseStatus(statusValue),
                         customerId,
+                        null,
                         from != null ? from.atStartOfDay() : null,
                         to != null ? to.atTime(LocalTime.MAX) : null,
                         search)
@@ -71,9 +73,39 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
+    public List<OrderResponse> searchSellerOrders(String username, String channelValue, String statusValue,
+                                                  LocalDate from, LocalDate to, String query) {
+        Long sellerId = requireSeller(username).getId();
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Ngày bắt đầu không được sau ngày kết thúc.");
+        }
+        String search = query == null || query.isBlank() ? null : query.trim();
+        return orders.search(parseChannel(channelValue), parseStatus(statusValue), null, sellerId,
+                        from != null ? from.atStartOfDay() : null,
+                        to != null ? to.atTime(LocalTime.MAX) : null, search)
+                .stream().map(OrderService::toResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<OrderResponse> searchSellerCustomerOrders(Long customerId, String username) {
+        Long sellerId = requireSeller(username).getId();
+        return orders.search(null, null, customerId, sellerId, null, null, null)
+                .stream().map(OrderService::toResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
     public OrderResponse getOrder(Long id) {
         StoreOrder order = orders.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng với ID: " + id));
+        return toResponse(order);
+    }
+
+    @Transactional(readOnly = true)
+    public OrderResponse getSellerOrder(Long id, String username) {
+        Long sellerId = requireSeller(username).getId();
+        StoreOrder order = orders.findById(id)
+                .filter(candidate -> sellerId.equals(candidate.getSellerId()))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng của gian hàng."));
         return toResponse(order);
     }
 
@@ -118,6 +150,14 @@ public class OrderService {
                 throw new ApiException(HttpStatus.CONFLICT,
                         "Sản phẩm của SKU " + variant.getSku() + " đã ngừng kinh doanh.");
             }
+            if ("ONLINE".equals(product.getSalesChannel())) {
+                throw new ApiException(HttpStatus.CONFLICT,
+                        "Sản phẩm của SKU " + variant.getSku() + " chỉ bán online.");
+            }
+            if ("ROLE_SELLER".equals(seller.getRole()) && !seller.getId().equals(product.getSellerId())) {
+                throw new ApiException(HttpStatus.FORBIDDEN,
+                        "Bạn chỉ được bán sản phẩm thuộc gian hàng của mình (SKU " + variant.getSku() + ").");
+            }
 
             int available = inventory.getStock(variant.getId());
             if (available < entry.getValue()) {
@@ -126,8 +166,7 @@ public class OrderService {
                                 + ", cần " + entry.getValue() + ").");
             }
 
-            BigDecimal unitPrice = variant.getPriceOverride() != null
-                    ? variant.getPriceOverride() : product.getBasePrice();
+            BigDecimal unitPrice = variant.salePrice();
             if (unitPrice == null || unitPrice.compareTo(ZERO) < 0) {
                 throw new ApiException(HttpStatus.CONFLICT, "Giá bán của SKU " + variant.getSku() + " không hợp lệ.");
             }
@@ -167,6 +206,7 @@ public class OrderService {
             item.setSizeLabel(line.variant().getSizeLabel());
             item.setQuantity(line.quantity());
             item.setUnitPrice(line.unitPrice());
+            item.setBasePriceSnapshot(line.variant().getProduct().getBasePrice());
             order.addItem(item);
         }
 
@@ -180,6 +220,7 @@ public class OrderService {
         StoreOrder order = requireLockedOrder(id);
         requireOnlineStatus(order, OrderStatus.PENDING);
         UserAccount seller = requireActiveUser(username);
+        ensureSellerOwnsOrder(order, seller);
         if (!order.wasStockDeductedAtCheckout()) {
             Map<Long, Integer> quantities = quantitiesFromOrder(order);
 
@@ -201,6 +242,7 @@ public class OrderService {
         StoreOrder order = requireLockedOrder(id);
         requireOnlineStatus(order, OrderStatus.PENDING);
         UserAccount seller = requireActiveUser(username);
+        ensureSellerOwnsOrder(order, seller);
         requireUnpaidForCancel(order);
         if (order.wasStockDeductedAtCheckout()) restoreStock(order);
         order.setStatus(OrderStatus.CANCELLED);
@@ -214,6 +256,7 @@ public class OrderService {
         StoreOrder order = requireLockedOrder(id);
         requireOnlineStatus(order, OrderStatus.CONFIRMED);
         UserAccount seller = requireActiveUser(username);
+        ensureSellerOwnsOrder(order, seller);
         requireUnpaidForCancel(order);
         restoreStock(order);
         order.setStatus(OrderStatus.CANCELLED);
@@ -227,6 +270,7 @@ public class OrderService {
         StoreOrder order = requireLockedOrder(id);
         requireOnlineStatus(order, OrderStatus.CONFIRMED);
         UserAccount seller = requireActiveUser(username);
+        ensureSellerOwnsOrder(order, seller);
         if (!order.paid()) {
             throw new ApiException(HttpStatus.CONFLICT, "Cần xác nhận đã thanh toán trước khi hoàn tất đơn.");
         }
@@ -278,6 +322,20 @@ public class OrderService {
         return users.findByUsername(username)
                 .filter(UserAccount::isEnabled)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Tài khoản nhân viên không hoạt động."));
+    }
+
+    private UserAccount requireSeller(String username) {
+        UserAccount seller = requireActiveUser(username);
+        if (!"ROLE_SELLER".equals(seller.getRole())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Tài khoản không phải seller.");
+        }
+        return seller;
+    }
+
+    private void ensureSellerOwnsOrder(StoreOrder order, UserAccount staff) {
+        if ("ROLE_SELLER".equals(staff.getRole()) && !staff.getId().equals(order.getSellerId())) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng của gian hàng.");
+        }
     }
 
     private Map<Long, Integer> aggregateItems(List<PosOrderItemRequest> items) {
@@ -397,6 +455,7 @@ public class OrderService {
                         item.getSizeLabel(),
                         item.getQuantity(),
                         item.getUnitPrice(),
+                        item.getBasePriceSnapshot(),
                         item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())),
                         images.get(item.getVariantId())))
                 .toList();
