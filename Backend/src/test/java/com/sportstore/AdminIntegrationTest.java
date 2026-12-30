@@ -726,6 +726,8 @@ class AdminIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.channel").value("POS"))
                 .andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.paymentStatus").value("PAID"))
+                .andExpect(jsonPath("$.paymentConfirmedAt").isNotEmpty())
                 .andReturn();
         long orderId = objectMapper.readTree(first.getResponse().getContentAsString()).get("id").asLong();
 
@@ -763,7 +765,14 @@ class AdminIntegrationTest {
                 .andExpect(status().isConflict());
         mockMvc.perform(post("/api/seller/orders/" + order.getId() + "/collect-cod")
                         .header("Authorization", "Bearer " + sellerToken))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.paymentStatus").value("PAID"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paymentStatus").value("PAID"))
+                .andExpect(jsonPath("$.paymentConfirmedBy")
+                        .value(userRepository.findByUsername("seller").orElseThrow().getId()))
+                .andExpect(jsonPath("$.paymentConfirmedAt").isNotEmpty());
+        mockMvc.perform(post("/api/seller/orders/" + order.getId() + "/collect-cod")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isConflict());
 
         mockMvc.perform(post("/api/orders/" + order.getId() + "/complete")
                         .header("Authorization", "Bearer " + sellerToken))

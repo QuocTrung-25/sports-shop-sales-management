@@ -1,6 +1,7 @@
 package com.sportstore.order;
 
 import java.util.Set;
+import java.time.LocalDateTime;
 
 import com.sportstore.user.UserAccount;
 import com.sportstore.user.UserAccountRepository;
@@ -35,9 +36,16 @@ public class OrderPaymentService {
                 && order.getPaymentMethod() == PaymentMethod.COD)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Chỉ xác nhận thu tiền cho đơn COD đã được xác nhận.");
         }
-        if (!order.paid()) order.markPaid();
-        return new Payment(order.paymentStatus());
+        if (order.paid()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Đơn COD này đã được ghi nhận thanh toán.");
+        }
+        order.markPaidByStaff(staff.getId());
+        return payment(order);
     }
 
-    public record Payment(String paymentStatus) {}
+    private static Payment payment(StoreOrder order) {
+        return new Payment(order.paymentStatus(), order.getPaymentConfirmedBy(), order.getPaymentConfirmedAt());
+    }
+
+    public record Payment(OrderPaymentStatus paymentStatus, Long paymentConfirmedBy, LocalDateTime paymentConfirmedAt) {}
 }

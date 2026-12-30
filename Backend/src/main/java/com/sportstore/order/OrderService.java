@@ -204,7 +204,7 @@ public class OrderService {
         order.setTotalAmount(subtotal.subtract(discount));
         order.setCreatedAt(now);
         order.setUpdatedAt(now);
-        order.markPaid();
+        order.markPaidByStaff(seller.getId());
         for (PreparedLine line : lines) {
             StoreOrderItem item = new StoreOrderItem();
             item.setVariantId(line.variant().getId());
@@ -463,7 +463,7 @@ public class OrderService {
         return new OrderResponse(
                 order.getId(),
                 order.getOrderCode(),
-                order.getChannel().name(),
+                order.getChannel(),
                 order.getCustomerId(),
                 order.getSellerId(),
                 order.getRecipientName(),
@@ -471,9 +471,11 @@ public class OrderService {
                 order.getRecipientEmail(),
                 order.getShippingAddress(),
                 order.getNote(),
-                order.getPaymentMethod().name(),
+                order.getPaymentMethod(),
                 order.paymentStatus(),
-                order.getStatus().name(),
+                order.getStatus(),
+                order.getPaymentConfirmedBy(),
+                order.getPaymentConfirmedAt(),
                 order.getSubtotalAmount(),
                 order.getDiscountAmount(),
                 order.getTotalAmount(),

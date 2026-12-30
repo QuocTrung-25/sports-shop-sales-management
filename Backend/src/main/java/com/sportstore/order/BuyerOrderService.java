@@ -298,5 +298,5 @@ public class BuyerOrderService {
                             PaymentMethod paymentMethod, Map<Long, Integer> quantities) {}
 
     public record Line(Long variantId, JsonNode quantity) {}
-    public record PaymentResult(Long orderId, PaymentMethod paymentMethod, String paymentStatus) {}
+    public record PaymentResult(Long orderId, PaymentMethod paymentMethod, OrderPaymentStatus paymentStatus) {}
 }

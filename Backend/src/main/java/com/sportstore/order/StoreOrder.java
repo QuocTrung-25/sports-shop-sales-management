@@ -48,9 +48,16 @@ public class StoreOrder {
     @Column(name = "recipient_email", length = 150)
     private String recipientEmail;
 
+    @Enumerated(EnumType.STRING)
     @ColumnDefault("'UNPAID'")
     @Column(name = "payment_status", nullable = false, length = 16)
-    private String paymentStatus = "UNPAID";
+    private OrderPaymentStatus paymentStatus = OrderPaymentStatus.UNPAID;
+
+    @Column(name = "payment_confirmed_by")
+    private Long paymentConfirmedBy;
+
+    @Column(name = "payment_confirmed_at")
+    private LocalDateTime paymentConfirmedAt;
 
     @ColumnDefault("false")
     @Column(name = "stock_deducted_at_checkout", nullable = false)
@@ -136,15 +143,24 @@ public class StoreOrder {
 
     public String getRecipientEmail() { return recipientEmail; }
     public void setRecipientEmail(String recipientEmail) { this.recipientEmail = recipientEmail; }
-    public String paymentStatus() { return paymentStatus; }
-    boolean paid() { return "PAID".equals(paymentStatus); }
+    public OrderPaymentStatus paymentStatus() { return paymentStatus; }
+    public Long getPaymentConfirmedBy() { return paymentConfirmedBy; }
+    public LocalDateTime getPaymentConfirmedAt() { return paymentConfirmedAt; }
+    boolean paid() { return paymentStatus == OrderPaymentStatus.PAID; }
     boolean hasPendingPayment() { return sepayInvoice != null && !paid(); }
-    void markPaid() {
-        paymentStatus = "PAID";
+    void markPaidByStaff(Long staffId) {
+        paymentStatus = OrderPaymentStatus.PAID;
+        paymentConfirmedBy = staffId;
+        paymentConfirmedAt = LocalDateTime.now();
         updatedAt = LocalDateTime.now();
     }
     void markPaidBySepay(String transactionId) {
-        markPaid();
+        if (!paid()) {
+            paymentStatus = OrderPaymentStatus.PAID;
+            paymentConfirmedBy = null;
+            paymentConfirmedAt = LocalDateTime.now();
+            updatedAt = paymentConfirmedAt;
+        }
         sepayTransactionId = transactionId;
     }
     boolean wasStockDeductedAtCheckout() { return stockDeductedAtCheckout; }

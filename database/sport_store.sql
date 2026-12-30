@@ -142,6 +142,8 @@ CREATE TABLE orders (
   note TEXT NULL,
   payment_method ENUM('COD','CASH','TRANSFER') NOT NULL,
   payment_status ENUM('UNPAID','PAID') NOT NULL DEFAULT 'UNPAID',
+  payment_confirmed_by BIGINT NULL,
+  payment_confirmed_at TIMESTAMP NULL,
   sepay_invoice VARCHAR(32) NULL UNIQUE,
   sepay_transaction_id VARCHAR(80) NULL UNIQUE,
   stock_deducted_at_checkout BOOLEAN NOT NULL DEFAULT FALSE,
@@ -154,6 +156,7 @@ CREATE TABLE orders (
   CONSTRAINT chk_orders_payment_status CHECK (payment_status IN ('UNPAID','PAID')),
   CONSTRAINT fk_order_customer FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL,
   CONSTRAINT fk_order_seller FOREIGN KEY (seller_id) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_order_payment_confirmed_by FOREIGN KEY (payment_confirmed_by) REFERENCES users(id) ON DELETE SET NULL,
   INDEX idx_orders_channel_status_date (channel, status, created_at),
   INDEX idx_orders_customer (customer_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

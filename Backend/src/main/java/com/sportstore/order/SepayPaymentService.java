@@ -53,7 +53,7 @@ class SepayPaymentService {
             StoreOrder order = buyerOrder(accountId, id);
             return new Entry(order.sepayInvoice(), payment(order));
         });
-        if ("PAID".equals(entry.payment().paymentStatus())) return entry.payment();
+        if (entry.payment().paymentStatus() == OrderPaymentStatus.PAID) return entry.payment();
         if (entry.invoice() == null) return entry.payment();
         JsonNode remoteOrder = gateway.query(entry.invoice());
         if (remoteOrder == null) return entry.payment();
@@ -178,7 +178,7 @@ class SepayPaymentService {
         return new ResponseStatusException(HttpStatus.CONFLICT, detail);
     }
 
-    record Payment(String paymentStatus, SepaySandboxClient.Checkout checkout) {}
+    record Payment(OrderPaymentStatus paymentStatus, SepaySandboxClient.Checkout checkout) {}
 
     private record Entry(String invoice, Payment payment) {}
 }
