@@ -19,6 +19,7 @@ type ImportLineForm = FormGroup<{
   sportId: FormControl<number | null>;
   category: FormControl<string>;
   sizeLabel: FormControl<string>;
+  imageUrl: FormControl<string>;
   minStockThreshold: FormControl<number>;
   quantity: FormControl<number>;
   unitCost: FormControl<number>;
@@ -41,6 +42,8 @@ export class InventoryImportComponent implements OnInit {
   readonly successMessage = signal('');
   readonly lastReceipt = signal<InventoryImport | null>(null);
   readonly submitting = signal(false);
+  readonly uploadingImageLines = signal<Set<number>>(new Set());
+  readonly lineImageErrors = signal<Map<number, string>>(new Map());
   readonly supplierVariantCount = computed(() =>
     this.supplierProducts().reduce((count, product) => count + product.variants.length, 0));
   private currentRequestId = this.generateRequestId();
@@ -93,6 +96,7 @@ export class InventoryImportComponent implements OnInit {
     this.importLines.controls.forEach(line => {
       line.controls.productId.setValue(null);
       line.controls.variantId.setValue(null);
+      line.controls.unitCost.setValue(0);
     });
     if (supplierId == null) return;
 
@@ -114,7 +118,38 @@ export class InventoryImportComponent implements OnInit {
   }
 
   selectProduct(index: number): void {
-    this.importLines.at(index).controls.variantId.setValue(null);
+    const line = this.importLines.at(index);
+    line.controls.variantId.setValue(null);
+    line.controls.unitCost.setValue(0);
+    line.controls.unitCost.markAsPristine();
+  }
+
+  private fillExistingUnitCost(line: ImportLineForm, variantId: number): void {
+    const variant = this.productVariants(line).find(item => item.id === variantId);
+    if (!variant) return;
+    if (variant.basePrice != null) {
+      line.controls.unitCost.setValue(variant.basePrice);
+      return;
+    }
+
+    this.inventory.getVariantInventory(variantId).subscribe({
+      next: details => {
+        if (!this.importLines.controls.includes(line)
+            || line.controls.variantId.value !== variantId
+            || line.controls.unitCost.dirty) return;
+        if (details.productBasePrice == null) {
+          this.error.set('Không tìm thấy giá nhập cơ bản. Bạn có thể nhập đơn giá mới.');
+          return;
+        }
+        line.controls.unitCost.setValue(details.productBasePrice);
+      },
+      error: error => {
+        if (!this.importLines.controls.includes(line)
+            || line.controls.variantId.value !== variantId
+            || line.controls.unitCost.dirty) return;
+        this.error.set(error?.error?.message || 'Không thể tải giá nhập cơ bản. Bạn vẫn có thể nhập đơn giá mới.');
+      }
+    });
   }
 
   loadSports(): void {
@@ -135,9 +170,15 @@ export class InventoryImportComponent implements OnInit {
       sportId: new FormControl<number | null>(null),
       category: new FormControl('', { nonNullable: true }),
       sizeLabel: new FormControl('', { nonNullable: true }),
+      imageUrl: new FormControl('', { nonNullable: true }),
       minStockThreshold: new FormControl(5, { nonNullable: true }),
       quantity: new FormControl(1, { nonNullable: true, validators: [Validators.required, Validators.min(1)] }),
       unitCost: new FormControl(0, { nonNullable: true, validators: [Validators.required, Validators.min(0)] })
+    });
+    line.controls.variantId.valueChanges.subscribe(variantId => {
+      if (variantId == null) return;
+      line.controls.unitCost.markAsPristine();
+      this.fillExistingUnitCost(line, variantId);
     });
     this.importLines.push(line);
     this.setLineMode(this.importLines.length - 1, 'EXISTING');
@@ -153,6 +194,7 @@ export class InventoryImportComponent implements OnInit {
     line.controls.sportId.setValidators(mode === 'NEW' ? Validators.required : null);
     line.controls.category.setValidators(mode === 'NEW' ? Validators.required : null);
     line.controls.sizeLabel.setValidators(mode === 'NEW' ? Validators.required : null);
+    line.controls.imageUrl.setValidators(mode === 'NEW' ? Validators.required : null);
     line.controls.minStockThreshold.setValidators(mode === 'NEW'
       ? [Validators.required, Validators.min(0)]
       : null);
@@ -160,9 +202,51 @@ export class InventoryImportComponent implements OnInit {
     line.updateValueAndValidity({ emitEvent: false });
   }
 
+  uploadNewProductImage(event: Event, index: number): void {
+    const input = event.currentTarget as HTMLInputElement;
+    const image = input.files?.[0];
+    input.value = '';
+    if (!image) return;
+
+    const uploading = new Set(this.uploadingImageLines());
+    uploading.add(index);
+    this.uploadingImageLines.set(uploading);
+    const errors = new Map(this.lineImageErrors());
+    errors.delete(index);
+    this.lineImageErrors.set(errors);
+    this.products.uploadImage(image).subscribe({
+      next: response => {
+        this.importLines.at(index).controls.imageUrl.setValue(response.imageUrl);
+        const updatedErrors = new Map(this.lineImageErrors());
+        updatedErrors.delete(index);
+        this.lineImageErrors.set(updatedErrors);
+        this.finishImageUpload(index);
+      },
+      error: error => {
+        const updatedErrors = new Map(this.lineImageErrors());
+        updatedErrors.set(index, error?.error?.message || 'Không thể tải ảnh lên.');
+        this.lineImageErrors.set(updatedErrors);
+        this.finishImageUpload(index);
+      }
+    });
+  }
+
+  private finishImageUpload(index: number): void {
+    const uploading = new Set(this.uploadingImageLines());
+    uploading.delete(index);
+    this.uploadingImageLines.set(uploading);
+  }
+
   removeImportLine(index: number): void {
+    if (this.uploadingImageLines().size > 0) return;
     if (this.importLines.length > 1) {
       this.importLines.removeAt(index);
+      const errors = new Map<number, string>();
+      for (const [lineIndex, message] of this.lineImageErrors()) {
+        if (lineIndex < index) errors.set(lineIndex, message);
+        else if (lineIndex > index) errors.set(lineIndex - 1, message);
+      }
+      this.lineImageErrors.set(errors);
     }
   }
 
@@ -180,6 +264,10 @@ export class InventoryImportComponent implements OnInit {
 
   submitImport(): void {
     if (this.submitting()) return;
+    if (this.uploadingImageLines().size > 0) {
+      this.error.set('Vui lòng đợi tải ảnh hoàn tất trước khi lưu phiếu nhập.');
+      return;
+    }
     if (this.importForm.invalid) {
       this.importForm.markAllAsTouched();
       return;
@@ -222,7 +310,8 @@ export class InventoryImportComponent implements OnInit {
           category: line.category,
           basePrice: Number(line.unitCost),
           sizeLabel: line.sizeLabel.trim(),
-          minStockThreshold: Number(line.minStockThreshold)
+          minStockThreshold: Number(line.minStockThreshold),
+          imageUrl: line.imageUrl.trim()
         },
         ...common
       });
@@ -249,7 +338,10 @@ export class InventoryImportComponent implements OnInit {
       },
       error: (err) => {
         this.submitting.set(false);
-        const message = err?.error?.message || 'Không thể lập phiếu nhập kho.';
+        const responseError = err?.error;
+        const message = responseError?.message || responseError?.detail || responseError?.title
+          || (typeof responseError === 'string' && responseError.trim() ? responseError : null)
+          || err?.message || 'Không thể lập phiếu nhập kho.';
         this.error.set(message);
         this.notifications.show(message, 'danger');
       }

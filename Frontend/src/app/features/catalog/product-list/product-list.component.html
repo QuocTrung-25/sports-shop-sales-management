@@ -7,7 +7,7 @@
     <div class="d-flex align-items-center gap-2">
       <span class="badge text-bg-primary">{{ products().length }} sản phẩm</span>
       @if (!bestSelling()) {
-        <button type="button" class="btn btn-primary btn-sm" (click)="openCreate()">+ Thêm sản phẩm</button>
+        <a class="btn btn-primary btn-sm" routerLink="/admin/imports">+ Thêm sản phẩm</a>
       }
     </div>
   </div>
@@ -25,13 +25,15 @@
   }
 
   @if (showForm()) {
-    <app-product-form
-      [editingProduct]="editingProduct()"
-      [serverError]="formError()"
-      [saving]="saving()"
-      [allowStockEdit]="false"
-      (productSaved)="saveProduct($event)"
-      (cancelled)="cancelForm()" />
+    <div #productEditor class="product-editor-anchor">
+      <app-product-form
+        [editingProduct]="editingProduct()"
+        [serverError]="formError()"
+        [saving]="saving()"
+        [allowStockEdit]="false"
+        (productSaved)="saveProduct($event)"
+        (cancelled)="cancelForm()" />
+    </div>
   }
 
   <form [formGroup]="filterForm" (ngSubmit)="loadProducts()" class="card card-body shadow-sm mb-4">
@@ -171,7 +173,7 @@
               <td [attr.colspan]="bestSelling() ? 12 : 11" class="text-center text-secondary py-4">
                 @if (products().length === 0 && !bestSelling()) {
                   Chưa có sản phẩm nào.
-                  <button type="button" class="btn btn-link btn-sm" (click)="openCreate()">Thêm sản phẩm ngay</button>
+                  <a class="btn btn-link btn-sm" routerLink="/admin/imports">Thêm sản phẩm ngay</a>
                 } @else {
                   Không có sản phẩm phù hợp.
                 }

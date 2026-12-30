@@ -42,6 +42,8 @@ public class FavoriteRestController {
         jdbc.update("""
                 INSERT INTO favorite_products (user_id, product_id)
                 SELECT ?, p.id FROM products p WHERE p.id = ? AND p.is_active = TRUE
+                  AND (p.seller_id IS NOT NULL
+                       OR EXISTS (SELECT 1 FROM supplier_products sp WHERE sp.product_id = p.id))
                 ON DUPLICATE KEY UPDATE product_id = favorite_products.product_id
                 """, accountId, productId);
         List<FavoriteProduct> favorites = findFavorites(accountId);
@@ -72,6 +74,8 @@ public class FavoriteRestController {
                        p.image_url, p.is_active
                 FROM favorite_products f JOIN products p ON p.id = f.product_id
                 WHERE f.user_id = ?
+                  AND (p.seller_id IS NOT NULL
+                       OR EXISTS (SELECT 1 FROM supplier_products sp WHERE sp.product_id = p.id))
                 ORDER BY f.created_at DESC, p.id
                 """, (row, index) -> new FavoriteProduct(
                 row.getLong("id"), row.getString("name"), row.getString("brand"),

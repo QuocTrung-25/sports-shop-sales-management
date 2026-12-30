@@ -18,10 +18,36 @@ public interface SportProductRepository extends JpaRepository<SportProduct, Long
     List<SportProduct> findBySellerIdOrderByIdDesc(Long sellerId);
     List<SportProduct> findAllByActiveTrueOrderByNameAsc();
 
+    @Query("""
+            SELECT p FROM SportProduct p
+            WHERE p.sellerId IS NOT NULL
+               OR p.id IN (SELECT sp.product.id FROM SupplierProduct sp)
+            """)
+    List<SportProduct> findAllWithOwner();
+
+    @Query("""
+            SELECT p FROM SportProduct p
+            WHERE p.id = :id
+              AND (p.sellerId IS NOT NULL
+                   OR p.id IN (SELECT sp.product.id FROM SupplierProduct sp))
+            """)
+    Optional<SportProduct> findByIdWithOwner(@Param("id") Long id);
+
+    @Query("""
+            SELECT CASE WHEN COUNT(p) > 0 THEN true ELSE false END
+            FROM SportProduct p
+            WHERE p.id = :id
+              AND (p.sellerId IS NOT NULL
+                   OR p.id IN (SELECT sp.product.id FROM SupplierProduct sp))
+            """)
+    boolean hasOwner(@Param("id") Long id);
+
     @Query(value = """
             SELECT p.* FROM products p
             WHERE p.is_active = TRUE
               AND p.sales_channel IN ('ONLINE', 'BOTH')
+              AND (p.seller_id IS NOT NULL
+                   OR EXISTS (SELECT 1 FROM supplier_products sp WHERE sp.product_id = p.id))
             ORDER BY p.created_at DESC, p.id DESC
             LIMIT 4
             """, nativeQuery = true)
@@ -39,6 +65,8 @@ public interface SportProductRepository extends JpaRepository<SportProduct, Long
             ) sales ON sales.product_id = p.id
             WHERE p.is_active = TRUE
               AND p.sales_channel IN ('ONLINE', 'BOTH')
+              AND (p.seller_id IS NOT NULL
+                   OR EXISTS (SELECT 1 FROM supplier_products sp WHERE sp.product_id = p.id))
             ORDER BY sales.units_sold DESC, p.id
             LIMIT 4
             """, nativeQuery = true)

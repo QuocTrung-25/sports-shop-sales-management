@@ -53,7 +53,7 @@ export class ProductFormComponent implements OnChanges, OnInit {
       validators: [Validators.required, Validators.min(0)]
     }),
     salesChannel: new FormControl<ProductSalesChannel>('BOTH', { nonNullable: true, validators: Validators.required }),
-    imageUrl: new FormControl('', { nonNullable: true }),
+    imageUrl: new FormControl('', { nonNullable: true, validators: Validators.required }),
     description: new FormControl('', { nonNullable: true }),
     variants: new FormArray<VariantFormGroup>([])
   }, { validators: variantPricesMustExceedBasePrice });
@@ -162,7 +162,7 @@ export class ProductFormComponent implements OnChanges, OnInit {
   }
 
   submit(): void {
-    if (this.form.invalid) {
+    if (this.imageUploading() || this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }

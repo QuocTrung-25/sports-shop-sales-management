@@ -13,6 +13,7 @@ import java.util.stream.Collectors;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.sportstore.cart.CartService;
 import com.sportstore.catalog.ProductVariantRepository;
+import com.sportstore.catalog.SportProductRepository;
 import com.sportstore.customer.Customer;
 import com.sportstore.customer.CustomerRepository;
 import com.sportstore.inventory.InventoryService;
@@ -31,17 +32,20 @@ public class BuyerOrderService {
     private final UserManagementService users;
     private final CartService carts;
     private final InventoryService inventory;
+    private final SportProductRepository products;
     private final SepayCheckoutRepository checkouts;
 
     public BuyerOrderService(OrderRepository orders, ProductVariantRepository variants,
                              CustomerRepository customers, UserManagementService users,
-                             CartService carts, InventoryService inventory, SepayCheckoutRepository checkouts) {
+                             CartService carts, InventoryService inventory, SportProductRepository products,
+                             SepayCheckoutRepository checkouts) {
         this.orders = orders;
         this.variants = variants;
         this.customers = customers;
         this.users = users;
         this.carts = carts;
         this.inventory = inventory;
+        this.products = products;
         this.checkouts = checkouts;
     }
 
@@ -128,7 +132,8 @@ public class BuyerOrderService {
         for (var entry : checkout.quantities().entrySet()) {
             var variant = variants.findById(entry.getKey()).orElseThrow(() -> conflict("Biến thể không còn bán."));
             BigDecimal price = variant.onlinePrice();
-            if (!variant.getProduct().isActive() || "POS".equals(variant.getProduct().getSalesChannel())
+            if (!variant.getProduct().isActive() || !products.hasOwner(variant.getProduct().getId())
+                    || "POS".equals(variant.getProduct().getSalesChannel())
                     || price == null || price.signum() < 0) {
                 throw conflict("Biến thể không còn bán.");
             }

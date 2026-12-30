@@ -1,7 +1,7 @@
-import { Component, OnInit, computed, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild, computed, signal } from '@angular/core';
 import { CurrencyPipe, NgFor } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { ProductVariant, SportProduct, productOnlinePrice, variantPrice } from '../../../core/models/sport-product.model';
 import { ProductService } from '../../../core/services/product.service';
@@ -11,9 +11,10 @@ import { ProductFormComponent } from '../product-form/product-form.component';
 @Component({
   selector: 'app-product-list',
   standalone: true,
-  imports: [CurrencyPipe, NgFor, ReactiveFormsModule, ProductFormComponent],
+  imports: [CurrencyPipe, NgFor, ReactiveFormsModule, RouterLink, ProductFormComponent],
   templateUrl: './product-list.component.html',
   styles: [`
+    .product-editor-anchor { scroll-margin-top: 1rem; }
     .catalog-admin-product-table { min-width: 1400px; table-layout: fixed; }
     .catalog-admin-product-table.catalog-best-selling-table { min-width: 1480px; }
     .catalog-admin-product-table thead th {
@@ -41,6 +42,7 @@ import { ProductFormComponent } from '../product-form/product-form.component';
   `]
 })
 export class ProductListComponent implements OnInit {
+  @ViewChild('productEditor') private productEditor?: ElementRef<HTMLElement>;
   private readonly pageSize = 12;
 
   readonly products = signal<SportProduct[]>([]);
@@ -149,18 +151,26 @@ export class ProductListComponent implements OnInit {
     this.editingProduct.set(null);
     this.formError.set('');
     this.showForm.set(true);
+    this.scrollToProductEditor();
   }
 
   openEdit(product: SportProduct): void {
     this.editingProduct.set(product);
     this.formError.set('');
     this.showForm.set(true);
+    this.scrollToProductEditor();
   }
 
   cancelForm(): void {
     this.editingProduct.set(null);
     this.formError.set('');
     this.showForm.set(false);
+  }
+
+  private scrollToProductEditor(): void {
+    setTimeout(() => {
+      this.productEditor?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   }
 
   saveProduct(product: SportProduct): void {

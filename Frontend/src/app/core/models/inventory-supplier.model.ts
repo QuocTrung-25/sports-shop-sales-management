@@ -31,4 +31,5 @@ export interface SupplierProductVariant {
   sku: string;
   sizeLabel: string;
   stock: number;
+  basePrice: number;
 }

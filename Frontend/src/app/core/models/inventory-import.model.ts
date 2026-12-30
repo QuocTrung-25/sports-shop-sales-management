@@ -31,6 +31,7 @@ export interface NewImportProductRequest {
   sizeLabel: string;
   priceOverride?: number | null;
   minStockThreshold: number;
+  imageUrl: string;
 }
 
 export type CreateImportItemRequest =

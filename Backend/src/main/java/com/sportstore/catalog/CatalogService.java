@@ -96,7 +96,7 @@ public class CatalogService {
                 || (minPrice != null && maxPrice != null && minPrice.compareTo(maxPrice) > 0)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Khoảng giá không hợp lệ.");
         }
-        List<SportProduct> matched = products.findAll().stream()
+        List<SportProduct> matched = products.findAllWithOwner().stream()
                 .filter(p -> includeInactive || p.isActive())
                 .filter(p -> includeInactive || availableOn(p, "ONLINE"))
                 .filter(p -> matches(p.getName(), name))
@@ -122,7 +122,7 @@ public class CatalogService {
 
     @Transactional(readOnly = true)
     public SportProduct getActiveProduct(Long id) {
-        SportProduct product = products.findById(id)
+        SportProduct product = products.findByIdWithOwner(id)
                 .filter(p -> p.isActive() && availableOn(p, "ONLINE"))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy sản phẩm với ID: " + id));
         enrichProductStocks(product);
@@ -379,6 +379,12 @@ public class CatalogService {
         if (request.getBasePrice() == null || request.getBasePrice().compareTo(BigDecimal.ZERO) < 0) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Giá sản phẩm không được âm.");
         }
+        if (request.getImageUrl() == null || request.getImageUrl().isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Ảnh sản phẩm là bắt buộc.");
+        }
+        if (request.getImageUrl().trim().length() > 500) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Đường dẫn ảnh không được dài quá 500 ký tự.");
+        }
         String salesChannel = request.getSalesChannel() == null
                 ? "BOTH" : request.getSalesChannel().trim().toUpperCase(Locale.ROOT);
         if (!SALES_CHANNELS.contains(salesChannel)) {
@@ -410,7 +416,7 @@ public class CatalogService {
         target.setBasePrice(source.getBasePrice());
         target.setSalesChannel(source.getSalesChannel() == null
                 ? "BOTH" : source.getSalesChannel().trim().toUpperCase(Locale.ROOT));
-        target.setImageUrl(source.getImageUrl());
+        target.setImageUrl(source.getImageUrl().trim());
         target.setDescription(source.getDescription());
     }
 

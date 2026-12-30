@@ -16,6 +16,7 @@ import java.util.HexFormat;
 import com.sportstore.catalog.ProductVariant;
 import com.sportstore.catalog.ProductVariantRepository;
 import com.sportstore.catalog.SportProduct;
+import com.sportstore.catalog.SportProductRepository;
 import com.sportstore.config.ApiException;
 import com.sportstore.customer.Customer;
 import com.sportstore.customer.CustomerRepository;
@@ -34,6 +35,7 @@ public class OrderService {
     private final OrderRepository orders;
     private final ProductVariantRepository variants;
     private final InventoryService inventory;
+    private final SportProductRepository products;
     private final CustomerRepository customers;
     private final UserAccountRepository users;
 
@@ -41,12 +43,14 @@ public class OrderService {
                         ProductVariantRepository variants,
                         InventoryService inventory,
                         CustomerRepository customers,
-                        UserAccountRepository users) {
+                        UserAccountRepository users,
+                        SportProductRepository products) {
         this.orders = orders;
         this.variants = variants;
         this.inventory = inventory;
         this.customers = customers;
         this.users = users;
+        this.products = products;
     }
 
     @Transactional(readOnly = true)
@@ -146,7 +150,7 @@ public class OrderService {
                     .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND,
                             "Không tìm thấy biến thể với ID: " + entry.getKey()));
             SportProduct product = variant.getProduct();
-            if (product == null || !product.isActive()) {
+            if (product == null || !product.isActive() || !products.hasOwner(product.getId())) {
                 throw new ApiException(HttpStatus.CONFLICT,
                         "Sản phẩm của SKU " + variant.getSku() + " đã ngừng kinh doanh.");
             }

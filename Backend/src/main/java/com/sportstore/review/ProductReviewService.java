@@ -79,7 +79,7 @@ public class ProductReviewService {
 
     @Transactional(readOnly = true)
     public List<ReviewResponse> list(Long productId) {
-        if (products.findById(productId).filter(SportProduct::isActive).isEmpty()) {
+        if (products.findByIdWithOwner(productId).filter(SportProduct::isActive).isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy sản phẩm.");
         }
         return reviews.findByProductIdOrderByCreatedAtDescIdDesc(productId).stream()

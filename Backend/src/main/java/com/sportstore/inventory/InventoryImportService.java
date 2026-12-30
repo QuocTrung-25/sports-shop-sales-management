@@ -216,6 +216,7 @@ public class InventoryImportService {
         product.setSport(sport.getName());
         product.setType(details.category().trim().toUpperCase(Locale.ROOT));
         product.setBasePrice(details.basePrice());
+        product.setImageUrl(details.imageUrl());
 
         ProductVariant variant = new ProductVariant();
         variant.setSizeLabel(details.sizeLabel().trim());
@@ -226,7 +227,7 @@ public class InventoryImportService {
         SportProduct createdProduct = catalogService.createProduct(product);
         ProductVariant createdVariant = createdProduct.getVariants().get(0);
         inventoryService.setMinStockThreshold(createdVariant.getId(), threshold);
-        return inventoryService.getVariantInventory(createdVariant.getId());
+        return createdVariant;
     }
 
     public enum ImportMode {
@@ -258,5 +259,6 @@ public class InventoryImportService {
             BigDecimal basePrice,
             String sizeLabel,
             BigDecimal priceOverride,
-            Integer minStockThreshold) {}
+            Integer minStockThreshold,
+            String imageUrl) {}
 }

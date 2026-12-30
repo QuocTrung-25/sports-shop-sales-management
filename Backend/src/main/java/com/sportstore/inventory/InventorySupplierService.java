@@ -1,5 +1,6 @@
 package com.sportstore.inventory;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import com.sportstore.catalog.ProductVariant;
@@ -122,9 +123,10 @@ public class InventorySupplierService {
 
     public record SupplierProductOption(Long id, String name, String brand, List<VariantOption> variants) {}
 
-    public record VariantOption(Long id, String sku, String sizeLabel, int stock) {
+    public record VariantOption(Long id, String sku, String sizeLabel, int stock, BigDecimal basePrice) {
         static VariantOption from(ProductVariant variant) {
-            return new VariantOption(variant.getId(), variant.getSku(), variant.getSizeLabel(), variant.getStock());
+            return new VariantOption(variant.getId(), variant.getSku(), variant.getSizeLabel(),
+                    variant.getStock(), variant.getProduct().getBasePrice());
         }
     }
 

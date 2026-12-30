@@ -19,6 +19,13 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
     Optional<ProductVariant> findByIdForUpdate(@Param("id") Long id);
 
     @Query("""
+            SELECT v FROM ProductVariant v
+            WHERE v.product.sellerId IS NOT NULL
+               OR v.product.id IN (SELECT sp.product.id FROM SupplierProduct sp)
+            """)
+    List<ProductVariant> findAllWithOwnedProduct();
+
+    @Query("""
             select variant.id as variantId, product.imageUrl as imageUrl
             from ProductVariant variant join variant.product product
             where variant.id in :ids and product.imageUrl is not null

@@ -36,6 +36,7 @@ public class SportProduct {
     private String sport;
     @Column(nullable = false, length = 100)
     private String brand;
+    @Column(name = "image_url", length = 500)
     private String imageUrl;
     private String description;
     private BigDecimal basePrice;

@@ -44,14 +44,14 @@ public class InventoryService {
 
     @Transactional(readOnly = true)
     public List<ProductVariant> getAllInventory() {
-        List<ProductVariant> list = variants.findAll();
+        List<ProductVariant> list = variants.findAllWithOwnedProduct();
         list.forEach(this::populateStock);
         return list;
     }
 
     @Transactional(readOnly = true)
     public List<ProductVariant> getProductInventory(Long productId) {
-        return products.findById(productId)
+        return products.findByIdWithOwner(productId)
                 .map(product -> {
                     List<ProductVariant> list = List.copyOf(product.getVariants());
                     list.forEach(this::populateStock);
@@ -64,6 +64,9 @@ public class InventoryService {
     public ProductVariant getVariantInventory(Long variantId) {
         ProductVariant variant = variants.findById(variantId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy biến thể với ID: " + variantId));
+        if (!products.hasOwner(variant.getProduct().getId())) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy sản phẩm có chủ sở hữu hợp lệ.");
+        }
         populateStock(variant);
         return variant;
     }

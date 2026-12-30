@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.sportstore.catalog.ProductVariant;
 import com.sportstore.catalog.ProductVariantRepository;
 import com.sportstore.catalog.SportProduct;
+import com.sportstore.catalog.SportProductRepository;
 import com.sportstore.inventory.InventoryService;
 import com.sportstore.user.UserManagementService;
 import org.springframework.http.HttpStatus;
@@ -24,12 +25,15 @@ public class CartService {
     private final ProductVariantRepository variants;
     private final UserManagementService users;
     private final InventoryService inventory;
+    private final SportProductRepository products;
 
-    public CartService(CartRepository carts, ProductVariantRepository variants, UserManagementService users, InventoryService inventory) {
+    public CartService(CartRepository carts, ProductVariantRepository variants, UserManagementService users,
+                       InventoryService inventory, SportProductRepository products) {
         this.carts = carts;
         this.variants = variants;
         this.users = users;
         this.inventory = inventory;
+        this.products = products;
     }
 
     @Transactional(readOnly = true)
@@ -160,7 +164,8 @@ public class CartService {
 
     private void checkAvailability(ProductVariant variant, long quantity) {
         BigDecimal price = variant.onlinePrice();
-        if (!variant.getProduct().isActive() || price == null || price.signum() < 0) {
+        if (!variant.getProduct().isActive() || !products.hasOwner(variant.getProduct().getId())
+                || price == null || price.signum() < 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Biến thể hiện không thể đặt hàng.");
         }
         if (quantity > inventory.getStock(variant.getId())) {
@@ -169,7 +174,9 @@ public class CartService {
     }
 
     private CartResponse response(Cart cart) {
-        List<CartLine> lines = cart.getItems().stream().map(item -> {
+        List<CartLine> lines = cart.getItems().stream()
+                .filter(item -> products.hasOwner(item.getVariant().getProduct().getId()))
+                .map(item -> {
             ProductVariant variant = item.getVariant();
             SportProduct product = variant.getProduct();
             BigDecimal price = variant.onlinePrice();

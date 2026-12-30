@@ -13,7 +13,10 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long> {
     Optional<Inventory> findByVariant_Id(Long variantId);
 
     @Query("SELECT i FROM Inventory i JOIN FETCH i.variant v JOIN FETCH v.product "
-            + "WHERE i.quantity <= i.minStockThreshold ORDER BY i.quantity ASC, v.sku ASC")
+            + "WHERE i.quantity <= i.minStockThreshold "
+            + "AND (v.product.sellerId IS NOT NULL "
+            + "OR v.product.id IN (SELECT sp.product.id FROM SupplierProduct sp)) "
+            + "ORDER BY i.quantity ASC, v.sku ASC")
     List<Inventory> findLowStock();
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
