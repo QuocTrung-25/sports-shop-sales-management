@@ -25,6 +25,8 @@ export interface Order {
   paymentMethod: PaymentMethod;
   paymentStatus: OrderPaymentStatus;
   status: OrderStatus;
+  paymentConfirmedBy: number | null;
+  paymentConfirmedAt: string | null;
   subtotalAmount: number;
   discountAmount: number;
   totalAmount: number;

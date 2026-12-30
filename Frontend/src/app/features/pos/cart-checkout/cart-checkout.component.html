@@ -195,7 +195,7 @@
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
           <div>
             <p class="text-uppercase text-secondary fw-bold small mb-1">SportHub · Hóa đơn bán lẻ</p>
-            <h2 class="h4 mb-1">Thanh toán thành công</h2>
+            <h2 class="h4 mb-1">{{ order.paymentStatus === 'PAID' ? 'Thanh toán thành công' : 'Chờ xác nhận chuyển khoản' }}</h2>
             <div class="text-secondary">Mã đơn: <strong>{{ order.orderCode }}</strong></div>
           </div>
           <button type="button" class="btn btn-outline-primary seller-no-print" (click)="printReceipt()"><i class="bi bi-printer me-1"></i>In hóa đơn</button>
@@ -205,6 +205,7 @@
           <div class="col-sm-6"><span class="small text-secondary">Số điện thoại</span><div class="fw-semibold">{{ order.recipientPhone || 'Khách lẻ' }}</div></div>
           <div class="col-sm-6"><span class="small text-secondary">Thời gian</span><div>{{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</div></div>
           <div class="col-sm-6"><span class="small text-secondary">Thanh toán</span><div>{{ order.paymentMethod === 'CASH' ? 'Tiền mặt' : 'Chuyển khoản' }}</div></div>
+          <div class="col-sm-6"><span class="small text-secondary">Trạng thái thanh toán</span><div>{{ order.paymentStatus === 'PAID' ? 'Đã thanh toán' : 'Chưa thanh toán' }}</div></div>
         </div>
         <div class="table-responsive">
           <table class="table align-middle">
@@ -221,6 +222,13 @@
           <div class="d-flex justify-content-between"><span>Giảm giá</span><span>-{{ order.discountAmount | currency:'VND':'symbol':'1.0-0' }}</span></div>
           <div class="d-flex justify-content-between fs-5 border-top mt-2 pt-2"><strong>Tổng thanh toán</strong><strong>{{ order.totalAmount | currency:'VND':'symbol':'1.0-0' }}</strong></div>
         </div>
+        @if (order.paymentMethod === 'TRANSFER' && order.paymentStatus === 'UNPAID') {
+          <div class="d-flex flex-wrap gap-2 mt-3 seller-no-print">
+            <button class="btn btn-primary" type="button" [disabled]="submitting()" (click)="startTransferPayment(order)">Mở mã chuyển khoản</button>
+            <button class="btn btn-outline-primary" type="button" [disabled]="submitting()" (click)="checkTransferPayment(order)">Kiểm tra giao dịch</button>
+          </div>
+          <p class="small text-secondary mt-2 mb-0">Đơn chỉ chuyển sang Hoàn tất sau khi SePay xác minh giao dịch.</p>
+        }
       </div>
     </div>
   }

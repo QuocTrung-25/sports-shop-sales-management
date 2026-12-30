@@ -749,6 +749,108 @@ class AdminIntegrationTest {
     }
 
     @Test
+    void sellerPosTransferRemainsUnpaidUntilVerifiedSePayNotification() throws Exception {
+        ProductVariant variant = findFixtureVariant("40");
+        Customer customer = createTestCustomer("POS Transfer Customer");
+        int initialStock = inventoryService.getStock(variant.getId());
+        String payload = """
+                { "customerId": %d, "items": [{ "variantId": %d, "quantity": 1 }],
+                  "discountAmount": 0, "paymentMethod": "TRANSFER", "paymentConfirmed": true }
+                """.formatted(customer.getId(), variant.getId());
+        var created = mockMvc.perform(post("/api/orders/pos")
+                        .header("Authorization", "Bearer " + sellerToken)
+                        .header("Idempotency-Key", "pos-transfer-" + System.nanoTime())
+                        .contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.paymentStatus").value("UNPAID"))
+                .andExpect(jsonPath("$.paymentConfirmedAt").doesNotExist())
+                .andReturn();
+        long orderId = objectMapper.readTree(created.getResponse().getContentAsString()).get("id").asLong();
+        assertThat(inventoryService.getStock(variant.getId())).isEqualTo(initialStock - 1);
+
+        mockMvc.perform(post("/api/seller/orders/" + orderId + "/collect-cod")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isConflict());
+
+        var started = mockMvc.perform(post("/api/seller/orders/" + orderId + "/payments/sepay")
+                        .header("Authorization", "Bearer " + sellerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"paymentMethod\":\"BANK_TRANSFER\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paymentStatus").value("UNPAID"))
+                .andExpect(jsonPath("$.checkout.url").value("https://pay-sandbox.sepay.vn/v1/checkout/init"))
+                .andReturn();
+        JsonNode checkout = objectMapper.readTree(started.getResponse().getContentAsString()).path("checkout").path("fields");
+        String invoice = checkout.path("order_invoice_number").asText();
+        String amount = checkout.path("order_amount").asText();
+        mockMvc.perform(post("/api/orders/" + orderId + "/cancel")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isConflict());
+        var returned = mockMvc.perform(get("/api/payments/sepay/return")
+                        .param("invoice", invoice).param("result", "success"))
+                .andExpect(status().isSeeOther()).andReturn();
+        assertThat(returned.getResponse().getRedirectedUrl())
+                .contains("/seller/orders").contains("sepayOrder=" + orderId);
+        String ipn = """
+                {"notification_type":"ORDER_PAID",
+                  "order":{"order_invoice_number":"%s","order_amount":"%s","order_currency":"VND","order_status":"CAPTURED"},
+                  "transaction":{"id":"pos-fixture-%s","transaction_type":"PAYMENT","transaction_status":"APPROVED",
+                                 "transaction_amount":"%s","transaction_currency":"VND"}}
+                """.formatted(invoice, amount, invoice, amount);
+        mockMvc.perform(post("/api/payments/sepay/ipn").header("X-Secret-Key", "local-test-ipn-key")
+                        .contentType(MediaType.APPLICATION_JSON).content(ipn))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/payments/sepay/ipn").header("X-Secret-Key", "local-test-ipn-key")
+                        .contentType(MediaType.APPLICATION_JSON).content(ipn))
+                .andExpect(status().isOk());
+
+        StoreOrder paid = orderRepository.findById(orderId).orElseThrow();
+        assertThat(paid.paymentStatus()).isEqualTo(com.sportstore.order.OrderPaymentStatus.PAID);
+        assertThat(paid.getStatus()).isEqualTo(OrderStatus.COMPLETED);
+        assertThat(paid.getPaymentConfirmedBy()).isNull();
+        assertThat(paid.getPaymentConfirmedAt()).isNotNull();
+        assertThat(inventoryService.getStock(variant.getId())).isEqualTo(initialStock - 1);
+        assertThat(customerRepository.findById(customer.getId()).orElseThrow().getTotalSpent())
+                .isEqualByComparingTo(BigDecimal.valueOf(1000));
+        mockMvc.perform(get("/api/seller/orders/" + orderId)
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.paymentStatus").value("PAID"));
+        mockMvc.perform(post("/api/seller/orders/" + orderId + "/payments/sepay/check")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.orderStatus").value("COMPLETED"))
+                .andExpect(jsonPath("$.paymentStatus").value("PAID"));
+    }
+
+    @Test
+    void sellerCanCancelUnpaidPosTransferBeforeGatewayStartAndRestoreStock() throws Exception {
+        ProductVariant variant = findFixtureVariant("40");
+        int initialStock = inventoryService.getStock(variant.getId());
+        String payload = """
+                { "customerId": null, "items": [{ "variantId": %d, "quantity": 2 }],
+                  "discountAmount": 0, "paymentMethod": "TRANSFER", "paymentConfirmed": false }
+                """.formatted(variant.getId());
+        var created = mockMvc.perform(post("/api/orders/pos")
+                        .header("Authorization", "Bearer " + sellerToken)
+                        .header("Idempotency-Key", "pos-transfer-cancel-" + System.nanoTime())
+                        .contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.paymentStatus").value("UNPAID"))
+                .andReturn();
+        long orderId = objectMapper.readTree(created.getResponse().getContentAsString()).get("id").asLong();
+        assertThat(inventoryService.getStock(variant.getId())).isEqualTo(initialStock - 2);
+
+        mockMvc.perform(post("/api/orders/" + orderId + "/cancel")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+        assertThat(inventoryService.getStock(variant.getId())).isEqualTo(initialStock);
+    }
+
+    @Test
     void sellerOnlineOrderActions_deductRestoreAndRejectStockOnce() throws Exception {
         ProductVariant variant = findFixtureVariant("40");
         int initialStock = inventoryService.getStock(variant.getId());
@@ -880,6 +982,12 @@ class AdminIntegrationTest {
                         .header("Authorization", "Bearer " + sellerToken))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/seller/orders/" + confirmedForSellerB.getId() + "/collect-cod")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/seller/orders/" + confirmedForSellerB.getId() + "/payments/sepay")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/seller/orders/" + confirmedForSellerB.getId() + "/payments/sepay/check")
                         .header("Authorization", "Bearer " + sellerToken))
                 .andExpect(status().isForbidden());
 

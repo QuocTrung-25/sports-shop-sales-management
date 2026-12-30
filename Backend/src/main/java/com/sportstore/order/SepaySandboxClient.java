@@ -37,6 +37,7 @@ class SepaySandboxClient {
     private final String returnUrl;
     private final String shopOrdersUrl;
     private final String shopCartUrl;
+    private final String shopSellerOrdersUrl;
     private final RestClient http;
 
     SepaySandboxClient(@Value("${sportstore.payment.sepay.merchant-id}") String merchant,
@@ -44,13 +45,15 @@ class SepaySandboxClient {
                        @Value("${sportstore.payment.sepay.ipn-secret}") String ipnSecret,
                        @Value("${sportstore.payment.sepay.return-url}") String returnUrl,
                        @Value("${sportstore.payment.sepay.shop-orders-url}") String shopOrdersUrl,
-                       @Value("${sportstore.payment.sepay.shop-cart-url}") String shopCartUrl) {
+                       @Value("${sportstore.payment.sepay.shop-cart-url}") String shopCartUrl,
+                       @Value("${sportstore.payment.sepay.shop-seller-orders-url}") String shopSellerOrdersUrl) {
         this.merchant = merchant;
         this.secret = secret;
         this.ipnSecret = ipnSecret;
         this.returnUrl = returnUrl;
         this.shopOrdersUrl = shopOrdersUrl;
         this.shopCartUrl = shopCartUrl;
+        this.shopSellerOrdersUrl = shopSellerOrdersUrl;
         var factory = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(8)).build());
         factory.setReadTimeout(Duration.ofSeconds(15));
@@ -118,6 +121,11 @@ class SepaySandboxClient {
     URI shopCart(String invoice, String result) {
         return UriComponentsBuilder.fromUriString(shopCartUrl)
                 .queryParam("sepayCheckout", invoice).queryParam("sepayResult", result).build().encode().toUri();
+    }
+
+    URI shopSellerOrders(Long orderId, String result) {
+        return UriComponentsBuilder.fromUriString(shopSellerOrdersUrl)
+                .queryParam("sepayOrder", orderId).queryParam("sepayResult", result).build().encode().toUri();
     }
 
     private String callback(String invoice, String result) {

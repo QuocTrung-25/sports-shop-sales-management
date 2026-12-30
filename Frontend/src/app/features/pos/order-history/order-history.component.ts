@@ -1,10 +1,10 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Observable, map } from 'rxjs';
 import { Order, OrderStatus } from '../../../core/models/order.model';
-import { OrderPaymentService } from '../../../core/services/order-payment.service';
+import { OrderPaymentService, SellerPaymentResult } from '../../../core/services/order-payment.service';
 import { OrderService } from '../../../core/services/order.service';
 import { SellerPaginationComponent } from '../../seller/seller-pagination.component';
 
@@ -32,10 +32,27 @@ export class OrderHistoryComponent implements OnInit {
   from = '';
   to = '';
 
-  constructor(private readonly orderService: OrderService, private readonly payments: OrderPaymentService) {}
+  constructor(
+    private readonly orderService: OrderService,
+    private readonly payments: OrderPaymentService,
+    private readonly route: ActivatedRoute
+  ) {}
 
   ngOnInit(): void {
+    const returnOrderId = Number(this.route.snapshot.queryParamMap.get('sepayOrder'));
+    if (Number.isInteger(returnOrderId) && returnOrderId > 0) this.channel = 'POS';
     this.load();
+    if (Number.isInteger(returnOrderId) && returnOrderId > 0) {
+      this.orderService.getSellerOrder(returnOrderId).subscribe({
+        next: order => {
+          this.selectedOrder.set(order);
+          if (order.paymentMethod === 'TRANSFER' && order.paymentStatus === 'UNPAID') {
+            this.checkTransfer(order);
+          }
+        },
+        error: err => this.error.set(err?.error?.detail || err?.error?.message || 'Không thể tải đơn vừa thanh toán.')
+      });
+    }
   }
 
   load(page = this.page()): void {
@@ -89,8 +106,8 @@ export class OrderHistoryComponent implements OnInit {
   }
 
   confirm(order: Order): void {
-    this.runAction(order, 'Xác nhận đơn này?',
-      () => this.orderService.confirm(order.id), 'Đã xác nhận đơn hàng.');
+    this.runAction(order, 'Tiếp nhận và chịu trách nhiệm xử lý đơn này?',
+      () => this.orderService.confirm(order.id), 'Đã tiếp nhận đơn hàng.');
   }
 
   reject(order: Order): void {
@@ -105,8 +122,41 @@ export class OrderHistoryComponent implements OnInit {
 
   collectCod(order: Order): void {
     this.runAction(order, 'Xác nhận đã thu tiền COD cho đơn này?',
-      () => this.payments.collectCod(order.id).pipe(map(payment => ({ ...order, paymentStatus: payment.paymentStatus }))),
+      () => this.payments.collectCod(order.id).pipe(map(payment => this.withPayment(order, payment))),
       'Đã ghi nhận thanh toán.');
+  }
+
+  startTransfer(order: Order): void {
+    this.actioningId.set(order.id);
+    this.error.set('');
+    this.notice.set('');
+    this.payments.startPosTransfer(order.id).subscribe({
+      next: payment => {
+        this.applyPayment(order, payment, 'Đã tạo yêu cầu chuyển khoản. Đơn sẽ hoàn tất sau khi SePay xác minh giao dịch.');
+        if (payment.checkout) this.payments.openCheckout(payment.checkout);
+      },
+      error: err => {
+        this.error.set(err?.error?.detail || err?.error?.message || 'Không thể tạo yêu cầu chuyển khoản.');
+        this.actioningId.set(null);
+      }
+    });
+  }
+
+  checkTransfer(order: Order): void {
+    this.actioningId.set(order.id);
+    this.error.set('');
+    this.payments.checkSellerTransfer(order.id).subscribe({
+      next: payment => {
+        const message = payment.paymentStatus === 'PAID'
+          ? 'SePay đã xác nhận thanh toán.'
+          : 'SePay chưa xác nhận giao dịch; đơn vẫn chưa thanh toán.';
+        this.applyPayment(order, payment, message);
+      },
+      error: err => {
+        this.error.set(err?.error?.detail || err?.error?.message || 'Không thể kiểm tra giao dịch chuyển khoản.');
+        this.actioningId.set(null);
+      }
+    });
   }
 
   complete(order: Order): void {
@@ -116,11 +166,37 @@ export class OrderHistoryComponent implements OnInit {
 
   statusLabel(status: OrderStatus): string {
     return ({
-      PENDING: 'Chờ xác nhận',
+      PENDING: 'Chờ tiếp nhận',
       CONFIRMED: 'Đã xác nhận',
       COMPLETED: 'Hoàn tất',
       CANCELLED: 'Đã hủy'
     })[status];
+  }
+
+  paymentMethodLabel(method: Order['paymentMethod']): string {
+    return ({ COD: 'COD', CASH: 'Tiền mặt', TRANSFER: 'Chuyển khoản' })[method];
+  }
+
+  paymentStatusLabel(status: Order['paymentStatus']): string {
+    return status === 'PAID' ? 'Đã thanh toán' : 'Chưa thanh toán';
+  }
+
+  private withPayment(order: Order, payment: SellerPaymentResult): Order {
+    return {
+      ...order,
+      paymentStatus: payment.paymentStatus,
+      status: payment.orderStatus,
+      paymentConfirmedBy: payment.paymentConfirmedBy,
+      paymentConfirmedAt: payment.paymentConfirmedAt
+    };
+  }
+
+  private applyPayment(order: Order, payment: SellerPaymentResult, message: string): void {
+    const updated = this.withPayment(order, payment);
+    this.selectedOrder.set(updated);
+    this.orders.update(orders => orders.map(item => item.id === updated.id ? updated : item));
+    this.notice.set(message);
+    this.actioningId.set(null);
   }
 
   private runAction(order: Order, confirmation: string, request: () => Observable<Order>, message: string): void {

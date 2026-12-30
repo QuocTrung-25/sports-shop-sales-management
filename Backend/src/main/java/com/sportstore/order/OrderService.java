@@ -121,9 +121,6 @@ public class OrderService {
         if (request == null || request.items() == null || request.items().isEmpty()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Giỏ hàng không được để trống.");
         }
-        if (!request.paymentConfirmed()) {
-            throw new ApiException(HttpStatus.PAYMENT_REQUIRED, "Chưa xác nhận đã nhận thanh toán.");
-        }
         if (idempotencyKey == null || idempotencyKey.isBlank() || idempotencyKey.length() > 200) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Idempotency-Key không hợp lệ.");
         }
@@ -144,6 +141,9 @@ public class OrderService {
         PaymentMethod paymentMethod = parsePaymentMethod(request.paymentMethod());
         if (paymentMethod == PaymentMethod.COD) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Đơn POS chỉ hỗ trợ thanh toán tiền mặt hoặc chuyển khoản.");
+        }
+        if (paymentMethod == PaymentMethod.CASH && !request.paymentConfirmed()) {
+            throw new ApiException(HttpStatus.PAYMENT_REQUIRED, "Chưa xác nhận đã nhận tiền mặt từ khách.");
         }
 
         Map<Long, Integer> requestedQuantities = aggregateItems(request.items());
@@ -198,13 +198,13 @@ public class OrderService {
         order.setRecipientName(customer != null ? customer.getFullName() : "Khách lẻ");
         order.setRecipientPhone(customer != null ? customer.getPhone() : "");
         order.setPaymentMethod(paymentMethod);
-        order.setStatus(OrderStatus.COMPLETED);
+        order.setStatus(paymentMethod == PaymentMethod.CASH ? OrderStatus.COMPLETED : OrderStatus.CONFIRMED);
         order.setSubtotalAmount(subtotal);
         order.setDiscountAmount(discount);
         order.setTotalAmount(subtotal.subtract(discount));
         order.setCreatedAt(now);
         order.setUpdatedAt(now);
-        order.markPaidByStaff(seller.getId());
+        if (paymentMethod == PaymentMethod.CASH) order.markPaidByStaff(seller.getId());
         for (PreparedLine line : lines) {
             StoreOrderItem item = new StoreOrderItem();
             item.setVariantId(line.variant().getId());
@@ -216,7 +216,7 @@ public class OrderService {
         }
 
         StoreOrder saved = orders.saveAndFlush(order);
-        addCustomerSpend(customer, saved.getTotalAmount());
+        if (paymentMethod == PaymentMethod.CASH) addCustomerSpend(customer, saved.getTotalAmount());
         return toResponse(saved);
     }
 
@@ -259,9 +259,16 @@ public class OrderService {
     @Transactional
     public OrderResponse cancelConfirmedOrder(Long id, String username) {
         StoreOrder order = requireLockedOrder(id);
-        requireOnlineStatus(order, OrderStatus.CONFIRMED);
         UserAccount seller = requireActiveUser(username);
         requireOrderScope(order, seller, false);
+        boolean onlineOrder = order.getChannel() == OrderChannel.ONLINE
+                && order.getStatus() == OrderStatus.CONFIRMED;
+        boolean unpaidPosTransfer = order.getChannel() == OrderChannel.POS
+                && order.getStatus() == OrderStatus.CONFIRMED
+                && order.getPaymentMethod() == PaymentMethod.TRANSFER;
+        if (!onlineOrder && !unpaidPosTransfer) {
+            throw new ApiException(HttpStatus.CONFLICT, "Chỉ hủy đơn Online đã xác nhận hoặc POS chuyển khoản chưa thanh toán.");
+        }
         requireUnpaidForCancel(order);
         restoreStock(order);
         order.setStatus(OrderStatus.CANCELLED);

@@ -2,6 +2,7 @@ package com.sportstore.order;
 
 import java.math.BigDecimal;
 import java.net.URI;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -86,9 +87,12 @@ class SepayPaymentService {
     @Transactional(readOnly = true)
     public URI browserReturn(String invoice, String result) {
         if (checkouts.exists(invoice)) return gateway.shopCart(invoice, result);
-        Long orderId = orders.findBySepayInvoice(invoice).map(StoreOrder::getId).orElse(null);
+        StoreOrder order = orders.findBySepayInvoice(invoice).orElse(null);
         // The browser return only navigates. IPN or the authenticated query API verifies payment.
-        return gateway.shopOrders(orderId, result);
+        if (order != null && order.getChannel() == OrderChannel.POS) {
+            return gateway.shopSellerOrders(order.getId(), result);
+        }
+        return gateway.shopOrders(order == null ? null : order.getId(), result);
     }
 
     private StoreOrder buyerOrder(Long accountId, Long id) {
@@ -118,9 +122,24 @@ class SepayPaymentService {
         throw conflict("SePay chưa trả về giao dịch thanh toán hợp lệ cho đơn này.");
     }
 
-    private static void confirmPayment(StoreOrder order, JsonNode candidate) {
+    void confirmStaffTransfer(StoreOrder order, JsonNode candidate) {
+        confirmPayment(order, candidate);
+    }
+
+    private void confirmPayment(StoreOrder order, JsonNode candidate) {
         if (!payable(order)) throw conflict("Đơn này không thể thanh toán qua SePay.");
         order.markPaidBySepay(verifiedTransaction(order.getTotalAmount(), candidate));
+        if (order.getChannel() == OrderChannel.POS) {
+            order.setStatus(OrderStatus.COMPLETED);
+            order.setUpdatedAt(LocalDateTime.now());
+            if (order.getCustomerId() != null) {
+                customers.findByIdForUpdate(order.getCustomerId()).ifPresent(customer -> {
+                    BigDecimal current = customer.getTotalSpent() == null ? BigDecimal.ZERO : customer.getTotalSpent();
+                    customer.setTotalSpent(current.add(order.getTotalAmount()));
+                    customers.save(customer);
+                });
+            }
+        }
     }
 
     static String verifiedTransaction(BigDecimal total, JsonNode candidate) {
@@ -158,8 +177,10 @@ class SepayPaymentService {
     }
 
     private static boolean payable(StoreOrder order) {
-        return order.getChannel() == OrderChannel.ONLINE && order.getPaymentMethod() == PaymentMethod.TRANSFER
-                && (order.getStatus() == OrderStatus.PENDING || order.getStatus() == OrderStatus.CONFIRMED);
+        return order.getPaymentMethod() == PaymentMethod.TRANSFER
+                && ((order.getChannel() == OrderChannel.ONLINE
+                     && (order.getStatus() == OrderStatus.PENDING || order.getStatus() == OrderStatus.CONFIRMED))
+                    || (order.getChannel() == OrderChannel.POS && order.getStatus() == OrderStatus.CONFIRMED));
     }
 
     private static Payment payment(StoreOrder order) {

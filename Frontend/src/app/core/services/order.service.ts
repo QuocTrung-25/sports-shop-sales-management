@@ -54,6 +54,10 @@ export class OrderService {
     return this.http.get<PageResponse<Order>>(`${environment.apiUrl}/seller/orders`, { params });
   }
 
+  getSellerOrder(id: number): Observable<Order> {
+    return this.http.get<Order>(`${environment.apiUrl}/seller/orders/${encodeURIComponent(id)}`);
+  }
+
   get(id: number): Observable<Order> {
     return this.http.get<Order>(`${this.url}/${id}`);
   }

@@ -62,12 +62,12 @@
       </div>
       <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-          <thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Ngày tạo</th><th class="text-end">Tổng tiền</th></tr></thead>
+          <thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Ngày tạo</th><th>Thanh toán</th><th class="text-end">Tổng tiền</th></tr></thead>
           <tbody>
             @for (order of summary.recentPendingOrders.content; track order.id) {
-              <tr><td class="fw-semibold">{{ order.orderCode }}</td><td>{{ order.recipientName }}<small class="d-block text-secondary">{{ order.recipientPhone }}</small></td><td>{{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</td><td class="text-end text-nowrap">{{ order.totalAmount | currency:'VND':'symbol':'1.0-0' }}</td></tr>
+              <tr><td class="fw-semibold">{{ order.orderCode }}</td><td>{{ order.recipientName }}<small class="d-block text-secondary">{{ order.recipientPhone }}</small></td><td>{{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</td><td>{{ order.paymentMethod === 'COD' ? 'COD' : 'Chuyển khoản' }} · {{ order.paymentStatus === 'PAID' ? 'Đã thanh toán' : 'Chưa thanh toán' }}</td><td class="text-end text-nowrap">{{ order.totalAmount | currency:'VND':'symbol':'1.0-0' }}</td></tr>
             } @empty {
-              <tr><td colspan="4" class="text-center text-secondary py-4">Không có đơn Online chờ xử lý.</td></tr>
+              <tr><td colspan="5" class="text-center text-secondary py-4">Không có đơn Online chờ xử lý.</td></tr>
             }
           </tbody>
         </table>

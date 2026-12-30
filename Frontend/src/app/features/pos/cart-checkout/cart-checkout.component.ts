@@ -7,6 +7,7 @@ import { Order, PaymentMethod, PosOrderRequest } from '../../../core/models/orde
 import { SportProduct, ProductVariant } from '../../../core/models/sport-product.model';
 import { CustomerService } from '../../../core/services/customer.service';
 import { OrderService } from '../../../core/services/order.service';
+import { OrderPaymentService, SellerPaymentResult } from '../../../core/services/order-payment.service';
 import { ProductService } from '../../../core/services/product.service';
 import { SellerPaginationComponent } from '../../seller/seller-pagination.component';
 
@@ -63,7 +64,8 @@ export class CartCheckoutComponent implements OnInit {
   constructor(
     private readonly productService: ProductService,
     private readonly customerService: CustomerService,
-    private readonly orderService: OrderService
+    private readonly orderService: OrderService,
+    private readonly payments: OrderPaymentService
   ) {}
 
   ngOnInit(): void {
@@ -215,14 +217,15 @@ export class CartCheckoutComponent implements OnInit {
       this.error.set('Khoản giảm giá phải từ 0 đến không vượt quá tiền hàng.');
       return;
     }
-    if (!window.confirm(`Xác nhận đã nhận thanh toán ${this.total().toLocaleString('vi-VN')} đ và tạo hóa đơn?`)) return;
+    if (this.paymentMethod === 'CASH'
+        && !window.confirm(`Xác nhận đã nhận ${this.total().toLocaleString('vi-VN')} đ tiền mặt và tạo hóa đơn?`)) return;
 
     const request: PosOrderRequest = {
       customerId: this.selectedCustomer()?.id ?? null,
       items: this.cart().map(line => ({ variantId: line.variantId, quantity: line.quantity })),
       discountAmount: Number(this.discountAmount() || 0),
       paymentMethod: this.paymentMethod,
-      paymentConfirmed: true
+      paymentConfirmed: this.paymentMethod === 'CASH'
     };
     this.checkoutKey ??= this.newRequestKey();
     this.submitting.set(true);
@@ -234,9 +237,12 @@ export class CartCheckoutComponent implements OnInit {
         this.cart.set([]);
         this.discountAmount.set(0);
         this.checkoutKey = null;
-        this.success.set(`Đã thanh toán và tạo hóa đơn ${order.orderCode}.`);
+        this.success.set(order.paymentStatus === 'PAID'
+          ? `Đã thanh toán và tạo hóa đơn ${order.orderCode}.`
+          : `Đã tạo đơn ${order.orderCode}; đang chờ SePay xác nhận chuyển khoản.`);
         this.submitting.set(false);
         this.loadProducts();
+        if (order.paymentMethod === 'TRANSFER') this.startTransferPayment(order);
       },
       error: err => {
         this.error.set(err?.error?.message || 'Thanh toán chưa thành công. Vui lòng kiểm tra lại và thử lại.');
@@ -248,6 +254,50 @@ export class CartCheckoutComponent implements OnInit {
 
   printReceipt(): void {
     window.print();
+  }
+
+  startTransferPayment(order: Order): void {
+    this.submitting.set(true);
+    this.error.set('');
+    this.payments.startPosTransfer(order.id).subscribe({
+      next: payment => {
+        this.applyPayment(order, payment);
+        this.submitting.set(false);
+        if (payment.checkout) this.payments.openCheckout(payment.checkout);
+      },
+      error: err => {
+        this.error.set(err?.error?.detail || err?.error?.message || 'Không thể tạo mã chuyển khoản. Đơn vẫn chờ thanh toán.');
+        this.submitting.set(false);
+      }
+    });
+  }
+
+  checkTransferPayment(order: Order): void {
+    this.submitting.set(true);
+    this.error.set('');
+    this.payments.checkSellerTransfer(order.id).subscribe({
+      next: payment => {
+        this.applyPayment(order, payment);
+        this.success.set(payment.paymentStatus === 'PAID'
+          ? `SePay đã xác nhận thanh toán cho đơn ${order.orderCode}.`
+          : 'SePay chưa xác nhận giao dịch; đơn vẫn chưa thanh toán.');
+        this.submitting.set(false);
+      },
+      error: err => {
+        this.error.set(err?.error?.detail || err?.error?.message || 'Không thể kiểm tra giao dịch chuyển khoản.');
+        this.submitting.set(false);
+      }
+    });
+  }
+
+  private applyPayment(order: Order, payment: SellerPaymentResult): void {
+    this.receipt.set({
+      ...order,
+      status: payment.orderStatus,
+      paymentStatus: payment.paymentStatus,
+      paymentConfirmedBy: payment.paymentConfirmedBy,
+      paymentConfirmedAt: payment.paymentConfirmedAt
+    });
   }
 
   private newRequestKey(): string {

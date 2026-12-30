@@ -28,7 +28,7 @@
           <label for="order-status" class="form-label">Trạng thái</label>
           <select id="order-status" class="form-select" [(ngModel)]="status">
             <option value="">Tất cả</option>
-            <option value="PENDING">Chờ xác nhận</option>
+            <option value="PENDING">Chờ Seller tiếp nhận</option>
             <option value="CONFIRMED">Đã xác nhận</option>
             <option value="COMPLETED">Hoàn tất</option>
             <option value="CANCELLED">Đã hủy</option>
@@ -50,7 +50,7 @@
           } @else {
             <div class="table-responsive border-0 shadow-none">
               <table class="table table-hover align-middle">
-                <thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Ngày tạo</th><th>Trạng thái</th><th class="text-end">Tổng tiền</th><th></th></tr></thead>
+                <thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Ngày tạo</th><th>Trạng thái</th><th>Thanh toán</th><th>TT thanh toán</th><th class="text-end">Tổng tiền</th><th></th></tr></thead>
                 <tbody>
                   @for (order of orders(); track order.id) {
                     <tr [class.table-active]="selectedOrder()?.id === order.id">
@@ -58,11 +58,13 @@
                       <td>{{ order.recipientName }}<div class="small text-secondary">{{ order.recipientPhone }}</div></td>
                       <td class="text-nowrap">{{ order.createdAt | date:'dd/MM/yy HH:mm' }}</td>
                       <td><span class="badge" [class.text-bg-warning]="order.status === 'PENDING'" [class.text-bg-primary]="order.status === 'CONFIRMED'" [class.text-bg-success]="order.status === 'COMPLETED'" [class.text-bg-secondary]="order.status === 'CANCELLED'">{{ statusLabel(order.status) }}</span></td>
+                      <td>{{ paymentMethodLabel(order.paymentMethod) }}</td>
+                      <td>{{ paymentStatusLabel(order.paymentStatus) }}</td>
                       <td class="text-end text-nowrap">{{ order.totalAmount | currency:'VND':'symbol':'1.0-0' }}</td>
                       <td><button class="btn btn-sm btn-outline-primary" type="button" (click)="select(order)">Chi tiết</button></td>
                     </tr>
                   } @empty {
-                    <tr><td colspan="6" class="text-center text-secondary py-5">Không có đơn hàng phù hợp.</td></tr>
+                    <tr><td colspan="8" class="text-center text-secondary py-5">Không có đơn hàng phù hợp.</td></tr>
                   }
                 </tbody>
               </table>
@@ -88,8 +90,12 @@
               <dt class="col-5">Điện thoại</dt><dd class="col-7">{{ order.recipientPhone || '—' }}</dd>
               <dt class="col-5">Email</dt><dd class="col-7">{{ order.recipientEmail || '—' }}</dd>
               <dt class="col-5">Địa chỉ</dt><dd class="col-7">{{ order.shippingAddress || '—' }}</dd>
-              <dt class="col-5">Thanh toán</dt><dd class="col-7">{{ order.paymentMethod }}</dd>
-              <dt class="col-5">Trạng thái thanh toán</dt><dd class="col-7">{{ order.paymentStatus === 'PAID' ? 'Đã thanh toán' : 'Chưa thanh toán' }}</dd>
+              <dt class="col-5">Thanh toán</dt><dd class="col-7">{{ paymentMethodLabel(order.paymentMethod) }}</dd>
+              <dt class="col-5">Trạng thái thanh toán</dt><dd class="col-7">{{ paymentStatusLabel(order.paymentStatus) }}</dd>
+              @if (order.paymentConfirmedAt) {
+                <dt class="col-5">Xác nhận thanh toán</dt>
+                <dd class="col-7">{{ order.paymentConfirmedAt | date:'dd/MM/yyyy HH:mm' }}@if (order.paymentConfirmedBy) { · nhân viên #{{ order.paymentConfirmedBy }} }</dd>
+              }
               <dt class="col-5">Thời gian</dt><dd class="col-7">{{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</dd>
             </dl>
             <div class="border-top pt-2">
@@ -103,7 +109,7 @@
             </div>
             @if (order.status === 'PENDING') {
               <div class="d-grid gap-2 mt-3">
-                <button class="btn btn-primary" type="button" [disabled]="actioningId() === order.id" (click)="confirm(order)">Xác nhận đơn</button>
+                <button class="btn btn-primary" type="button" [disabled]="actioningId() === order.id" (click)="confirm(order)">Tiếp nhận đơn</button>
                 @if (order.paymentStatus === 'UNPAID') {
                   <button class="btn btn-outline-danger" type="button" [disabled]="actioningId() === order.id" (click)="reject(order)">Từ chối đơn</button>
                 }
@@ -111,12 +117,22 @@
             } @else if (order.status === 'CONFIRMED') {
               <div class="d-grid gap-2 mt-3">
                 @if (order.paymentStatus === 'PAID') {
-                  <button class="btn btn-primary" type="button" [disabled]="actioningId() === order.id" (click)="complete(order)">Xác nhận đã giao</button>
+                  @if (order.channel === 'ONLINE') {
+                    <button class="btn btn-primary" type="button" [disabled]="actioningId() === order.id" (click)="complete(order)">Xác nhận đã giao</button>
+                  }
                 } @else {
                   @if (order.paymentMethod === 'COD') {
                     <button class="btn btn-primary" type="button" [disabled]="actioningId() === order.id" (click)="collectCod(order)">Xác nhận đã thu tiền COD</button>
                   }
-                  <button class="btn btn-outline-danger" type="button" [disabled]="actioningId() === order.id" (click)="cancel(order)">Hủy và hoàn kho</button>
+                  @if (order.paymentMethod === 'TRANSFER') {
+                    @if (order.channel === 'POS') {
+                      <button class="btn btn-primary" type="button" [disabled]="actioningId() === order.id" (click)="startTransfer(order)">Tạo mã chuyển khoản</button>
+                    }
+                    <button class="btn btn-outline-primary" type="button" [disabled]="actioningId() === order.id" (click)="checkTransfer(order)">Kiểm tra chuyển khoản</button>
+                  }
+                  @if (order.channel === 'ONLINE' || order.channel === 'POS') {
+                    <button class="btn btn-outline-danger" type="button" [disabled]="actioningId() === order.id" (click)="cancel(order)">Hủy và hoàn kho</button>
+                  }
                 }
               </div>
             }

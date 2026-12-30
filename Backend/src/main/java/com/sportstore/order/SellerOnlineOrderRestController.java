@@ -51,6 +51,11 @@ public class SellerOnlineOrderRestController {
                 customerId, from, to, q, pageable);
     }
 
+    @GetMapping("/{id}")
+    public OrderResponse detail(@PathVariable Long id, Principal principal) {
+        return orders.getStaffOrder(id, staffUsername(principal));
+    }
+
     @PostMapping("/{id}/confirm")
     public OrderResponse confirm(@PathVariable Long id, Principal principal) {
         return orders.confirmOnlineOrder(id, staffUsername(principal));
