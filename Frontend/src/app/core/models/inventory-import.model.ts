@@ -21,11 +21,30 @@ export interface InventoryImport {
   items: InventoryImportItem[];
 }
 
-export interface CreateImportItemRequest {
-  variantId: number;
-  quantity: number;
-  unitCost: number;
+export interface NewImportProductRequest {
+  name: string;
+  brand: string;
+  sportId: number;
+  category: string;
+  basePrice: number;
+  sizeLabel: string;
+  priceOverride?: number | null;
+  minStockThreshold: number;
 }
+
+export type CreateImportItemRequest =
+  | {
+      mode: 'EXISTING';
+      variantId: number;
+      quantity: number;
+      unitCost: number;
+    }
+  | {
+      mode: 'NEW';
+      newProduct: NewImportProductRequest;
+      quantity: number;
+      unitCost: number;
+    };
 
 export interface CreateImportRequest {
   supplier: string;

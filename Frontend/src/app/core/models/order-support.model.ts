@@ -1,6 +1,6 @@
-import { Order } from './order.model';
+import { CustomerOrder } from './order.model';
 
-export type SupportOrder = Pick<Order, 'id' | 'orderCode'>;
+export type SupportOrder = Pick<CustomerOrder, 'id' | 'orderCode'>;
 
 export interface OrderConversation {
   orderId: SupportOrder['id'];

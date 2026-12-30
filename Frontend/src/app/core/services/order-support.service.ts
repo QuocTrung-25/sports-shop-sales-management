@@ -1,29 +1,29 @@
-import { HttpClient } from '@angular/common/http';
-import { Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
-import { environment } from '../../../environments/environment';
+import { Injectable, inject } from '@angular/core';
 import { OrderConversation, OrderMessage, OrderSupportHistory, SupportOrder } from '../models/order-support.model';
+import { AuthService } from './auth.service';
 
 @Injectable({ providedIn: 'root' })
 export class OrderSupportService {
-  private readonly url = `${environment.apiUrl}`;
+  private readonly auth = inject(AuthService);
 
-  constructor(private readonly http: HttpClient) {}
-
-  inbox(): Observable<OrderConversation[]> {
-    return this.http.get<OrderConversation[]>(`${this.url}/seller/order-support`);
+  inbox() {
+    return this.auth.getWithSession<OrderConversation[]>('/seller/order-support', this.accountHeaders());
   }
 
-  history(id: SupportOrder['id'], staff: boolean): Observable<OrderSupportHistory> {
-    return this.http.get<OrderSupportHistory>(this.path(id, staff));
+  history(id: SupportOrder['id'], staff: boolean) {
+    return this.auth.getWithSession<OrderSupportHistory>(this.path(id, staff), this.accountHeaders());
   }
 
-  send(id: SupportOrder['id'], staff: boolean, content: string): Observable<OrderMessage> {
-    return this.http.post<OrderMessage>(this.path(id, staff), { content });
+  send(id: SupportOrder['id'], staff: boolean, content: string) {
+    return this.auth.writeWithSession<OrderMessage>('POST', this.path(id, staff), { content }, this.accountHeaders());
   }
 
   private path(id: SupportOrder['id'], staff: boolean): string {
     return (staff ? '/seller/order-support/' : '/orders/') + encodeURIComponent(id) + '/messages';
   }
 
+  private accountHeaders() {
+    const account = this.auth.session();
+    return account ? this.auth.accountHeaders(account) : undefined;
+  }
 }

@@ -14,14 +14,14 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface CustomerRepository extends JpaRepository<Customer, Long> {
-    Optional<Customer> findByUserId(Long userId);
-
     List<Customer> findByFullNameContainingIgnoreCaseOrPhoneContaining(String name, String phone);
     boolean existsByPhone(String phone);
+    Optional<Customer> findByUserId(Long userId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT c FROM Customer c WHERE c.id = :id")
     Optional<Customer> findByIdForUpdate(@Param("id") Long id);
+    Optional<Customer> findByPhone(String phone);
 
     List<Customer> findAllByIdIn(Collection<Long> ids);
 

@@ -2,14 +2,39 @@ import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Order, OrderFilters, PosOrderRequest } from '../models/order.model';
+import { AuthService } from './auth.service';
+import { CustomerOrder, CustomerOrderDetail, OnlineOrder, OnlineOrderRequest, Order, OrderFilters, PosOrderRequest } from '../models/order.model';
 import { PageResponse } from '../models/page.model';
 
 @Injectable({ providedIn: 'root' })
 export class OrderService {
   private readonly url = `${environment.apiUrl}/orders`;
 
-  constructor(private readonly http: HttpClient) {}
+  getMyOrders(): Observable<CustomerOrder[]> {
+    const session = this.auth.session();
+    return this.auth.getWithSession<CustomerOrder[]>('/orders/me',
+      session ? this.auth.accountHeaders(session) : undefined);
+  }
+
+  getMyOrder(id: CustomerOrder['id']): Observable<CustomerOrderDetail> {
+    const session = this.auth.session();
+    return this.auth.getWithSession<CustomerOrderDetail>(`/orders/${encodeURIComponent(id)}`,
+      session ? this.auth.accountHeaders(session) : undefined);
+  }
+
+  cancelMyOrder(id: CustomerOrder['id']): Observable<CustomerOrder> {
+    const session = this.auth.session();
+    return this.auth.writeWithSession<CustomerOrder>('PATCH', `/orders/${encodeURIComponent(id)}/cancel`, {},
+      session ? this.auth.accountHeaders(session) : undefined);
+  }
+
+  constructor(private readonly http: HttpClient, private readonly auth: AuthService) {}
+
+  placeOnlineOrder(request: OnlineOrderRequest): Observable<OnlineOrder> {
+    const session = this.auth.session();
+    return this.auth.writeWithSession<OnlineOrder>('POST', '/orders', request,
+      session ? this.auth.accountHeaders(session) : undefined);
+  }
 
   search(filters: OrderFilters = {}): Observable<Order[]> {
     let params = new HttpParams();

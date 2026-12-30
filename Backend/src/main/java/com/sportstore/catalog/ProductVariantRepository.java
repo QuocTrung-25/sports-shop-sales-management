@@ -1,5 +1,7 @@
 package com.sportstore.catalog;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import jakarta.persistence.LockModeType;
@@ -15,4 +17,16 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT v FROM ProductVariant v WHERE v.id = :id")
     Optional<ProductVariant> findByIdForUpdate(@Param("id") Long id);
+
+    @Query("""
+            select variant.id as variantId, product.imageUrl as imageUrl
+            from ProductVariant variant join variant.product product
+            where variant.id in :ids and product.imageUrl is not null
+            """)
+    List<VariantImage> findImagesByVariantId(@Param("ids") Collection<Long> variantIds);
+
+    interface VariantImage {
+        Long getVariantId();
+        String getImageUrl();
+    }
 }

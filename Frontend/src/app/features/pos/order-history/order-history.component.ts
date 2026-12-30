@@ -2,8 +2,9 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { Order, OrderStatus } from '../../../core/models/order.model';
+import { OrderPaymentService } from '../../../core/services/order-payment.service';
 import { OrderService } from '../../../core/services/order.service';
 import { SellerPaginationComponent } from '../../seller/seller-pagination.component';
 
@@ -31,7 +32,7 @@ export class OrderHistoryComponent implements OnInit {
   from = '';
   to = '';
 
-  constructor(private readonly orderService: OrderService) {}
+  constructor(private readonly orderService: OrderService, private readonly payments: OrderPaymentService) {}
 
   ngOnInit(): void {
     this.load();
@@ -88,7 +89,7 @@ export class OrderHistoryComponent implements OnInit {
   }
 
   confirm(order: Order): void {
-    this.runAction(order, 'Xác nhận đơn này? Hệ thống sẽ kiểm tra tồn kho và trừ kho nếu đủ hàng.',
+    this.runAction(order, 'Xác nhận đơn này?',
       () => this.orderService.confirm(order.id), 'Đã xác nhận đơn hàng.');
   }
 
@@ -102,8 +103,14 @@ export class OrderHistoryComponent implements OnInit {
       () => this.orderService.cancel(order.id), 'Đã hủy đơn và hoàn tồn kho.');
   }
 
+  collectCod(order: Order): void {
+    this.runAction(order, 'Xác nhận đã thu tiền COD cho đơn này?',
+      () => this.payments.collectCod(order.id).pipe(map(payment => ({ ...order, paymentStatus: payment.paymentStatus }))),
+      'Đã ghi nhận thanh toán.');
+  }
+
   complete(order: Order): void {
-    this.runAction(order, 'Xác nhận đơn đã giao và thanh toán thành công?',
+    this.runAction(order, 'Xác nhận đã giao đơn hàng?',
       () => this.orderService.complete(order.id), 'Đã hoàn tất đơn hàng.');
   }
 
@@ -129,7 +136,7 @@ export class OrderHistoryComponent implements OnInit {
         this.load();
       },
       error: err => {
-        this.error.set(err?.error?.message || 'Không thể cập nhật trạng thái đơn hàng.');
+        this.error.set(err?.error?.detail || err?.error?.message || 'Không thể cập nhật trạng thái đơn hàng.');
         this.actioningId.set(null);
       }
     });

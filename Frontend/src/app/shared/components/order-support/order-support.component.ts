@@ -58,7 +58,8 @@ export class OrderSupportComponent implements OnInit, AfterViewInit {
   }
 
   refresh(): void {
-    if (!this.auth.isLoggedIn() || this.loading()) return;
+    const session = this.auth.session();
+    if (!session || this.loading()) return;
 
     this.loading.set(true);
     this.api.history(this.order().id, this.staff()).pipe(
@@ -66,20 +67,22 @@ export class OrderSupportComponent implements OnInit, AfterViewInit {
       finalize(() => this.loading.set(false))
     ).subscribe({
       next: history => {
+        if (this.auth.session() !== session) return;
         this.merge(history.messages);
         if (history.cancelled) this.cancelled.set(true);
         this.loadError.set('');
         this.loaded.set(true);
       },
       error: (error: HttpErrorResponse) => {
-        if (this.redirectIfExpired(error)) return;
+        if (this.auth.session() !== session || this.redirectIfExpired(error)) return;
         this.loadError.set(error.error?.detail || 'Không thể tải tin nhắn. Vui lòng thử lại.');
       }
     });
   }
 
   send(): void {
-    if (!this.auth.isLoggedIn() || !this.canSend()) return;
+    const session = this.auth.session();
+    if (!session || !this.canSend()) return;
 
     this.saving.set(true);
     this.sendError.set('');
@@ -88,12 +91,13 @@ export class OrderSupportComponent implements OnInit, AfterViewInit {
       finalize(() => this.saving.set(false))
     ).subscribe({
       next: message => {
+        if (this.auth.session() !== session) return;
         this.content.set('');
         this.merge([message], true);
         this.refresh();
       },
       error: (error: HttpErrorResponse) => {
-        if (this.redirectIfExpired(error)) return;
+        if (this.auth.session() !== session || this.redirectIfExpired(error)) return;
         if (error.status === 409) {
           this.cancelled.set(true);
           return;
@@ -118,7 +122,7 @@ export class OrderSupportComponent implements OnInit, AfterViewInit {
 
   private redirectIfExpired(error: HttpErrorResponse): boolean {
     if (error.status !== 401) return false;
-    this.auth.logout();
+    this.auth.clearSession();
     this.dialog.nativeElement.close();
     void this.router.navigate(['/login'], {
       queryParams: { returnTo: this.staff() ? '/seller/order-support' : '/account/orders' }

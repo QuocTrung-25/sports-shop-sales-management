@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -34,11 +35,16 @@ import com.sportstore.user.UserAccount;
 import com.sportstore.user.UserAccountRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.salespointframework.catalog.Product.ProductIdentifier;
+import org.salespointframework.inventory.UniqueInventory;
+import org.salespointframework.inventory.UniqueInventoryItem;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -81,6 +87,9 @@ class AdminIntegrationTest {
     private InventoryService inventoryService;
 
     @Autowired
+    private UniqueInventory<UniqueInventoryItem> salespointInventory;
+
+    @Autowired
     private SportCatalog sportCatalog;
 
     @Autowired
@@ -88,6 +97,9 @@ class AdminIntegrationTest {
 
     @Autowired
     private CustomerRepository customerRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     private String adminToken;
     private String sellerToken;
@@ -104,10 +116,16 @@ class AdminIntegrationTest {
         ensureTestUser("buyer", "ROLE_CUSTOMER", "buyer@integration.test", "Test Buyer");
         ensureBaseProduct();
         if (adminToken == null) {
+            createTestAccount("admin", "ROLE_ADMIN");
+            createTestAccount("seller", "ROLE_SELLER");
+            createTestSport("Chạy bộ");
+            createTestSport("Gym");
+            prepareReportTables();
             adminToken = loginAndGetToken("admin", "123456");
             sellerToken = loginAndGetToken("seller", "123456");
             secondSellerToken = loginAndGetToken("seller2", "123456");
             customerToken = loginAndGetToken("buyer", "123456");
+            seedInventoryVariants();
         }
     }
 
@@ -132,7 +150,8 @@ class AdminIntegrationTest {
     }
 
     private void ensureBaseProduct() {
-        if (variantRepository.count() >= 2) return;
+        if (variantRepository.findAll().stream()
+                .anyMatch(variant -> "Fixture".equals(variant.getProduct().getBrand()))) return;
         SportProduct product = new SportProduct();
         product.setName("Integration fixture shoes");
         product.setType("EQUIPMENT");
@@ -154,6 +173,67 @@ class AdminIntegrationTest {
         return variant;
     }
 
+    private ProductVariant findFixtureVariant(String size) {
+        return variantRepository.findAll().stream()
+                .filter(variant -> "Fixture".equals(variant.getProduct().getBrand()))
+                .filter(variant -> size.equals(variant.getSizeLabel()))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private void prepareReportTables() {
+        jdbcTemplate.execute("ALTER TABLE inventory_import_items ALTER COLUMN subtotal SET DEFAULT 0");
+        jdbcTemplate.execute("ALTER TABLE order_items ADD COLUMN IF NOT EXISTS line_total DECIMAL(15, 2) DEFAULT 0");
+    }
+
+    private void createTestAccount(String username, String role) {
+        if (userRepository.findByUsername(username).isPresent()) return;
+        UserAccount user = new UserAccount();
+        user.setUsername(username);
+        user.setEmail(username + "@test.local");
+        user.setFullName(username);
+        user.setRole(role);
+        user.setPasswordHash(passwordEncoder.encode("123456"));
+        userRepository.save(user);
+    }
+
+    private void createTestSport(String name) {
+        if (sportRepository.findByNameIgnoreCase(name).isPresent()) return;
+        Sport sport = new Sport();
+        sport.setName(name);
+        sportRepository.save(sport);
+    }
+
+    private Customer createTestCustomer(String name) {
+        Customer customer = new Customer();
+        customer.setFullName(name);
+        customer.setPhone("09" + Math.abs(System.nanoTime() % 1_000_000_000L));
+        customer.setTier("STANDARD");
+        customer.setTotalSpent(BigDecimal.ZERO);
+        return customerRepository.saveAndFlush(customer);
+    }
+
+    private void seedInventoryVariants() throws Exception {
+        String payload = """
+                {
+                  "name": "Admin integration seed",
+                  "type": "EQUIPMENT",
+                  "sport": "Chạy bộ",
+                  "brand": "Test",
+                  "basePrice": 1000,
+                  "variants": [
+                    { "sizeLabel": "A", "stock": 2 },
+                    { "sizeLabel": "B", "stock": 3 }
+                  ]
+                }
+                """;
+        mockMvc.perform(post("/api/products")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isCreated());
+    }
+
     private String loginAndGetToken(String username, String password) throws Exception {
         String body = objectMapper.writeValueAsString(new LoginPayload(username, password));
         MvcResult result = mockMvc.perform(post("/api/auth/login")
@@ -167,6 +247,15 @@ class AdminIntegrationTest {
 
     private int readStock(ProductVariant variant) {
         return inventoryService.getStock(variant.getId());
+    }
+
+    private int readSalespointStock(ProductVariant variant) {
+        return salespointInventory.findByProductIdentifier(
+                        ProductIdentifier.of(variant.getSalespointProductId()))
+                .orElseThrow()
+                .getQuantity()
+                .getAmount()
+                .intValueExact();
     }
 
     private StoreOrder createPendingOnlineOrder(ProductVariant variant, int quantity) {
@@ -194,19 +283,115 @@ class AdminIntegrationTest {
         return orderRepository.saveAndFlush(order);
     }
 
-    private Customer createTestCustomer(String name) {
-        Customer customer = new Customer();
-        customer.setFullName(name);
-        customer.setPhone("09" + Math.abs(System.nanoTime() % 1_000_000_000L));
-        customer.setTier("STANDARD");
-        customer.setTotalSpent(BigDecimal.ZERO);
-        return customerRepository.saveAndFlush(customer);
+    @Test
+    void buyerSessionCartCheckoutAndSellerConfirmationShareTheSameOrder() throws Exception {
+        ProductVariant ordered = findFixtureVariant("40");
+        ProductVariant unselected = findFixtureVariant("41");
+        inventoryService.setAbsoluteStock(ordered.getId(), 10, "BUYER_TEST");
+        inventoryService.setAbsoluteStock(unselected.getId(), 10, "BUYER_TEST");
+        mockMvc.perform(get("/api/cart")).andExpect(status().isUnauthorized());
+
+        var loginToken = mockMvc.perform(get("/api/auth/csrf")).andExpect(status().isOk()).andReturn();
+        var session = (MockHttpSession) loginToken.getRequest().getSession(false);
+        JsonNode csrf = objectMapper.readTree(loginToken.getResponse().getContentAsString());
+        String login = objectMapper.writeValueAsString(new LoginPayload("buyer", "123456"));
+        mockMvc.perform(post("/api/auth/login").session(session).header("X-Auth-Mode", "session")
+                        .contentType(MediaType.APPLICATION_JSON).content(login))
+                .andExpect(status().isForbidden());
+        var signedIn = mockMvc.perform(post("/api/auth/login").session(session).header("X-Auth-Mode", "session")
+                        .header(csrf.get("headerName").asText(), csrf.get("token").asText())
+                        .contentType(MediaType.APPLICATION_JSON).content(login))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("ROLE_CUSTOMER")).andReturn();
+        session = (MockHttpSession) signedIn.getRequest().getSession(false);
+        mockMvc.perform(get("/api/cart").session(session).header("X-Expected-Account", "another-buyer"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/cart").session(session).header("Authorization", "Bearer invalid"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/cart").session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+
+        csrf = objectMapper.readTree(mockMvc.perform(get("/api/auth/csrf").session(session))
+                .andReturn().getResponse().getContentAsString());
+        String header = csrf.get("headerName").asText();
+        String token = csrf.get("token").asText();
+        mockMvc.perform(post("/api/cart/items").session(session).header(header, token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"variantId\":" + ordered.getId() + ",\"quantity\":2}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].quantity").value(2));
+        var cart = mockMvc.perform(post("/api/cart/items").session(session).header(header, token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"variantId\":" + unselected.getId() + ",\"quantity\":1}"))
+                .andExpect(status().isOk()).andReturn();
+        long uncheckedId = objectMapper.readTree(cart.getResponse().getContentAsString()).get("items").get(1).get("id").asLong();
+        mockMvc.perform(patch("/api/cart/items/" + uncheckedId).session(session).header(header, token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"selected\":false}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[1].selected").value(false));
+
+        String checkout = """
+                {"requestId":"%s","recipientName":"Buyer","recipientPhone":"0990990123",
+                 "shippingAddress":"Demo","note":"Gọi trước","paymentMethod":"COD",
+                 "items":[{"variantId":%d,"quantity":2}]}
+                """.formatted(UUID.randomUUID(), ordered.getId());
+        var placed = mockMvc.perform(post("/api/orders").session(session).header(header, token)
+                        .contentType(MediaType.APPLICATION_JSON).content(checkout))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.paymentMethod").value("COD"))
+                .andExpect(jsonPath("$.paymentStatus").value("UNPAID")).andReturn();
+        long orderId = objectMapper.readTree(placed.getResponse().getContentAsString()).get("id").asLong();
+        mockMvc.perform(post("/api/orders").session(session).header(header, token)
+                        .contentType(MediaType.APPLICATION_JSON).content(checkout))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(orderId));
+        mockMvc.perform(get("/api/cart").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.items[0].id").value(uncheckedId))
+                .andExpect(jsonPath("$.items[0].selected").value(false));
+        assertThat(inventoryService.getStock(ordered.getId())).isEqualTo(8);
+
+        mockMvc.perform(post("/api/orders/" + orderId + "/confirm").header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONFIRMED"));
+        mockMvc.perform(get("/api/orders/" + orderId).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONFIRMED"));
+        assertThat(inventoryService.getStock(ordered.getId())).isEqualTo(8);
+
+        String onlineCheckout = checkout.replace("COD", "TRANSFER")
+                .replace(objectMapper.readTree(checkout).path("requestId").asText(), UUID.randomUUID().toString());
+        long countBeforePayment = orderRepository.count();
+        mockMvc.perform(post("/api/orders").session(session).header(header, token)
+                        .contentType(MediaType.APPLICATION_JSON).content(onlineCheckout))
+                .andExpect(status().isBadRequest());
+        var startedPayment = mockMvc.perform(post("/api/payments/sepay/checkouts").session(session).header(header, token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"order\":" + onlineCheckout + ",\"paymentMethod\":\"BANK_TRANSFER\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.paymentStatus").value("UNPAID")).andReturn();
+        var payment = objectMapper.readTree(startedPayment.getResponse().getContentAsString());
+        String invoice = payment.path("checkoutId").asText();
+        String amount = payment.path("checkout").path("fields").path("order_amount").asText();
+
+        mockMvc.perform(get("/api/payments/sepay/return").param("invoice", invoice).param("result", "cancel"))
+                .andExpect(status().isSeeOther());
+        assertThat(orderRepository.count()).isEqualTo(countBeforePayment);
+        assertThat(inventoryService.getStock(ordered.getId())).isEqualTo(8);
+
+        String ipn = """
+                {"notification_type":"ORDER_PAID",
+                  "order":{"order_invoice_number":"%s","order_amount":"%s","order_currency":"VND","order_status":"CAPTURED"},
+                  "transaction":{"id":"fixture-%s","transaction_type":"PAYMENT","transaction_status":"APPROVED",
+                                 "transaction_amount":"%s","transaction_currency":"VND"}}
+                """.formatted(invoice, amount, invoice, amount);
+        mockMvc.perform(post("/api/payments/sepay/ipn").contentType(MediaType.APPLICATION_JSON).content(ipn))
+                .andExpect(status().isUnauthorized());
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mockMvc.perform(post("/api/payments/sepay/ipn").header("X-Secret-Key", "local-test-ipn-key")
+                            .contentType(MediaType.APPLICATION_JSON).content(ipn))
+                    .andExpect(status().isOk());
+        }
+        assertThat(orderRepository.count()).isEqualTo(countBeforePayment + 1);
+        assertThat(inventoryService.getStock(ordered.getId())).isEqualTo(6);
+        mockMvc.perform(post("/api/payments/sepay/checkouts/" + invoice + "/check").session(session).header(header, token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.paymentStatus").value("PAID"))
+                .andExpect(jsonPath("$.orderId").isNumber());
     }
 
     @Test
     void createValidProduct_integratesSalespointCatalogAndInventory_andPreservesVariantIdsOnUpdate() throws Exception {
-        String sku1 = "TEST-RUN-" + System.nanoTime() + "-40";
-        String sku2 = "TEST-RUN-" + System.nanoTime() + "-41";
         String payload = """
                 {
                   "name": "Giày Test Pro",
@@ -215,11 +400,11 @@ class AdminIntegrationTest {
                   "brand": "SportX",
                   "basePrice": 500000,
                   "variants": [
-                    { "sku": "%s", "sizeLabel": "40", "priceOverride": 500000, "stock": 10 },
-                    { "sku": "%s", "sizeLabel": "41", "priceOverride": 520000, "stock": 5 }
+                    { "sizeLabel": "40", "priceOverride": 500000, "stock": 10 },
+                    { "sizeLabel": "41", "priceOverride": 520000, "stock": 5 }
                   ]
                 }
-                """.formatted(sku1, sku2);
+                """;
 
         MvcResult createRes = mockMvc.perform(post("/api/products")
                         .header("Authorization", "Bearer " + adminToken)
@@ -231,11 +416,17 @@ class AdminIntegrationTest {
                 .andReturn();
 
         SportProduct created = objectMapper.readValue(createRes.getResponse().getContentAsString(), SportProduct.class);
-        ProductVariant v1 = created.getVariants().get(0);
-        ProductVariant v2 = created.getVariants().get(1);
-        Long variant1Id = v1.getId();
-        Long variant2Id = v2.getId();
+        ProductVariant responseVariant1 = created.getVariants().get(0);
+        ProductVariant responseVariant2 = created.getVariants().get(1);
+        Long variant1Id = responseVariant1.getId();
+        Long variant2Id = responseVariant2.getId();
+        ProductVariant v1 = variantRepository.findById(variant1Id).orElseThrow();
+        ProductVariant v2 = variantRepository.findById(variant2Id).orElseThrow();
 
+        String sku1 = responseVariant1.getSku();
+        String sku2 = responseVariant2.getSku();
+        assertThat(sku1).matches("SP\\d{3,}-40");
+        assertThat(sku2).matches("SP\\d{3,}-41");
         // Verify that the canonical variant is projected to Salespoint's Product/Catalog.
         SportCatalogItem salespointItem = sportCatalog.findBySkuIgnoreCase(sku1).orElseThrow();
         assertThat(salespointItem.getName()).contains("Giày Test Pro");
@@ -246,9 +437,12 @@ class AdminIntegrationTest {
                 .isEqualTo(salespointItem.getId().toString());
         assertThat(readStock(v1)).isEqualTo(10);
         assertThat(readStock(v2)).isEqualTo(5);
+        assertThat(readSalespointStock(v1)).isEqualTo(10);
+        assertThat(readSalespointStock(v2)).isEqualTo(5);
 
         // Update product while preserving variant IDs and syncing inventory.
         created.setName("Giày Test Pro V2");
+        created.setSport("Gym");
         created.getVariants().get(0).setStock(15);
 
         MvcResult updateRes = mockMvc.perform(put("/api/products/" + created.getId())
@@ -266,6 +460,7 @@ class AdminIntegrationTest {
         assertThat(sportCatalog.findBySkuIgnoreCase(sku1).orElseThrow().getName())
                 .contains("Giày Test Pro V2");
         assertThat(readStock(updated.getVariants().get(0))).isEqualTo(15);
+        assertThat(readSalespointStock(variantRepository.findById(variant1Id).orElseThrow())).isEqualTo(15);
 
         // Deactivate product (DELETE -> active=false -> 204, then GET -> 404)
         mockMvc.perform(delete("/api/products/" + created.getId())
@@ -280,8 +475,7 @@ class AdminIntegrationTest {
     }
 
     @Test
-    void rejectDuplicateSku_negativePrice_andNegativeStock() throws Exception {
-        String sku = "DUP-SKU-" + System.nanoTime();
+    void autoGeneratesUniqueSku_andRejectsNegativePrice_andNegativeStock() throws Exception {
         String validPayload = """
                 {
                   "name": "Áo Test SKU",
@@ -290,23 +484,31 @@ class AdminIntegrationTest {
                   "brand": "Flex",
                   "basePrice": 200000,
                   "variants": [
-                    { "sku": "%s", "sizeLabel": "M", "priceOverride": 200000, "stock": 5 }
+                    { "sizeLabel": "M", "priceOverride": 200000, "stock": 5 }
                   ]
                 }
-                """.formatted(sku);
+                """;
 
-        mockMvc.perform(post("/api/products")
+        MvcResult firstCreate = mockMvc.perform(post("/api/products")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validPayload))
-                .andExpect(status().isCreated());
+                .andExpect(status().isCreated())
+                .andReturn();
+        JsonNode firstCreated = objectMapper.readTree(firstCreate.getResponse().getContentAsString());
+        String generatedSku = firstCreated.get("variants").get(0).get("sku").asText();
 
-        // Duplicate SKU -> 409
-        mockMvc.perform(post("/api/products")
+        MvcResult secondCreate = mockMvc.perform(post("/api/products")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validPayload))
-                .andExpect(status().isConflict());
+                .andExpect(status().isCreated())
+                .andReturn();
+        String secondGeneratedSku = objectMapper.readTree(secondCreate.getResponse().getContentAsString())
+                .get("variants").get(0).get("sku").asText();
+        assertThat(generatedSku).isNotEqualTo(secondGeneratedSku);
+        assertThat(generatedSku).matches("SP\\d{3,}-M");
+        assertThat(secondGeneratedSku).matches("SP\\d{3,}-M");
 
         // Negative price -> 400
         String negativePricePayload = """
@@ -323,13 +525,69 @@ class AdminIntegrationTest {
                 .andExpect(status().isBadRequest());
 
         // Negative stock -> 400
-        ProductVariant existing = variantRepository.findBySku(sku).orElseThrow();
+        Long existingVariantId = firstCreated.get("variants").get(0).get("id").asLong();
+        ProductVariant existing = variantRepository.findById(existingVariantId).orElseThrow();
         mockMvc.perform(put("/api/inventory/" + existing.getId())
                         .header("Authorization", "Bearer " + adminToken)
                         .param("stock", "-1"))
                 .andExpect(status().isBadRequest());
 
         // Deducting more than available stock via Seller backend service -> 409
+        assertThatThrownBy(() -> inventoryService.deductStock(existing.getId(), 999, "TEST_OVER_DEDUCT"))
+                .isInstanceOf(ApiException.class);
+        assertThat(readStock(existing)).isEqualTo(5);
+    }
+
+    @Test
+    void generateUniqueSkuAndRejectNegativePriceOrStock() throws Exception {
+        String sku = "DUP-SKU-" + System.nanoTime();
+        String validPayload = """
+                {
+                  "name": "Test SKU shirt",
+                  "type": "CLOTHING",
+                  "sport": "Gym",
+                  "brand": "Flex",
+                  "basePrice": 200000,
+                  "variants": [
+                    { "sku": "%s", "sizeLabel": "M", "priceOverride": 200000, "stock": 5 }
+                  ]
+                }
+                """.formatted(sku);
+
+        MvcResult firstProduct = mockMvc.perform(post("/api/products")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validPayload))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String firstGeneratedSku = objectMapper.readTree(firstProduct.getResponse().getContentAsString())
+                .path("variants").get(0).path("sku").asText();
+
+        MvcResult secondProduct = mockMvc.perform(post("/api/products")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validPayload))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String secondGeneratedSku = objectMapper.readTree(secondProduct.getResponse().getContentAsString())
+                .path("variants").get(0).path("sku").asText();
+        assertThat(firstGeneratedSku).isNotEqualTo(sku);
+        assertThat(secondGeneratedSku).isNotEqualTo(firstGeneratedSku);
+
+        String negativePricePayload = """
+                { "name": "Negative price", "basePrice": -100, "variants": [] }
+                """;
+        mockMvc.perform(post("/api/products")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(negativePricePayload))
+                .andExpect(status().isBadRequest());
+
+        ProductVariant existing = variantRepository.findBySku(firstGeneratedSku).orElseThrow();
+        mockMvc.perform(put("/api/inventory/" + existing.getId())
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("stock", "-1"))
+                .andExpect(status().isBadRequest());
         assertThatThrownBy(() -> inventoryService.deductStock(existing.getId(), 999, "TEST_OVER_DEDUCT"))
                 .isInstanceOf(ApiException.class);
         assertThat(readStock(existing)).isEqualTo(5);
@@ -358,6 +616,7 @@ class AdminIntegrationTest {
 
         mockMvc.perform(post("/api/inventory-imports")
                         .header("Authorization", "Bearer " + adminToken)
+                        .header("Idempotency-Key", reqId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(validImport)))
                 .andExpect(status().isCreated())
@@ -370,6 +629,7 @@ class AdminIntegrationTest {
         // Idempotency: re-sending same requestId must return 409 and NOT add stock again
         mockMvc.perform(post("/api/inventory-imports")
                         .header("Authorization", "Bearer " + adminToken)
+                        .header("Idempotency-Key", reqId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(validImport)))
                 .andExpect(status().isConflict());
@@ -421,7 +681,7 @@ class AdminIntegrationTest {
 
     @Test
     void sellerPosCheckout_deductsStockAndIsIdempotent() throws Exception {
-        ProductVariant variant = variantRepository.findBySku("FIXTURE-RUN-40").orElseThrow();
+        ProductVariant variant = findFixtureVariant("40");
         int initialStock = inventoryService.getStock(variant.getId());
         String key = "pos-test-" + System.nanoTime();
         String payload = """
@@ -475,7 +735,7 @@ class AdminIntegrationTest {
 
     @Test
     void sellerOnlineOrderActions_deductRestoreAndRejectStockOnce() throws Exception {
-        ProductVariant variant = variantRepository.findBySku("FIXTURE-RUN-40").orElseThrow();
+        ProductVariant variant = findFixtureVariant("40");
         int initialStock = inventoryService.getStock(variant.getId());
         StoreOrder order = createPendingOnlineOrder(variant, 2);
 
@@ -484,6 +744,13 @@ class AdminIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CONFIRMED"));
         assertThat(inventoryService.getStock(variant.getId())).isEqualTo(initialStock - 2);
+
+        mockMvc.perform(post("/api/orders/" + order.getId() + "/complete")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isConflict());
+        mockMvc.perform(post("/api/seller/orders/" + order.getId() + "/collect-cod")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.paymentStatus").value("PAID"));
 
         mockMvc.perform(post("/api/orders/" + order.getId() + "/complete")
                         .header("Authorization", "Bearer " + sellerToken))
@@ -511,7 +778,7 @@ class AdminIntegrationTest {
 
     @Test
     void twoSellersConfirmingSameOrderOnlyDeductStockOnce() throws Exception {
-        ProductVariant variant = variantRepository.findBySku("FIXTURE-RUN-40").orElseThrow();
+        ProductVariant variant = findFixtureVariant("40");
         int initialStock = inventoryService.getStock(variant.getId());
         StoreOrder order = createPendingOnlineOrder(variant, 2);
 
@@ -534,7 +801,7 @@ class AdminIntegrationTest {
 
     @Test
     void sellerCanReadProductStockButCannotMutateAdminInventoryOrAccessBuyerProtectedApis() throws Exception {
-        ProductVariant variant = variantRepository.findBySku("FIXTURE-RUN-40").orElseThrow();
+        ProductVariant variant = findFixtureVariant("40");
 
         mockMvc.perform(get("/api/products").header("Authorization", "Bearer " + sellerToken))
                 .andExpect(status().isOk());
@@ -555,7 +822,7 @@ class AdminIntegrationTest {
 
     @Test
     void sellerOrderListAndActionsAreRestrictedToUnassignedOrOwnedOrders() throws Exception {
-        ProductVariant variant = variantRepository.findBySku("FIXTURE-RUN-40").orElseThrow();
+        ProductVariant variant = findFixtureVariant("40");
         Long sellerBId = userRepository.findByUsername("seller2").orElseThrow().getId();
 
         StoreOrder pendingForSellerB = createPendingOnlineOrder(variant, 1);
@@ -590,6 +857,9 @@ class AdminIntegrationTest {
         mockMvc.perform(post("/api/orders/" + confirmedForSellerB.getId() + "/cancel")
                         .header("Authorization", "Bearer " + sellerToken))
                 .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/seller/orders/" + confirmedForSellerB.getId() + "/collect-cod")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isForbidden());
 
         mockMvc.perform(get("/api/seller/dashboard").header("Authorization", "Bearer " + sellerToken))
                 .andExpect(status().isOk())
@@ -602,7 +872,7 @@ class AdminIntegrationTest {
 
     @Test
     void sellerCustomerAndProductSearchUseDatabasePagination() throws Exception {
-        ProductVariant variant = variantRepository.findBySku("FIXTURE-RUN-40").orElseThrow();
+        ProductVariant variant = findFixtureVariant("40");
         Long sellerBId = userRepository.findByUsername("seller2").orElseThrow().getId();
         Customer customerA = createTestCustomer("Seller A Customer");
         Customer customerB = createTestCustomer("Seller B Customer");
@@ -684,12 +954,128 @@ class AdminIntegrationTest {
                         .content("{\"enabled\": false}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.enabled").value(false));
+        assertThat(jdbcTemplate.queryForMap("SELECT is_active, enabled FROM users WHERE id = ?", userId))
+                .containsEntry("IS_ACTIVE", false)
+                .containsEntry("ENABLED", false);
 
         // Locked user cannot log in -> 401
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new LoginPayload(username, "password123"))))
                 .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(patch("/api/admin/users/" + userId + "/status")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"enabled\": true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(true));
+        assertThat(jdbcTemplate.queryForMap("SELECT is_active, enabled FROM users WHERE id = ?", userId))
+                .containsEntry("IS_ACTIVE", true)
+                .containsEntry("ENABLED", true);
+    }
+
+    @Test
+    void adminInventoryAndReportEndpointsRequireAdminAndReturnReportData() throws Exception {
+        long orderId = System.nanoTime() & Long.MAX_VALUE;
+        java.time.LocalDate reportDate = java.time.LocalDate.of(2001, 4, 15);
+        java.sql.Timestamp createdAt = java.sql.Timestamp.valueOf(reportDate.atStartOfDay());
+        long soldVariantId = variantRepository.findAll().get(0).getId();
+        long adminId = userRepository.findByUsername("admin").orElseThrow().getId();
+        String insertOrder = """
+                INSERT INTO orders
+                    (id, order_code, channel, recipient_name, recipient_phone, payment_method, status,
+                     subtotal_amount, discount_amount, total_amount, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """;
+        jdbcTemplate.update(insertOrder, orderId, "REPORT-" + orderId, "ONLINE", "Report customer", "09000000000",
+                "COD", "COMPLETED", BigDecimal.valueOf(200), BigDecimal.ZERO, BigDecimal.valueOf(200), createdAt, createdAt);
+        jdbcTemplate.update(insertOrder, orderId + 1, "REPORT-" + (orderId + 1), "POS", "Report customer", "09000000000",
+                "CASH", "COMPLETED", BigDecimal.valueOf(300), BigDecimal.ZERO, BigDecimal.valueOf(300), createdAt, createdAt);
+        jdbcTemplate.update(insertOrder, orderId + 2, "REPORT-" + (orderId + 2), "ONLINE", "Report customer", "09000000000",
+                "COD", "CONFIRMED", BigDecimal.valueOf(900), BigDecimal.ZERO, BigDecimal.valueOf(900), createdAt, createdAt);
+        String insertOrderItem = """
+                INSERT INTO order_items
+                    (order_id, variant_id, product_name_snapshot, size_label_snapshot, quantity, unit_price, line_total)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """;
+        jdbcTemplate.update(insertOrderItem, orderId, soldVariantId, "Snapshot item", "M", 2,
+                BigDecimal.valueOf(100), BigDecimal.valueOf(200));
+        jdbcTemplate.update(insertOrderItem, orderId + 1, soldVariantId, "Snapshot item", "M", 1,
+                BigDecimal.valueOf(150), BigDecimal.valueOf(150));
+        jdbcTemplate.update(insertOrderItem, orderId + 2, 7002, "Uncompleted item", "M", 20,
+                BigDecimal.valueOf(45), BigDecimal.valueOf(900));
+        jdbcTemplate.update("""
+                INSERT INTO inventory_imports
+                    (import_code, supplier_name, supplier, created_by, total_cost, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """, "REPORT-" + orderId, "Report supplier", "Report supplier", adminId,
+                BigDecimal.valueOf(125), createdAt);
+        BigDecimal expectedPurchaseCost = jdbcTemplate.queryForObject(
+                "SELECT COALESCE(SUM(total_cost), 0) FROM inventory_imports WHERE DATE(created_at) = ?",
+                BigDecimal.class,
+                java.sql.Date.valueOf(reportDate));
+
+        mockMvc.perform(get("/api/admin/inventory/low-stock")
+                        .header("Authorization", "Bearer " + sellerToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/admin/reports/revenue")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("period", "CUSTOM")
+                        .param("from", reportDate.toString())
+                        .param("to", reportDate.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalRevenue").value(500))
+                .andExpect(jsonPath("$.orderCount").value(2))
+                .andExpect(jsonPath("$.revenueByChannel.online").isNumber())
+                .andExpect(jsonPath("$.revenueByChannel.online").value(200))
+                .andExpect(jsonPath("$.revenueByChannel.pos").isNumber())
+                .andExpect(jsonPath("$.revenueByChannel.pos").value(300))
+                .andExpect(jsonPath("$.purchaseCost").value(expectedPurchaseCost.doubleValue()))
+                .andExpect(jsonPath("$.profit").value(500 - expectedPurchaseCost.doubleValue()))
+                .andExpect(jsonPath("$.chart.length()").value(1))
+                .andExpect(jsonPath("$.chart[0].from").value(reportDate.toString()))
+                .andExpect(jsonPath("$.chart[0].to").value(reportDate.toString()))
+                .andExpect(jsonPath("$.topProducts").isArray())
+                .andExpect(jsonPath("$.topProducts[0].variantId").value(soldVariantId))
+                .andExpect(jsonPath("$.topProducts[0].quantitySold").value(3))
+                .andExpect(jsonPath("$.topProducts[0].revenue").value(350));
+
+        java.time.LocalDate currentMonthStart = java.time.LocalDate.now().withDayOfMonth(1);
+        java.time.LocalDate currentMonthEnd = java.time.LocalDate.now()
+                .with(java.time.temporal.TemporalAdjusters.lastDayOfMonth());
+        mockMvc.perform(get("/api/admin/reports/revenue")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("period", "MONTH"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.chart.length()").value(3))
+                .andExpect(jsonPath("$.chart[0].from").value(currentMonthStart.toString()))
+                .andExpect(jsonPath("$.chart[0].to").value(currentMonthStart.withDayOfMonth(10).toString()))
+                .andExpect(jsonPath("$.chart[1].from").value(currentMonthStart.withDayOfMonth(11).toString()))
+                .andExpect(jsonPath("$.chart[1].to").value(currentMonthStart.withDayOfMonth(20).toString()))
+                .andExpect(jsonPath("$.chart[2].from").value(currentMonthStart.withDayOfMonth(21).toString()))
+                .andExpect(jsonPath("$.chart[2].to").value(currentMonthEnd.toString()));
+
+        mockMvc.perform(get("/api/admin/reports/revenue")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("period", "CUSTOM")
+                        .param("from", "2026-12-31")
+                        .param("to", "2026-12-01"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/api/products")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .param("sort", "best_selling")
+                        .param("period", "CUSTOM")
+                        .param("from", reportDate.toString())
+                        .param("to", reportDate.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].quantitySold").value(3));
+
+        mockMvc.perform(get("/api/admin/inventory/low-stock")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
     }
 
     private record LoginPayload(String username, String password) {}

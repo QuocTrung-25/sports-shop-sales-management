@@ -2,7 +2,7 @@
   <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
       <p class="text-uppercase text-primary fw-semibold mb-1">Quản trị danh mục</p>
-      <h1 class="h3 mb-0">Sản phẩm thể thao</h1>
+      <h1 class="h3 mb-0">{{ bestSelling() ? 'Sản phẩm bán chạy' : 'Sản phẩm thể thao' }}</h1>
     </div>
     <div class="d-flex align-items-center gap-2">
       <span class="badge text-bg-primary">{{ products().length }} sản phẩm</span>
@@ -16,11 +16,17 @@
   @if (successMessage()) {
     <div class="alert alert-success" role="alert">{{ successMessage() }}</div>
   }
+  @if (bestSelling()) {
+    <div class="alert report-best-selling-note" role="status">
+      Đang sắp xếp theo số lượng bán hoàn tất trong kỳ {{ period() }}.
+    </div>
+  }
 
   @if (showForm()) {
     <app-product-form
       [editingProduct]="editingProduct()"
       [serverError]="formError()"
+      [saving]="saving()"
       (productSaved)="saveProduct($event)"
       (cancelled)="cancelForm()" />
   }
@@ -73,13 +79,14 @@
             <th>Thương hiệu</th>
             <th>Biến thể (SKU · Size · Tồn)</th>
             <th class="text-end">Giá cơ bản</th>
+            @if (bestSelling()) { <th class="text-end">Đã bán</th> }
             <th class="text-end">Thao tác</th>
           </tr>
         </thead>
         <tbody>
           <tr *ngFor="let product of visibleProducts(); trackBy: trackProduct">
             <td>{{ product.id ?? '—' }}</td>
-            <td class="fw-semibold">{{ product.name || 'Chưa có tên sản phẩm' }}</td>
+            <td class="fw-semibold"><span class="catalog-product-name" [title]="product.name || 'Chưa có tên sản phẩm'">{{ product.name || 'Chưa có tên sản phẩm' }}</span></td>
             <td>{{ product.type || '—' }} · {{ product.sport || '—' }}</td>
             <td>{{ product.brand || '—' }}</td>
             <td>
@@ -87,7 +94,8 @@
                 @if (product.variants?.length) {
                   <span
                     *ngFor="let variant of product.variants; trackBy: trackVariant"
-                    class="badge text-bg-light border text-dark">
+                    class="badge text-bg-light border text-dark catalog-variant-badge"
+                    [title]="variant.sizeLabel + ' (' + variant.sku + '): ' + variant.stock">
                     {{ variant.sizeLabel }} ({{ variant.sku }}): {{ variant.stock }}
                   </span>
                 } @else {
@@ -104,14 +112,19 @@
                 <span class="text-secondary">Chưa có giá</span>
               }
             </td>
+            @if (bestSelling()) {
+              <td class="text-end"><span class="badge report-sold-badge">{{ product.quantitySold ?? 0 }}</span></td>
+            }
             <td class="text-end text-nowrap">
-              <button type="button" class="btn btn-sm btn-outline-primary me-1" (click)="openEdit(product)">Sửa</button>
-              <button type="button" class="btn btn-sm btn-outline-danger" (click)="deactivateProduct(product)">Ngừng KD</button>
+              <button type="button" class="btn btn-sm btn-outline-primary me-1" [disabled]="saving() || changingStatusId() !== null" (click)="openEdit(product)">Sửa</button>
+              <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="saving() || changingStatusId() !== null" (click)="deactivateProduct(product)">
+                {{ changingStatusId() === product.id ? 'Đang cập nhật...' : 'Ngừng KD' }}
+              </button>
             </td>
           </tr>
           @if (visibleProducts().length === 0) {
             <tr>
-              <td colspan="7" class="text-center text-secondary py-4">Không có sản phẩm phù hợp.</td>
+              <td [attr.colspan]="bestSelling() ? 8 : 7" class="text-center text-secondary py-4">Không có sản phẩm phù hợp.</td>
             </tr>
           }
         </tbody>

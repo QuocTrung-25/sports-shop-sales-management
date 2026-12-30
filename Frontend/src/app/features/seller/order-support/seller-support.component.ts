@@ -32,7 +32,8 @@ export class SellerSupportComponent implements OnInit {
   }
 
   refresh(): void {
-    if (!this.auth.isLoggedIn() || this.loading()) return;
+    const session = this.auth.session();
+    if (!session || this.loading()) return;
 
     this.loading.set(true);
     this.api.inbox().pipe(
@@ -40,13 +41,15 @@ export class SellerSupportComponent implements OnInit {
       finalize(() => this.loading.set(false))
     ).subscribe({
       next: conversations => {
+        if (this.auth.session() !== session) return;
         this.conversations.set(conversations);
         this.loaded.set(true);
         this.error.set('');
       },
       error: (error: HttpErrorResponse) => {
+        if (this.auth.session() !== session) return;
         if (error.status === 401) {
-          this.auth.logout();
+          this.auth.clearSession();
           void this.router.navigate(['/login'], { queryParams: { returnTo: '/seller/order-support' } });
           return;
         }

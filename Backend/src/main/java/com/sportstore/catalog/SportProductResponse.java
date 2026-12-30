@@ -13,6 +13,7 @@ public record SportProductResponse(
         String imageUrl,
         String description,
         boolean active,
+        long quantitySold,
         List<ProductVariantResponse> variants) {
 
     public static SportProductResponse from(SportProduct product) {
@@ -26,6 +27,7 @@ public record SportProductResponse(
                 product.getImageUrl(),
                 product.getDescription(),
                 product.isActive(),
+                product.getQuantitySold(),
                 product.getVariants().stream().map(ProductVariantResponse::from).toList());
     }
 }

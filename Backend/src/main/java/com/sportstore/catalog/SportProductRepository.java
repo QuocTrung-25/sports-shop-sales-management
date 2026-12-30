@@ -1,14 +1,47 @@
 package com.sportstore.catalog;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.Collection;
+import java.math.BigDecimal;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface SportProductRepository extends JpaRepository<SportProduct, Long> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM SportProduct p WHERE p.id = :id")
+    Optional<SportProduct> findByIdForUpdate(@Param("id") Long id);
+
+    @Query(value = """
+            SELECT p.* FROM products p
+            WHERE p.is_active = TRUE
+            ORDER BY p.created_at DESC, p.id DESC
+            LIMIT 4
+            """, nativeQuery = true)
+    List<SportProduct> findNewArrivals();
+
+    @Query(value = """
+            SELECT p.* FROM products p
+            JOIN (
+                SELECT v.product_id, SUM(i.quantity) AS units_sold
+                FROM orders o
+                JOIN order_items i ON i.order_id = o.id
+                JOIN product_variants v ON v.id = i.variant_id
+                WHERE o.status = 'COMPLETED'
+                GROUP BY v.product_id
+            ) sales ON sales.product_id = p.id
+            WHERE p.is_active = TRUE
+            ORDER BY sales.units_sold DESC, p.id
+            LIMIT 4
+            """, nativeQuery = true)
+    List<SportProduct> findBestSellers();
 
     @Query(value = """
             select p.id from SportProduct p
@@ -51,9 +84,9 @@ public interface SportProductRepository extends JpaRepository<SportProduct, Long
                                       @Param("sport") String sport,
                                       @Param("sku") String sku,
                                       @Param("size") String size,
-                                      @Param("minPrice") java.math.BigDecimal minPrice,
-                                      @Param("maxPrice") java.math.BigDecimal maxPrice,
+                                      @Param("minPrice") BigDecimal minPrice,
+                                      @Param("maxPrice") BigDecimal maxPrice,
                                       Pageable pageable);
 
-    List<SportProduct> findAllByIdIn(java.util.Collection<Long> ids);
+    List<SportProduct> findAllByIdIn(Collection<Long> ids);
 }

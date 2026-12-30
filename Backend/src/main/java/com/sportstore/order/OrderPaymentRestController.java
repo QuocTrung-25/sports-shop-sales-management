@@ -1,15 +1,16 @@
 package com.sportstore.order;
 
+import static com.sportstore.user.UserManagementService.EXPECTED_ACCOUNT_HEADER;
+import static com.sportstore.user.UserManagementService.requireSessionAccount;
+
 import java.security.Principal;
 import com.sportstore.order.OrderPaymentService.Payment;
-import com.sportstore.user.UserAccount;
-import com.sportstore.user.UserAccountRepository;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
@@ -18,20 +19,15 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api")
 public class OrderPaymentRestController {
     private final OrderPaymentService payments;
-    private final UserAccountRepository accounts;
 
-    public OrderPaymentRestController(OrderPaymentService payments, UserAccountRepository accounts) {
+    public OrderPaymentRestController(OrderPaymentService payments) {
         this.payments = payments;
-        this.accounts = accounts;
     }
 
     @PostMapping("/seller/orders/{id}/collect-cod")
-    public Payment collectCod(@PathVariable Long id, Principal principal) {
-        if (principal == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-        Long accountId = accounts.findByUsername(principal.getName()).filter(UserAccount::isEnabled)
-                .map(UserAccount::getId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
-        return payments.collectCod(accountId, id);
+    public Payment collectCod(@PathVariable Long id, Principal principal,
+                              @RequestHeader(name = EXPECTED_ACCOUNT_HEADER, required = false) String expected) {
+        return payments.collectCod(requireSessionAccount(principal, expected), id);
     }
 
     @ExceptionHandler(ResponseStatusException.class)

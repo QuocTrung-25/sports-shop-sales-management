@@ -1,6 +1,14 @@
 package com.sportstore.order;
 
 import java.time.LocalDate;
+
+import static com.sportstore.user.UserManagementService.EXPECTED_ACCOUNT_HEADER;
+import static com.sportstore.user.UserManagementService.requireSessionAccount;
+
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 
 import org.springframework.format.annotation.DateTimeFormat;
@@ -21,9 +29,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class OrderRestController {
 
     private final OrderService orderService;
+    private final BuyerOrderService buyerOrders;
 
-    public OrderRestController(OrderService orderService) {
+    public OrderRestController(OrderService orderService, BuyerOrderService buyerOrders) {
         this.orderService = orderService;
+        this.buyerOrders = buyerOrders;
     }
 
     @GetMapping
@@ -32,15 +42,59 @@ public class OrderRestController {
                                       @RequestParam(required = false) Long customerId,
                                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-                                      @RequestParam(required = false) String q) {
+                                      @RequestParam(required = false) String q,
+                                      Authentication authentication) {
+        boolean isAdmin = authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+        if (!isAdmin) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Chỉ quản trị viên được xem toàn bộ đơn hàng.");
+        }
         return orderService.searchOrders(channel, status, customerId, from, to, q);
     }
 
     @GetMapping("/{id}")
-    public OrderResponse get(@PathVariable Long id, Authentication authentication) {
-        boolean admin = authentication.getAuthorities().stream()
-                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
-        return admin ? orderService.getOrder(id) : orderService.getStaffOrder(id, authentication.getName());
+    public OrderResponse get(@PathVariable Long id, Authentication authentication,
+                             @RequestHeader(name = EXPECTED_ACCOUNT_HEADER, required = false) String expectedAccount) {
+        if (authentication.getAuthorities().stream().anyMatch(a -> "ROLE_CUSTOMER".equals(a.getAuthority()))) {
+            return buyerOrders.get(requireSessionAccount(authentication, expectedAccount), id);
+        }
+        if (authentication.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()))) {
+            return orderService.getOrder(id);
+        }
+        return orderService.getStaffOrder(id, authentication.getName());
+    }
+
+    @GetMapping("/me")
+    public List<OrderResponse> myOrders(Authentication authentication,
+                                        @RequestHeader(name = EXPECTED_ACCOUNT_HEADER, required = false) String expectedAccount) {
+        return buyerOrders.list(requireSessionAccount(authentication, expectedAccount));
+    }
+
+    @PostMapping
+    public ResponseEntity<OrderResponse> place(@RequestBody BuyerOrderService.Request request,
+                                                Authentication authentication,
+                                                @RequestHeader(name = EXPECTED_ACCOUNT_HEADER, required = false) String expectedAccount) {
+        Long accountId = requireSessionAccount(authentication, expectedAccount);
+        return ResponseEntity.status(HttpStatus.CREATED).body(buyerOrders.place(accountId, request));
+    }
+
+    @PatchMapping("/{id}/cancel")
+    public OrderResponse cancelBuyer(@PathVariable Long id, Authentication authentication,
+                                     @RequestHeader(name = EXPECTED_ACCOUNT_HEADER, required = false) String expectedAccount) {
+        return buyerOrders.cancel(requireSessionAccount(authentication, expectedAccount), id);
+    }
+
+    @PostMapping("/{id}/payments")
+    public BuyerOrderService.PaymentResult payment(@PathVariable Long id, @RequestBody PaymentRequest request,
+                                                     Authentication authentication) {
+        return buyerOrders.payment(requireSessionAccount(authentication, null), id, request.method());
+    }
+
+    public record PaymentRequest(String method) {}
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ProblemDetail> buyerError(ResponseStatusException exception) {
+        return ResponseEntity.status(exception.getStatusCode()).body(exception.getBody());
     }
 
     @PostMapping("/pos")

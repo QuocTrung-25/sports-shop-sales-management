@@ -9,10 +9,10 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.HexFormat;
 
 import com.sportstore.catalog.ProductVariant;
 import com.sportstore.catalog.ProductVariantRepository;
@@ -72,14 +72,16 @@ public class OrderService {
                         from != null ? from.atStartOfDay() : null,
                         to != null ? to.atTime(LocalTime.MAX) : null,
                         search)
-                .stream().map(this::toResponse).toList();
+                .stream().map(OrderService::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
     public PageResponse<OrderResponse> searchSellerOrders(Long sellerId, String channelValue, String statusValue,
                                                           Long customerId, LocalDate from, LocalDate to,
                                                           String query, Pageable pageable) {
-        validateDateRange(from, to);
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Ngày bắt đầu không được sau ngày kết thúc.");
+        }
         String search = query == null || query.isBlank() ? null : query.trim();
         Page<Long> ids = orders.searchSellerOrderIds(sellerId, parseChannel(channelValue), parseStatus(statusValue),
                 customerId, from != null ? from.atStartOfDay() : null,
@@ -88,23 +90,15 @@ public class OrderService {
             return new PageResponse<>(List.of(), ids.getNumber(), ids.getSize(),
                     ids.getTotalElements(), ids.getTotalPages());
         }
-
         Map<Long, StoreOrder> byId = new HashMap<>();
         orders.findAllByIdIn(ids.getContent()).forEach(order -> byId.put(order.getId(), order));
         Page<OrderResponse> page = new PageImpl<>(ids.getContent().stream()
                 .map(byId::get)
                 .filter(java.util.Objects::nonNull)
-                .map(this::toResponse)
+                .map(OrderService::toResponse)
                 .toList(), pageable, ids.getTotalElements());
         return PageResponse.from(page);
     }
-
-    private void validateDateRange(LocalDate from, LocalDate to) {
-        if (from != null && to != null && from.isAfter(to)) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Ngày bắt đầu không được sau ngày kết thúc.");
-        }
-    }
-
 
     @Transactional(readOnly = true)
     public OrderResponse getOrder(Long id) {
@@ -144,11 +138,9 @@ public class OrderService {
             if (seller.getId().equals(legacyAttempt.getSellerId())) return toResponse(legacyAttempt);
             throw new ApiException(HttpStatus.CONFLICT, "Idempotency-Key này đã được dùng cho hóa đơn khác.");
         }
-
         String orderCode = posOrderCode(seller.getId() + ":" + normalizedKey);
         StoreOrder previousAttempt = orders.findByOrderCode(orderCode).orElse(null);
         if (previousAttempt != null) return toResponse(previousAttempt);
-
         PaymentMethod paymentMethod = parsePaymentMethod(request.paymentMethod());
         if (paymentMethod == PaymentMethod.COD) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Đơn POS chỉ hỗ trợ thanh toán tiền mặt hoặc chuyển khoản.");
@@ -206,13 +198,13 @@ public class OrderService {
         order.setRecipientName(customer != null ? customer.getFullName() : "Khách lẻ");
         order.setRecipientPhone(customer != null ? customer.getPhone() : "");
         order.setPaymentMethod(paymentMethod);
-        order.markPaid();
         order.setStatus(OrderStatus.COMPLETED);
         order.setSubtotalAmount(subtotal);
         order.setDiscountAmount(discount);
         order.setTotalAmount(subtotal.subtract(discount));
         order.setCreatedAt(now);
         order.setUpdatedAt(now);
+        order.markPaid();
         for (PreparedLine line : lines) {
             StoreOrderItem item = new StoreOrderItem();
             item.setVariantId(line.variant().getId());
@@ -234,12 +226,14 @@ public class OrderService {
         requireOnlineStatus(order, OrderStatus.PENDING);
         UserAccount seller = requireActiveUser(username);
         requireOrderScope(order, seller, true);
-        Map<Long, Integer> quantities = quantitiesFromOrder(order);
+        if (!order.wasStockDeductedAtCheckout()) {
+            Map<Long, Integer> quantities = quantitiesFromOrder(order);
 
-        List<ProductVariant> lockedVariants = lockVariants(quantities);
-        validateAvailableStock(lockedVariants, quantities);
-        for (ProductVariant variant : lockedVariants) {
-            inventory.deductStock(variant.getId(), quantities.get(variant.getId()), "ORDER:" + order.getOrderCode());
+            List<ProductVariant> lockedVariants = lockVariants(quantities);
+            validateAvailableStock(lockedVariants, quantities);
+            for (ProductVariant variant : lockedVariants) {
+                inventory.deductStock(variant.getId(), quantities.get(variant.getId()), "ORDER:" + order.getOrderCode());
+            }
         }
 
         order.setStatus(OrderStatus.CONFIRMED);
@@ -254,6 +248,8 @@ public class OrderService {
         requireOnlineStatus(order, OrderStatus.PENDING);
         UserAccount seller = requireActiveUser(username);
         requireOrderScope(order, seller, true);
+        requireUnpaidForCancel(order);
+        if (order.wasStockDeductedAtCheckout()) restoreStock(order);
         order.setStatus(OrderStatus.CANCELLED);
         order.setSellerId(seller.getId());
         order.setUpdatedAt(LocalDateTime.now());
@@ -266,11 +262,8 @@ public class OrderService {
         requireOnlineStatus(order, OrderStatus.CONFIRMED);
         UserAccount seller = requireActiveUser(username);
         requireOrderScope(order, seller, false);
-        Map<Long, Integer> quantities = quantitiesFromOrder(order);
-        List<ProductVariant> lockedVariants = lockVariants(quantities);
-        for (ProductVariant variant : lockedVariants) {
-            inventory.addStock(variant.getId(), quantities.get(variant.getId()), "CANCEL:" + order.getOrderCode());
-        }
+        requireUnpaidForCancel(order);
+        restoreStock(order);
         order.setStatus(OrderStatus.CANCELLED);
         order.setSellerId(seller.getId());
         order.setUpdatedAt(LocalDateTime.now());
@@ -283,6 +276,9 @@ public class OrderService {
         requireOnlineStatus(order, OrderStatus.CONFIRMED);
         UserAccount seller = requireActiveUser(username);
         requireOrderScope(order, seller, false);
+        if (!order.paid()) {
+            throw new ApiException(HttpStatus.CONFLICT, "Cần xác nhận đã thanh toán trước khi hoàn tất đơn.");
+        }
         order.setStatus(OrderStatus.COMPLETED);
         order.setSellerId(seller.getId());
         order.setUpdatedAt(LocalDateTime.now());
@@ -293,6 +289,20 @@ public class OrderService {
             addCustomerSpend(customer, saved.getTotalAmount());
         }
         return toResponse(saved);
+    }
+
+    private static void requireUnpaidForCancel(StoreOrder order) {
+        if (order.paid() || order.hasPendingPayment()) {
+            throw new ApiException(HttpStatus.CONFLICT, "Đơn đã thanh toán hoặc đang chờ kết quả từ cổng thanh toán.");
+        }
+    }
+
+    private void restoreStock(StoreOrder order) {
+        Map<Long, Integer> quantities = quantitiesFromOrder(order);
+        List<ProductVariant> lockedVariants = lockVariants(quantities);
+        for (ProductVariant variant : lockedVariants) {
+            inventory.addStock(variant.getId(), quantities.get(variant.getId()), "CANCEL:" + order.getOrderCode());
+        }
     }
 
     private StoreOrder requireLockedOrder(Long id) {
@@ -435,7 +445,11 @@ public class OrderService {
         }
     }
 
-    private OrderResponse toResponse(StoreOrder order) {
+    static OrderResponse toResponse(StoreOrder order) {
+        return toResponse(order, Map.of());
+    }
+
+    static OrderResponse toResponse(StoreOrder order, Map<Long, String> images) {
         List<OrderResponse.OrderItemResponse> items = order.getItems().stream()
                 .map(item -> new OrderResponse.OrderItemResponse(
                         item.getVariantId(),
@@ -443,7 +457,8 @@ public class OrderService {
                         item.getSizeLabel(),
                         item.getQuantity(),
                         item.getUnitPrice(),
-                        item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity()))))
+                        item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())),
+                        images.get(item.getVariantId())))
                 .toList();
         return new OrderResponse(
                 order.getId(),
@@ -453,9 +468,11 @@ public class OrderService {
                 order.getSellerId(),
                 order.getRecipientName(),
                 order.getRecipientPhone(),
+                order.getRecipientEmail(),
                 order.getShippingAddress(),
                 order.getNote(),
                 order.getPaymentMethod().name(),
+                order.paymentStatus(),
                 order.getStatus().name(),
                 order.getSubtotalAmount(),
                 order.getDiscountAmount(),

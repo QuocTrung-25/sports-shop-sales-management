@@ -1,0 +1,92 @@
+<section class="container py-5">
+  <a routerLink="/shop" class="btn btn-link px-0 mb-3">&larr; Quay lại cửa hàng</a>
+  @if (product(); as item) {
+    <div class="row g-5">
+      <div class="col-md-6"><img [src]="item.imageUrl || 'https://placehold.co/600x600'" class="img-fluid rounded shadow-sm" [alt]="item.name"></div>
+      <div class="col-md-6">
+        <div class="text-secondary">{{ item.brand }} | {{ item.sport }}</div>
+        <h1 class="h2">{{ item.name }}</h1>
+        @if (item.id; as productId) {
+          <app-favorite-button class="mb-3" [productId]="productId" [productName]="item.name" [showLabel]="true" />
+        }
+        <p class="text-secondary product-description">{{ item.description }}</p>
+        @if (price() !== null) {
+          <p class="h4 text-primary">{{ price() | currency:'VND':'symbol':'1.0-2' }}</p>
+        }
+        @if (showSizePicker()) {
+          <h2 class="h6 mt-4 mb-2">Chọn kích cỡ</h2>
+          <div class="mb-3">
+            <div class="d-flex flex-wrap gap-2">
+              @for (option of sizeOptions(); track option.label) {
+                <button type="button" class="btn" [attr.aria-pressed]="selected() === option.variant"
+                  [class.btn-primary]="selected() === option.variant"
+                  [class.btn-outline-secondary]="selected() !== option.variant"
+                  [disabled]="!option.variant" (click)="selectSize(option.variant ?? null)">
+                  {{ option.label }}
+                  @if (!option.variant || option.variant.stock <= 0) { <span> (Hết hàng)</span> }
+                </button>
+              }
+            </div>
+            @if (sizeGuide(); as guide) {
+              <app-size-guide class="d-block mt-2" [guide]="guide" />
+            }
+          </div>
+        }
+        @if (selected(); as variant) {
+          @if (variant.stock <= 0) {
+            <p class="alert alert-secondary">
+              {{ showSizePicker() ? 'Kích cỡ ' + variant.sizeLabel : 'Sản phẩm' }} đã hết hàng.
+            </p>
+          } @else if (price() === null || price()! < 0) {
+            <p class="alert alert-secondary">
+              {{ showSizePicker() ? 'Kích cỡ này' : 'Sản phẩm này' }} chưa có giá bán.
+            </p>
+          } @else if (auth.session() && auth.getRole() !== 'ROLE_CUSTOMER') {
+            <p>Hãy dùng tài khoản khách hàng để thêm sản phẩm vào giỏ.</p>
+          } @else {
+            <p>
+              Còn <strong>{{ variant.stock }}</strong> sản phẩm{{ showSizePicker() ? ' tại kích cỡ ' + variant.sizeLabel : '' }}.
+            </p>
+            @if (addableStock()) {
+              <label for="product-quantity" class="form-label">Số lượng</label>
+              <input id="product-quantity" type="number" min="1" step="1" [max]="addableStock()"
+                     class="form-control mb-2" [(ngModel)]="quantity">
+              @if (!validQuantity()) {
+                <p class="text-danger small mb-0">Nhập số nguyên từ 1 đến {{ addableStock() }}.</p>
+              }
+              <button type="button" class="btn btn-primary mt-2"
+                      [disabled]="cart.busy() || (!!auth.session() && !validQuantity())" (click)="addToCart()">
+                Thêm vào giỏ hàng
+              </button>
+            } @else {
+              <p>Số lượng trong giỏ đã bằng tồn kho.</p>
+            }
+          }
+        } @else {
+          <p class="alert alert-secondary">Sản phẩm chưa có biến thể để đặt hàng.</p>
+        }
+        @if (feedback()) {
+          <p class="mt-3 text-danger" role="alert">{{ feedback() }}</p>
+        }
+      </div>
+    </div>
+    @if (item.id; as productId) {
+      <app-product-reviews [productId]="productId" />
+    }
+  } @else if (loading()) {
+    <p role="status">Đang tải sản phẩm…</p>
+  } @else if (error()) {
+    <p class="alert alert-danger" role="alert">{{ error() }}</p>
+  }
+</section>
+
+<dialog #cartSuccessDialog class="success-dialog"
+        aria-labelledby="cart-success-title" aria-describedby="cart-success-message">
+  <div class="success-icon" aria-hidden="true"><i class="bi bi-check-lg"></i></div>
+  <h2 id="cart-success-title" class="h3 fw-bold mb-3">Thông báo</h2>
+  <p id="cart-success-message" class="mb-4">Đã thêm vào giỏ hàng thành công!</p>
+  <form method="dialog" class="d-flex flex-wrap justify-content-center gap-2">
+    <button type="submit" class="btn btn-primary px-4" autofocus>OK</button>
+    <a routerLink="/shop/cart" class="btn btn-outline-primary" (click)="cartSuccessDialog.close()">Xem giỏ hàng</a>
+  </form>
+</dialog>

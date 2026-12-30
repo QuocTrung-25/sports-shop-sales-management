@@ -1,46 +1,147 @@
-<section class="container py-4">
-  <div class="d-flex justify-content-between align-items-center mb-4">
+<section class="container py-4 admin-report">
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
     <div>
       <p class="text-uppercase text-primary fw-semibold mb-1">Quản trị hệ thống</p>
       <h1 class="h3 mb-0">Báo cáo doanh thu</h1>
     </div>
+    @if (revenue(); as report) {
+      <span class="badge report-range-badge">{{ report.from }} — {{ report.to }}</span>
+    }
   </div>
 
   @if (error()) {
     <div class="alert alert-danger" role="alert">{{ error() }}</div>
   }
 
-  <div class="card card-body shadow-sm">
-    <h2 class="h5 mb-3">Doanh thu theo khoảng ngày</h2>
-    <form [formGroup]="reportFilter" (ngSubmit)="loadRevenue()" class="row g-3 align-items-end mb-4">
-      <div class="col-sm-5 col-lg-4">
-        <label class="form-label" for="report-from">Từ ngày</label>
-        <input id="report-from" type="date" class="form-control" formControlName="from">
-      </div>
-      <div class="col-sm-5 col-lg-4">
-        <label class="form-label" for="report-to">Đến ngày</label>
-        <input id="report-to" type="date" class="form-control" formControlName="to">
-      </div>
-      <div class="col-sm-2">
-        <button type="submit" class="btn btn-dark w-100">Xem</button>
-      </div>
-    </form>
+  <div class="card card-body shadow-sm mb-4">
+    <h2 class="h6 mb-3">Chọn kỳ báo cáo</h2>
+    <div class="report-period-tabs d-flex flex-wrap gap-2 mb-3" role="tablist" aria-label="Kỳ báo cáo">
+      <button type="button" class="btn" [class.active]="todaySelected()" [attr.aria-pressed]="todaySelected()" (click)="selectToday()">Hôm nay</button>
+      <button type="button" class="btn" [class.active]="period() === 'WEEK'" [attr.aria-pressed]="period() === 'WEEK'" (click)="selectPeriod('WEEK')">Tuần</button>
+      <button type="button" class="btn" [class.active]="period() === 'MONTH'" [attr.aria-pressed]="period() === 'MONTH'" (click)="selectPeriod('MONTH')">Tháng</button>
+      <button type="button" class="btn" [class.active]="period() === 'YEAR'" [attr.aria-pressed]="period() === 'YEAR'" (click)="selectPeriod('YEAR')">Năm</button>
+      <button type="button" class="btn" [class.active]="period() === 'CUSTOM' && !todaySelected()" [attr.aria-pressed]="period() === 'CUSTOM' && !todaySelected()" (click)="selectPeriod('CUSTOM')">Tùy chọn ngày</button>
+    </div>
 
-    @if (revenue(); as report) {
-      <div class="row g-3">
-        <div class="col-md-6">
-          <div class="border rounded p-3 bg-light h-100">
-            <div class="text-secondary">Tổng doanh thu</div>
-            <div class="fs-3 fw-bold text-primary">{{ report.totalRevenue | currency:'VND':'symbol':'1.0-0' }}</div>
-          </div>
+    @if (showCustomDateInputs()) {
+      <form [formGroup]="reportFilter" (ngSubmit)="loadRevenue()" class="row g-3 align-items-end">
+        <div class="col-sm-5 col-lg-4">
+          <label class="form-label" for="report-from">Từ ngày</label>
+          <input id="report-from" type="date" class="form-control" formControlName="from">
         </div>
-        <div class="col-md-6">
-          <div class="border rounded p-3 bg-light h-100">
-            <div class="text-secondary">Số đơn ghi nhận</div>
-            <div class="fs-3 fw-bold">{{ report.orderCount }}</div>
-          </div>
+        <div class="col-sm-5 col-lg-4">
+          <label class="form-label" for="report-to">Đến ngày</label>
+          <input id="report-to" type="date" class="form-control" formControlName="to">
         </div>
-      </div>
+        <div class="col-sm-2">
+          <button type="submit" class="btn btn-dark w-100" [disabled]="loading()">
+            {{ loading() ? 'Đang tải...' : 'Xem báo cáo' }}
+          </button>
+        </div>
+      </form>
     }
   </div>
+
+  @if (loading()) {
+    <p class="text-secondary" role="status">Đang tải báo cáo...</p>
+  }
+
+  @if (revenue(); as report) {
+    <div class="row g-3 mb-4">
+      <div class="col-sm-6 col-xl-4">
+        <article class="card card-body shadow-sm h-100">
+          <span class="text-secondary">Doanh thu hoàn tất</span>
+          <strong class="fs-4">{{ report.totalRevenue | currency:'VND':'symbol':'1.0-0' }}</strong>
+          <small class="text-secondary">Online {{ report.revenueByChannel.online | currency:'VND':'symbol':'1.0-0' }} · POS {{ report.revenueByChannel.pos | currency:'VND':'symbol':'1.0-0' }}</small>
+        </article>
+      </div>
+      <div class="col-sm-6 col-xl-4">
+        <article class="card card-body shadow-sm h-100">
+          <span class="text-secondary">Chi phí mua vào</span>
+          <strong class="fs-4">{{ report.purchaseCost | currency:'VND':'symbol':'1.0-0' }}</strong>
+          <small class="text-secondary">Theo tổng giá trị phiếu nhập trong kỳ</small>
+        </article>
+      </div>
+      <div class="col-sm-6 col-xl-4">
+        <article class="card card-body shadow-sm h-100">
+          <span class="text-secondary">Tiền hàng tồn kho</span>
+          <strong class="fs-4 text-danger">{{ report.profit | currency:'VND':'symbol':'1.0-0' }}</strong>
+          <small class="text-secondary">Doanh thu trừ chi phí mua vào</small>
+        </article>
+      </div>
+      <div class="col-sm-6 col-xl-4">
+        <article class="card card-body shadow-sm h-100">
+          <span class="text-secondary">Đơn hoàn tất</span>
+          <strong class="fs-4">{{ report.orderCount }}</strong>
+        </article>
+      </div>
+      <div class="col-sm-6 col-xl-4">
+        <article class="card card-body shadow-sm h-100">
+          <span class="text-secondary">Giá trị đơn trung bình</span>
+          <strong class="fs-4">{{ report.avgOrderValue | currency:'VND':'symbol':'1.0-0' }}</strong>
+        </article>
+      </div>
+    </div>
+
+    <div class="report-analysis-grid mb-4">
+    <section class="card card-body shadow-sm report-chart-card" aria-labelledby="report-chart-title">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+          <h2 id="report-chart-title" class="h5 mb-1">Doanh thu, mua vào và tiền hàng tồn kho</h2>
+          <p class="text-secondary small mb-0">Mua vào: tổng phiếu nhập · Tiền hàng tồn kho: doanh thu hoàn tất trừ mua vào</p>
+        </div>
+        <div class="d-flex flex-wrap gap-3 small" aria-label="Chú thích biểu đồ">
+          <span><i class="report-legend-swatch report-legend-revenue"></i>Doanh thu</span>
+          <span><i class="report-legend-swatch report-legend-purchase"></i>Mua vào</span>
+          <span><i class="report-legend-swatch report-legend-profit"></i>Tiền hàng tồn kho</span>
+        </div>
+      </div>
+      <div class="report-chart-scroll">
+        <svg class="report-chart" viewBox="0 0 900 290" role="img" aria-label="Biểu đồ cột doanh thu, mua vào và tiền hàng tồn kho">
+          <line x1="0" y1="238" x2="900" y2="238" stroke="#cbd5e1" stroke-width="1" />
+          @for (bar of chartBars(); track bar.label + $index) {
+            <rect [attr.x]="bar.revenueX" [attr.y]="bar.revenueY" [attr.width]="bar.barWidth"
+              [attr.height]="bar.revenueHeight" rx="3" [attr.fill]="bar.revenueFill">
+              <title>{{ 'Doanh thu · ' + bar.label + ': ' + vnd(bar.revenue) }}</title>
+            </rect>
+            <rect [attr.x]="bar.purchaseX" [attr.y]="bar.purchaseY" [attr.width]="bar.barWidth"
+              [attr.height]="bar.purchaseHeight" rx="3" [attr.fill]="bar.purchaseFill">
+              <title>{{ 'Mua vào · ' + bar.label + ': ' + vnd(bar.purchaseCost) }}</title>
+            </rect>
+            <rect [attr.x]="bar.profitX" [attr.y]="bar.profitY" [attr.width]="bar.barWidth"
+              [attr.height]="bar.profitHeight" rx="3" [attr.fill]="bar.profitFill">
+              <title>{{ 'Tiền hàng tồn kho · ' + bar.label + ': ' + vnd(bar.profit) }}</title>
+            </rect>
+            @if (bar.showLabel) {
+              <text [attr.x]="bar.labelX" y="264" text-anchor="middle" class="report-chart-label">{{ bar.label }}</text>
+            }
+          }
+        </svg>
+      </div>
+    </section>
+
+    <section class="card shadow-sm report-top-products-card" aria-labelledby="top-products-title">
+      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h2 id="top-products-title" class="h5 mb-0">Top 5 sản phẩm bán chạy</h2>
+        <button type="button" class="btn btn-sm report-lime-button" [disabled]="loading() || report.period !== period()" (click)="viewAllProducts()">Xem thêm →</button>
+      </div>
+      <div class="report-top-products-table">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead><tr><th>Sản phẩm</th><th class="text-end">Đã bán</th><th class="text-end">Doanh thu</th></tr></thead>
+          <tbody>
+            @for (product of report.topProducts; track product.variantId + product.productName) {
+              <tr>
+                <td class="fw-semibold report-top-product-name" [title]="product.productName">{{ product.productName }}</td>
+                <td class="text-end"><span class="badge report-sold-badge">{{ product.quantitySold }}</span></td>
+                <td class="text-end">{{ product.revenue | currency:'VND':'symbol':'1.0-0' }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="3" class="text-center text-secondary py-4">Chưa có đơn hoàn tất trong kỳ này.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+    </div>
+  }
 </section>

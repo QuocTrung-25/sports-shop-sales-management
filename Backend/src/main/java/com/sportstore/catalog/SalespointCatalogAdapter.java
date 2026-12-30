@@ -6,6 +6,8 @@ import java.util.Optional;
 import javax.money.Monetary;
 
 import org.salespointframework.catalog.Product.ProductIdentifier;
+import org.salespointframework.inventory.UniqueInventory;
+import org.salespointframework.inventory.UniqueInventoryItem;
 import org.springframework.stereotype.Component;
 
 /** Keeps Salespoint's per-SKU catalog as a projection of the shared sport product model. */
@@ -15,9 +17,13 @@ public class SalespointCatalogAdapter {
     private static final String CURRENCY = "VND";
 
     private final SportCatalog catalog;
+    private final UniqueInventory<UniqueInventoryItem> inventory;
 
-    public SalespointCatalogAdapter(SportCatalog catalog) {
+    public SalespointCatalogAdapter(
+            SportCatalog catalog,
+            UniqueInventory<UniqueInventoryItem> inventory) {
         this.catalog = catalog;
+        this.inventory = inventory;
     }
 
     public void synchronize(ProductVariant variant) {
@@ -42,7 +48,10 @@ public class SalespointCatalogAdapter {
     }
 
     public void remove(ProductVariant variant) {
-        findMappedItem(variant).ifPresent(catalog::delete);
+        findMappedItem(variant).ifPresent(item -> {
+            inventory.findByProductIdentifier(item.getId()).ifPresent(inventory::delete);
+            catalog.delete(item);
+        });
         variant.setSalespointProductId(null);
     }
 

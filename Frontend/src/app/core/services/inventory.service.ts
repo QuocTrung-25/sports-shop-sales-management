@@ -5,6 +5,15 @@ import { environment } from '../../../environments/environment';
 import { CreateImportRequest, InventoryImport } from '../models/inventory-import.model';
 import { ProductVariant } from '../models/sport-product.model';
 
+export interface LowStockItem {
+  variantId: number;
+  sku: string;
+  productName: string;
+  sizeLabel: string;
+  quantity: number;
+  minStockThreshold: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class InventoryService {
   constructor(private readonly http: HttpClient) {}
@@ -31,6 +40,14 @@ export class InventoryService {
     return this.http.get<InventoryImport[]>(`${environment.apiUrl}/inventory-imports`);
   }
 
+  getImportSuppliers(): Observable<string[]> {
+    return this.http.get<string[]>(`${environment.apiUrl}/admin/imports/suppliers`);
+  }
+
+  getLowStock(): Observable<LowStockItem[]> {
+    return this.http.get<LowStockItem[]>(`${environment.apiUrl}/admin/inventory/low-stock`);
+  }
+
   getImport(id: number): Observable<InventoryImport> {
     return this.http.get<InventoryImport>(`${environment.apiUrl}/inventory-imports/${id}`);
   }
@@ -39,6 +56,6 @@ export class InventoryService {
     const headers = idempotencyKey
       ? new HttpHeaders({ 'Idempotency-Key': idempotencyKey })
       : undefined;
-    return this.http.post<InventoryImport>(`${environment.apiUrl}/inventory-imports`, request, { headers });
+    return this.http.post<InventoryImport>(`${environment.apiUrl}/admin/imports`, request, { headers });
   }
 }

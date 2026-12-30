@@ -12,9 +12,11 @@ public record OrderResponse(
         Long sellerId,
         String recipientName,
         String recipientPhone,
+        String recipientEmail,
         String shippingAddress,
         String note,
         String paymentMethod,
+        String paymentStatus,
         String status,
         BigDecimal subtotalAmount,
         BigDecimal discountAmount,
@@ -29,6 +31,7 @@ public record OrderResponse(
             String sizeLabel,
             int quantity,
             BigDecimal unitPrice,
-            BigDecimal lineTotal) {
+            BigDecimal lineTotal,
+            String imageUrl) {
     }
 }

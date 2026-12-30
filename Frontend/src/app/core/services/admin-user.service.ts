@@ -4,10 +4,32 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { CreateUserRequest, UserSummary } from '../models/user.model';
 
+export type ReportPeriod = 'WEEK' | 'MONTH' | 'YEAR' | 'CUSTOM';
+
 export interface RevenueReport {
+  period: ReportPeriod;
+  from: string;
+  to: string;
   totalRevenue: number;
   orderCount: number;
-  breakdown: { date: string; revenue: number; orders: number }[];
+  avgOrderValue: number;
+  revenueByChannel: { online: number; pos: number };
+  purchaseCost: number;
+  profit: number;
+  chart: { label: string; from: string; to: string; purchaseCost: number; profit: number }[];
+  breakdown: {
+    date: string;
+    revenue: number;
+    onlineRevenue: number;
+    posRevenue: number;
+    orders: number;
+  }[];
+  topProducts: {
+    variantId: number;
+    productName: string;
+    quantitySold: number;
+    revenue: number;
+  }[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -26,8 +48,8 @@ export class AdminUserService {
     return this.http.patch<UserSummary>(`${environment.apiUrl}/admin/users/${id}/status`, { enabled });
   }
 
-  getRevenueReport(from?: string, to?: string): Observable<RevenueReport> {
-    const params: Record<string, string> = {};
+  getRevenueReport(period: ReportPeriod = 'MONTH', from?: string, to?: string): Observable<RevenueReport> {
+    const params: Record<string, string> = { period };
     if (from) params['from'] = from;
     if (to) params['to'] = to;
     return this.http.get<RevenueReport>(`${environment.apiUrl}/admin/reports/revenue`, { params });

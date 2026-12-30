@@ -41,6 +41,8 @@ public class SportProduct {
     private BigDecimal basePrice;
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
+    @Transient
+    private long quantitySold;
 
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     private List<ProductVariant> variants = new ArrayList<>();
@@ -66,6 +68,8 @@ public class SportProduct {
     public void setBasePrice(BigDecimal basePrice) { this.basePrice = basePrice; }
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
+    public long getQuantitySold() { return quantitySold; }
+    public void setQuantitySold(long quantitySold) { this.quantitySold = quantitySold; }
     public List<ProductVariant> getVariants() { return variants; }
     public void setVariants(List<ProductVariant> variants) { this.variants = variants; }
 }

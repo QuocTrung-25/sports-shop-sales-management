@@ -10,8 +10,10 @@ import com.sportstore.customer.Customer;
 import com.sportstore.customer.CustomerRepository;
 import com.sportstore.order.OrderRepository;
 import com.sportstore.order.StoreOrder;
+import com.sportstore.user.AccountRole;
 import com.sportstore.user.UserAccount;
 import com.sportstore.user.UserAccountRepository;
+import com.sportstore.user.UserManagementService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,20 +24,22 @@ public class OrderSupportService {
     private final OrderSupportRepository messages;
     private final OrderRepository orders;
     private final CustomerRepository customers;
+    private final UserManagementService users;
     private final UserAccountRepository accounts;
 
     public OrderSupportService(OrderSupportRepository messages, OrderRepository orders, CustomerRepository customers,
-                               UserAccountRepository accounts) {
+                               UserManagementService users, UserAccountRepository accounts) {
         this.messages = messages;
         this.orders = orders;
         this.customers = customers;
+        this.users = users;
         this.accounts = accounts;
     }
 
     @Transactional(readOnly = true)
     public List<Conversation> inbox(Long accountId) {
         UserAccount staff = requireStaff(accountId);
-        var conversations = "ROLE_ADMIN".equals(staff.getRole())
+        var conversations = AccountRole.ROLE_ADMIN.name().equals(staff.getRole())
                 ? messages.findConversations(OrderChannel.ONLINE)
                 : messages.findConversationsForSeller(OrderChannel.ONLINE, staff.getId(), OrderStatus.PENDING);
         return conversations.stream()
@@ -45,7 +49,7 @@ public class OrderSupportService {
 
     @Transactional(readOnly = true)
     public History history(Long accountId, Long orderId, boolean staff) {
-        UserAccount user = staff ? requireStaff(accountId) : requireBuyer(accountId);
+        UserAccount user = staff ? requireStaff(accountId) : users.requireBuyer(accountId);
         StoreOrder order = requireOrder(user, orderId, staff, false);
         List<Message> history = messages.findByOrderIdOrderByIdAsc(orderId).stream()
                 .map(OrderSupportService::response).toList();
@@ -54,7 +58,7 @@ public class OrderSupportService {
 
     @Transactional
     public Message send(Long accountId, Long orderId, boolean staff, String content) {
-        UserAccount sender = staff ? requireStaff(accountId) : requireBuyer(accountId);
+        UserAccount sender = staff ? requireStaff(accountId) : users.requireBuyer(accountId);
         StoreOrder order = requireOrder(sender, orderId, staff, true);
         if (cancelled(order)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Đơn đã hủy. Bạn chỉ có thể xem lại tin nhắn.");
@@ -71,22 +75,19 @@ public class OrderSupportService {
             StoreOrder order = (lock ? orders.findByIdForUpdate(orderId) : orders.findById(orderId))
                     .orElseThrow(OrderSupportService::missing);
             if (order.getChannel() != OrderChannel.ONLINE || !messages.existsByOrderId(orderId)) throw missing();
-            if ("ROLE_SELLER".equals(user.getRole())
+            if (AccountRole.ROLE_SELLER.name().equals(user.getRole())
                     && !user.getId().equals(order.getSellerId())
                     && !(order.getSellerId() == null && order.getStatus() == OrderStatus.PENDING)) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Đơn hàng nằm ngoài phạm vi xử lý của bạn.");
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "Đơn hàng nằm ngoài phạm vi xử lý của bạn.");
             }
             return order;
         }
 
         Long customerId = customers.findByUserId(user.getId()).map(Customer::getId)
                 .orElseThrow(OrderSupportService::missing);
-        StoreOrder order = (lock ? orders.findByIdForUpdate(orderId) : orders.findById(orderId))
+        return (lock ? orders.lockOnlineOrder(orderId, customerId) : orders.findByIdAndCustomerIdAndChannel(orderId, customerId, OrderChannel.ONLINE))
                 .orElseThrow(OrderSupportService::missing);
-        if (order.getChannel() != OrderChannel.ONLINE || !customerId.equals(order.getCustomerId())) {
-            throw missing();
-        }
-        return order;
     }
 
     private static boolean cancelled(StoreOrder order) {
@@ -95,14 +96,8 @@ public class OrderSupportService {
 
     private UserAccount requireStaff(Long accountId) {
         return accounts.findById(accountId).filter(UserAccount::isEnabled)
-                .filter(account -> "ROLE_SELLER".equals(account.getRole())
-                        || "ROLE_ADMIN".equals(account.getRole()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
-    }
-
-    private UserAccount requireBuyer(Long accountId) {
-        return accounts.findById(accountId).filter(UserAccount::isEnabled)
-                .filter(account -> "ROLE_CUSTOMER".equals(account.getRole()))
+                .filter(account -> AccountRole.ROLE_SELLER.name().equals(account.getRole())
+                        || AccountRole.ROLE_ADMIN.name().equals(account.getRole()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
     }
 

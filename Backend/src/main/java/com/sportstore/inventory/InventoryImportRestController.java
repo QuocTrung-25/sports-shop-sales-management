@@ -7,6 +7,7 @@ import com.sportstore.user.UserAccountRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,16 +29,19 @@ public class InventoryImportRestController {
     }
 
     @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public List<InventoryImport> listImports() {
         return importService.listImports();
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<InventoryImport> getImport(@PathVariable Long id) {
         return ResponseEntity.ok(importService.getImport(id));
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<InventoryImport> createImport(
             @RequestBody InventoryImportService.ImportRequest request,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,

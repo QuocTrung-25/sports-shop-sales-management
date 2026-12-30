@@ -1,10 +1,10 @@
 package com.sportstore.order;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.math.BigDecimal;
+import java.util.Collection;
 
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
@@ -18,10 +18,13 @@ import org.springframework.data.repository.query.Param;
 public interface OrderRepository extends JpaRepository<StoreOrder, Long> {
 
     @EntityGraph(attributePaths = "items")
-    Optional<StoreOrder> findByOrderCode(String orderCode);
+    List<StoreOrder> findByCustomerIdAndChannelOrderByCreatedAtDescIdDesc(Long customerId, OrderChannel channel);
 
     @EntityGraph(attributePaths = "items")
-    List<StoreOrder> findAllByIdIn(Collection<Long> ids);
+    Optional<StoreOrder> findByIdAndCustomerIdAndChannel(Long id, Long customerId, OrderChannel channel);
+
+    @EntityGraph(attributePaths = "items")
+    Optional<StoreOrder> findByOrderCode(String orderCode);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from StoreOrder o where o.id = :id")
@@ -47,6 +50,22 @@ public interface OrderRepository extends JpaRepository<StoreOrder, Long> {
                             @Param("fromTime") LocalDateTime fromTime,
                             @Param("toTime") LocalDateTime toTime,
                             @Param("search") String search);
+
+    Optional<StoreOrder> findBySepayInvoice(String sepayInvoice);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from StoreOrder o where o.sepayInvoice = :invoice")
+    Optional<StoreOrder> lockBySepayInvoice(@Param("invoice") String invoice);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select o from StoreOrder o
+            where o.id = :id and o.customerId = :customerId and o.channel = com.sportstore.order.OrderChannel.ONLINE
+            """)
+    Optional<StoreOrder> lockOnlineOrder(@Param("id") Long id, @Param("customerId") Long customerId);
+
+    @EntityGraph(attributePaths = "items")
+    List<StoreOrder> findAllByIdIn(Collection<Long> ids);
 
     @Query(value = """
             select o.id from StoreOrder o

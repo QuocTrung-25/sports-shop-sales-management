@@ -86,8 +86,10 @@
             <dl class="row small mb-3">
               <dt class="col-5">Người nhận</dt><dd class="col-7">{{ order.recipientName }}</dd>
               <dt class="col-5">Điện thoại</dt><dd class="col-7">{{ order.recipientPhone || '—' }}</dd>
+              <dt class="col-5">Email</dt><dd class="col-7">{{ order.recipientEmail || '—' }}</dd>
               <dt class="col-5">Địa chỉ</dt><dd class="col-7">{{ order.shippingAddress || '—' }}</dd>
               <dt class="col-5">Thanh toán</dt><dd class="col-7">{{ order.paymentMethod }}</dd>
+              <dt class="col-5">Trạng thái thanh toán</dt><dd class="col-7">{{ order.paymentStatus === 'PAID' ? 'Đã thanh toán' : 'Chưa thanh toán' }}</dd>
               <dt class="col-5">Thời gian</dt><dd class="col-7">{{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</dd>
             </dl>
             <div class="border-top pt-2">
@@ -101,13 +103,21 @@
             </div>
             @if (order.status === 'PENDING') {
               <div class="d-grid gap-2 mt-3">
-                <button class="btn btn-primary" type="button" [disabled]="actioningId() === order.id" (click)="confirm(order)">Xác nhận và trừ kho</button>
-                <button class="btn btn-outline-danger" type="button" [disabled]="actioningId() === order.id" (click)="reject(order)">Từ chối đơn</button>
+                <button class="btn btn-primary" type="button" [disabled]="actioningId() === order.id" (click)="confirm(order)">Xác nhận đơn</button>
+                @if (order.paymentStatus === 'UNPAID') {
+                  <button class="btn btn-outline-danger" type="button" [disabled]="actioningId() === order.id" (click)="reject(order)">Từ chối đơn</button>
+                }
               </div>
             } @else if (order.status === 'CONFIRMED') {
               <div class="d-grid gap-2 mt-3">
-                <button class="btn btn-primary" type="button" [disabled]="actioningId() === order.id" (click)="complete(order)">Xác nhận đã giao</button>
-                <button class="btn btn-outline-danger" type="button" [disabled]="actioningId() === order.id" (click)="cancel(order)">Hủy và hoàn kho</button>
+                @if (order.paymentStatus === 'PAID') {
+                  <button class="btn btn-primary" type="button" [disabled]="actioningId() === order.id" (click)="complete(order)">Xác nhận đã giao</button>
+                } @else {
+                  @if (order.paymentMethod === 'COD') {
+                    <button class="btn btn-primary" type="button" [disabled]="actioningId() === order.id" (click)="collectCod(order)">Xác nhận đã thu tiền COD</button>
+                  }
+                  <button class="btn btn-outline-danger" type="button" [disabled]="actioningId() === order.id" (click)="cancel(order)">Hủy và hoàn kho</button>
+                }
               </div>
             }
           </div>
