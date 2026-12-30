@@ -476,7 +476,11 @@ class AdminIntegrationTest {
 
     @Test
     void inventoryUpdateRepairsMissingSalespointInventoryProjection() {
-        ProductVariant variant = findFixtureVariant("40");
+        ProductVariant variant = variantRepository.findBySkuIgnoreCase("SP05-STD").orElseGet(() -> {
+            ProductVariant fixture = findFixtureVariant("40");
+            fixture.setSku("SP05-STD");
+            return variantRepository.saveAndFlush(fixture);
+        });
         int canonicalStock = inventoryService.getStock(variant.getId());
         salespointInventory.findByProductIdentifier(ProductIdentifier.of(variant.getSalespointProductId()))
                 .ifPresent(salespointInventory::delete);
