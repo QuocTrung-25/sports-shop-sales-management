@@ -26,7 +26,6 @@ export class OrderHistoryComponent implements OnInit {
   readonly pageSize = signal(10);
   readonly totalElements = signal(0);
   readonly totalPages = signal(0);
-  tableScrollPercent = 0;
 
   channel: 'ONLINE' | 'POS' = 'ONLINE';
   query = '';
@@ -181,18 +180,6 @@ export class OrderHistoryComponent implements OnInit {
 
   paymentStatusLabel(status: Order['paymentStatus']): string {
     return status === 'PAID' ? 'Đã thanh toán' : 'Chưa thanh toán';
-  }
-
-  onOrdersTableScroll(viewport: HTMLElement): void {
-    const maxScroll = viewport.scrollWidth - viewport.clientWidth;
-    this.tableScrollPercent = maxScroll > 0 ? Math.round(viewport.scrollLeft / maxScroll * 100) : 0;
-  }
-
-  setOrdersTableScroll(event: Event, viewport: HTMLElement): void {
-    const percent = Number((event.target as HTMLInputElement).value);
-    const maxScroll = viewport.scrollWidth - viewport.clientWidth;
-    viewport.scrollLeft = maxScroll * percent / 100;
-    this.tableScrollPercent = percent;
   }
 
   private withPayment(order: Order, payment: SellerPaymentResult): Order {
