@@ -68,7 +68,8 @@ class SepayOrderCheckoutService {
         orderService.requireStock(draft);
         List<Line> lines = draft.getItems().stream().map(item -> new Line(item.getVariantId(), item.getQuantity(),
                 item.getUnitPrice(), item.getBasePriceSnapshot(), item.getProductName(), item.getSizeLabel())).toList();
-        Snapshot snapshot = new Snapshot(prepared, draft.getOrderCode(), method, lines);
+        Snapshot snapshot = new Snapshot(prepared, draft.getOrderCode(), method, lines,
+                new SellerAssignment(draft.getSellerId()));
         session = new SepayCheckoutSession(invoice, prepared.buyerId(), draft.getTotalAmount(), serialize(snapshot));
         Checkout checkout = checkout(session, snapshot);
         sessions.save(session);
@@ -118,6 +119,9 @@ class SepayOrderCheckoutService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Mã phiên SePay đã gắn với một đơn khác.");
         }
         StoreOrder order = orderService.emptyOrder(prepared);
+        SellerAssignment assignment = snapshot.sellerAssignment();
+        // A missing assignment denotes a legacy session; a recorded null seller belongs to the store.
+        order.setSellerId(assignment == null ? orderService.resolveLegacyCheckoutSeller(prepared) : assignment.sellerId());
         for (Line line : snapshot.lines()) {
             BuyerOrderService.addItem(order, line.variantId(), line.quantity(), line.unitPrice(),
                     line.basePriceSnapshot(), line.productName(), line.sizeLabel());
@@ -161,7 +165,9 @@ class SepayOrderCheckoutService {
     }
 
     record Result(String checkoutId, String paymentStatus, Long orderId, Checkout checkout) {}
-    record Snapshot(PreparedCheckout prepared, String orderCode, QrPaymentMethod method, List<Line> lines) {}
+    record Snapshot(PreparedCheckout prepared, String orderCode, QrPaymentMethod method, List<Line> lines,
+                    SellerAssignment sellerAssignment) {}
+    record SellerAssignment(Long sellerId) {}
     record Line(Long variantId, int quantity, BigDecimal unitPrice, BigDecimal basePriceSnapshot,
                 String productName, String sizeLabel) {}
 }
