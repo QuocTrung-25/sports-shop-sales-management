@@ -49,6 +49,41 @@ public interface OrderRepository extends JpaRepository<StoreOrder, Long> {
                             @Param("toTime") LocalDateTime toTime,
                             @Param("search") String search);
 
+    @EntityGraph(attributePaths = "items")
+    @Query("""
+            select distinct o from StoreOrder o
+            where o.channel = com.sportstore.order.OrderChannel.ONLINE
+              and o.sellerId is null
+              and exists (select item from StoreOrderItem item where item.order = o)
+              and not exists (
+                  select item from StoreOrderItem item, ProductVariant variant
+                  where item.order = o
+                    and variant.id = item.variantId
+                    and variant.product.sellerId is not null
+              )
+              and (:status is null or o.status = :status)
+              and (:fromTime is null or o.createdAt >= :fromTime)
+              and (:toTime is null or o.createdAt <= :toTime)
+              and (:search is null
+                   or lower(o.orderCode) like lower(concat('%', :search, '%'))
+                   or lower(o.recipientName) like lower(concat('%', :search, '%'))
+                   or lower(o.recipientPhone) like lower(concat('%', :search, '%')))
+            order by o.createdAt desc
+            """)
+    List<StoreOrder> searchUnassignedOnlineOrders(@Param("status") OrderStatus status,
+                                                   @Param("fromTime") LocalDateTime fromTime,
+                                                   @Param("toTime") LocalDateTime toTime,
+                                                   @Param("search") String search);
+
+    @Query("""
+            select case when count(item) > 0 then true else false end
+            from StoreOrderItem item, ProductVariant variant
+            where item.order.id = :orderId
+              and variant.id = item.variantId
+              and variant.product.sellerId is not null
+            """)
+    boolean hasSellerOwnedProduct(@Param("orderId") Long orderId);
+
     Optional<StoreOrder> findBySepayInvoice(String sepayInvoice);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

@@ -2,6 +2,7 @@ package com.sportstore.config;
 
 import java.util.Set;
 
+import jakarta.servlet.DispatcherType;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -107,11 +108,17 @@ public class SecurityConfig {
                 .requestCache(cache -> cache.disable())
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .authorizeHttpRequests(rules -> rules
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/csrf").permitAll()
                         .requestMatchers("/api/auth/session", "/api/auth/profile", "/api/auth/password").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/api/products", "/api/products/**", "/api/sports", "/api/brands",
-                                "/images/**").permitAll()
+                        .requestMatchers(request -> {
+                            String path = request.getRequestURI().substring(request.getContextPath().length());
+                            return HttpMethod.GET.matches(request.getMethod())
+                                    && (path.equals("/api/products") || path.startsWith("/api/products/"));
+                        }).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/sports", "/api/brands", "/images/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/payments/sepay/ipn").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/payments/sepay/return").permitAll()
                         .requestMatchers("/api/cart/**", "/api/favorites/**", "/api/orders/*/messages",
@@ -121,7 +128,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PATCH, "/api/orders/*/cancel").access(buyer)
                         .requestMatchers(HttpMethod.GET, "/api/orders/me").access(buyer)
                         .requestMatchers(HttpMethod.GET, "/api/orders/*").authenticated()
-                        .requestMatchers("/api/admin/**", "/api/inventory-imports/**", "/api/products/**").access(admin)
+                        .requestMatchers("/api/admin/**", "/api/inventory-imports/**").access(admin)
+                        .requestMatchers(HttpMethod.POST, "/api/products").access(admin)
+                        .requestMatchers(HttpMethod.PUT, "/api/products/**").access(admin)
+                        .requestMatchers(HttpMethod.DELETE, "/api/products/**").access(admin)
                         .requestMatchers("/api/uploads/images/**", "/api/seller/**").access(staff)
                         .requestMatchers(HttpMethod.PUT, "/api/inventory/**").access(staff)
                         .requestMatchers("/api/orders/**", "/api/customers/**", "/api/seller/**").access(staff)

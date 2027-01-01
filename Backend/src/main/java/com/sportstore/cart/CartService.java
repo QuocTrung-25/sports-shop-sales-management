@@ -165,7 +165,7 @@ public class CartService {
     private void checkAvailability(ProductVariant variant, long quantity) {
         BigDecimal price = variant.onlinePrice();
         if (!variant.getProduct().isActive() || !products.hasOwner(variant.getProduct().getId())
-                || price == null || price.signum() < 0) {
+                || !availableOnline(variant.getProduct()) || price == null || price.signum() < 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Biến thể hiện không thể đặt hàng.");
         }
         if (quantity > inventory.getStock(variant.getId())) {
@@ -180,7 +180,8 @@ public class CartService {
             ProductVariant variant = item.getVariant();
             SportProduct product = variant.getProduct();
             BigDecimal price = variant.onlinePrice();
-            int stock = product.isActive() && price != null && price.signum() >= 0 ? inventory.getStock(variant.getId()) : 0;
+            int stock = product.isActive() && availableOnline(product) && price != null && price.signum() >= 0
+                    ? inventory.getStock(variant.getId()) : 0;
             BigDecimal lineTotal = price == null || price.signum() < 0
                     ? BigDecimal.ZERO : price.multiply(BigDecimal.valueOf(item.getQuantity()));
             return new CartLine(item.getId(), product.getId(), variant.getId(), product.getName(),
@@ -189,6 +190,11 @@ public class CartService {
         }).toList();
         BigDecimal total = lines.stream().map(CartLine::lineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
         return new CartResponse(cart.getId(), lines, total);
+    }
+
+    private static boolean availableOnline(SportProduct product) {
+        String channel = product.getSalesChannel();
+        return channel == null || "ONLINE".equals(channel) || "BOTH".equals(channel);
     }
 
     public record CartResponse(Long id, List<CartLine> items, BigDecimal totalAmount) {}

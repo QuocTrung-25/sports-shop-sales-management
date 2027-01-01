@@ -1,6 +1,7 @@
 package com.sportstore.inventory;
 
 import java.util.List;
+import java.util.Optional;
 
 import com.sportstore.config.ApiException;
 import com.sportstore.catalog.ProductVariant;
@@ -10,16 +11,21 @@ import com.sportstore.catalog.SportProduct;
 import com.sportstore.catalog.SportProductRepository;
 import com.sportstore.user.UserAccount;
 import com.sportstore.user.UserAccountRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.salespointframework.catalog.Product.ProductIdentifier;
 import org.salespointframework.inventory.UniqueInventory;
 import org.salespointframework.inventory.UniqueInventoryItem;
+import org.salespointframework.quantity.Metric;
 import org.salespointframework.quantity.Quantity;
 
 @Service
 public class InventoryService {
+
+    private static final Logger log = LoggerFactory.getLogger(InventoryService.class);
 
     private final ProductVariantRepository variants;
     private final SportProductRepository products;
@@ -73,12 +79,48 @@ public class InventoryService {
 
     @Transactional(readOnly = true)
     public int getStock(Long variantId) {
-        return inventory.findByVariant_Id(variantId).map(Inventory::getQuantity).orElse(0);
+        ProductVariant variant = variants.findById(variantId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND,
+                        "Không tìm thấy biến thể với ID: " + variantId));
+        return getStock(variant);
+    }
+
+    @Transactional(readOnly = true)
+    public int getStock(ProductVariant variant) {
+        Optional<UniqueInventoryItem> item = findSalespointInventoryItem(variant);
+        if (item.isPresent()) {
+            return salespointQuantity(item.get(), variant);
+        }
+
+        int legacyStock = getLegacyStock(variant);
+        log.warn("Salespoint inventory is missing for SKU {}; serving legacy mirror stock {} until it is repaired.",
+                variant.getSku(), legacyStock);
+        return legacyStock;
     }
 
     @Transactional(readOnly = true)
     public List<Inventory> getLowStock() {
-        return inventory.findLowStock();
+        List<ProductVariant> ownedVariants = variants.findAllWithOwnedProduct();
+        if (ownedVariants.isEmpty()) return List.of();
+
+        var recordsByVariantId = inventory.findAllWithVariantByVariantIdIn(
+                        ownedVariants.stream().map(ProductVariant::getId).toList())
+                .stream()
+                .collect(java.util.stream.Collectors.toMap(record -> record.getVariant().getId(), record -> record));
+        return ownedVariants.stream()
+                .map(variant -> recordsByVariantId.computeIfAbsent(variant.getId(), ignored -> {
+                    Inventory record = new Inventory();
+                    record.setVariant(variant);
+                    return record;
+                }))
+                .map(record -> {
+                    record.setQuantity(getStock(record.getVariant()));
+                    return record;
+                })
+                .filter(record -> record.getQuantity() <= record.getMinStockThreshold())
+                .sorted(java.util.Comparator.comparingInt(Inventory::getQuantity)
+                        .thenComparing(record -> record.getVariant().getSku()))
+                .toList();
     }
 
     @Transactional
@@ -86,8 +128,10 @@ public class InventoryService {
         if (threshold < 0) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Ngưỡng cảnh báo tồn kho không được âm.");
         }
-        Inventory record = inventory.findByVariantIdForUpdate(variantId)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy tồn kho cho biến thể: " + variantId));
+        ProductVariant variant = variants.findByIdForUpdate(variantId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND,
+                        "Không tìm thấy biến thể với ID: " + variantId));
+        Inventory record = getOrCreateInventory(variant, getStock(variant));
         record.setMinStockThreshold(threshold);
         inventory.save(record);
     }
@@ -99,11 +143,7 @@ public class InventoryService {
         }
         ProductVariant variant = variants.findByIdForUpdate(variantId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy biến thể với ID: " + variantId));
-        Inventory record = getOrCreateInventory(variant);
-        record.setQuantity(newStock);
-        inventory.save(record);
-        synchronizeSalespointStock(variant, newStock);
-        variant.setStock(newStock);
+        setStock(variant, newStock);
         return variant;
     }
 
@@ -127,14 +167,12 @@ public class InventoryService {
         }
         ProductVariant variant = variants.findByIdForUpdate(variantId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy biến thể với ID: " + variantId));
-        Inventory record = getOrCreateInventory(variant);
-        if (quantity > Integer.MAX_VALUE - record.getQuantity()) {
+        UniqueInventoryItem item = requireSalespointInventoryItem(variant);
+        int currentStock = salespointQuantity(item, variant);
+        if (quantity > Integer.MAX_VALUE - currentStock) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Số lượng tồn kho vượt giới hạn cho phép.");
         }
-        record.setQuantity(record.getQuantity() + quantity);
-        inventory.save(record);
-        synchronizeSalespointStock(variant, record.getQuantity());
-        variant.setStock(record.getQuantity());
+        setStock(variant, currentStock + quantity, item);
         return variant;
     }
 
@@ -145,56 +183,95 @@ public class InventoryService {
         }
         ProductVariant variant = variants.findByIdForUpdate(variantId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy biến thể với ID: " + variantId));
-        Inventory record = getOrCreateInventory(variant);
-        if (record.getQuantity() < quantity) {
+        UniqueInventoryItem item = requireSalespointInventoryItem(variant);
+        int currentStock = salespointQuantity(item, variant);
+        if (currentStock < quantity) {
             throw new ApiException(HttpStatus.CONFLICT,
-                    "Không đủ tồn kho cho SKU " + variant.getSku() + " (hiện có: " + record.getQuantity() + ").");
+                    "Không đủ tồn kho cho SKU " + variant.getSku() + " (hiện có: " + currentStock + ").");
         }
-        record.setQuantity(record.getQuantity() - quantity);
-        inventory.save(record);
-        synchronizeSalespointStock(variant, record.getQuantity());
-        variant.setStock(record.getQuantity());
+        setStock(variant, currentStock - quantity, item);
         return variant;
     }
 
-    private Inventory getOrCreateInventory(ProductVariant variant) {
+    private Inventory getOrCreateInventory(ProductVariant variant, int stock) {
         return inventory.findByVariantIdForUpdate(variant.getId())
                 .orElseGet(() -> {
                     Inventory record = new Inventory();
                     record.setVariant(variant);
-                    record.setQuantity(0);
+                    record.setQuantity(stock);
                     return record;
                 });
     }
 
     private void populateStock(ProductVariant variant) {
-        variant.setStock(getStock(variant.getId()));
+        variant.setStock(getStock(variant));
     }
 
-    private void synchronizeSalespointStock(ProductVariant variant, int quantity) {
-        String salespointProductId = variant.getSalespointProductId();
-        if (salespointProductId == null || salespointProductId.isBlank()) {
-            salespointCatalogSync.synchronize(variant.getProduct(), variant);
-            salespointProductId = variant.getSalespointProductId();
-        }
+    private void setStock(ProductVariant variant, int quantity) {
+        UniqueInventoryItem item = requireSalespointInventoryItem(variant);
+        setStock(variant, quantity, item);
+    }
 
-        String mappedProductId = salespointProductId;
-        UniqueInventoryItem item = salespointInventory
-                .findByProductIdentifier(ProductIdentifier.of(mappedProductId))
-                .orElseGet(() -> {
-                    salespointCatalogSync.synchronize(variant.getProduct(), variant);
-                    return salespointInventory
-                            .findByProductIdentifier(ProductIdentifier.of(variant.getSalespointProductId()))
-                            .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT,
-                                    "Không thể khởi tạo mặt hàng tồn kho Salespoint cho SKU " + variant.getSku() + "."));
-                });
-        long currentQuantity = item.getQuantity().getAmount().longValueExact();
-        long difference = quantity - currentQuantity;
+    private void setStock(ProductVariant variant, int quantity, UniqueInventoryItem item) {
+        int currentStock = salespointQuantity(item, variant);
+        long difference = (long) quantity - currentStock;
         if (difference > 0) {
             item.increaseQuantity(Quantity.of(difference, item.getQuantity().getMetric()));
         } else if (difference < 0) {
             item.decreaseQuantity(Quantity.of(-difference, item.getQuantity().getMetric()));
         }
         salespointInventory.save(item);
+
+        Inventory record = getOrCreateInventory(variant, quantity);
+        record.setQuantity(quantity);
+        inventory.save(record);
+        variant.setStock(quantity);
+    }
+
+    private UniqueInventoryItem requireSalespointInventoryItem(ProductVariant variant) {
+        Optional<UniqueInventoryItem> mappedItem = findSalespointInventoryItem(variant);
+        if (mappedItem.isEmpty()) {
+            salespointCatalogSync.synchronize(variant.getProduct(), variant, getLegacyStock(variant));
+            mappedItem = findSalespointInventoryItem(variant);
+        }
+        return mappedItem.orElseThrow(() -> new ApiException(HttpStatus.CONFLICT,
+                "Không thể khởi tạo mặt hàng tồn kho Salespoint cho SKU " + variant.getSku() + "."));
+    }
+
+    private int getLegacyStock(ProductVariant variant) {
+        int stock = inventory.findByVariant_Id(variant.getId())
+                .map(Inventory::getQuantity)
+                .orElse(0);
+        if (stock < 0) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Tồn kho bản cũ không hợp lệ cho SKU " + variant.getSku() + ".");
+        }
+        return stock;
+    }
+
+    private int salespointQuantity(UniqueInventoryItem item, ProductVariant variant) {
+        Quantity quantity = item.getQuantity();
+        if (quantity == null || quantity.getAmount() == null || !Metric.UNIT.equals(quantity.getMetric())) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Đơn vị tồn kho Salespoint không hợp lệ cho SKU " + variant.getSku() + ".");
+        }
+        try {
+            int stock = Math.toIntExact(quantity.getAmount().longValueExact());
+            if (stock < 0) {
+                throw new ApiException(HttpStatus.CONFLICT,
+                        "Tồn kho Salespoint âm cho SKU " + variant.getSku() + ".");
+            }
+            return stock;
+        } catch (ArithmeticException exception) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Tồn kho Salespoint không phải số nguyên hợp lệ cho SKU " + variant.getSku() + ".");
+        }
+    }
+
+    private Optional<UniqueInventoryItem> findSalespointInventoryItem(ProductVariant variant) {
+        String productId = variant.getSalespointProductId();
+        return productId == null || productId.isBlank()
+                ? Optional.empty()
+                : salespointInventory.findByProductIdentifier(ProductIdentifier.of(productId));
     }
 }

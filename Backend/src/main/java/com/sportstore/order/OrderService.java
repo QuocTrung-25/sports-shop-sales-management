@@ -91,6 +91,19 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
+    public List<OrderResponse> searchUnassignedOnlineOrders(String statusValue, LocalDate from, LocalDate to,
+                                                            String query) {
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Ngày bắt đầu không được sau ngày kết thúc.");
+        }
+        String search = query == null || query.isBlank() ? null : query.trim();
+        return orders.searchUnassignedOnlineOrders(parseStatus(statusValue),
+                        from != null ? from.atStartOfDay() : null,
+                        to != null ? to.atTime(LocalTime.MAX) : null, search)
+                .stream().map(OrderService::toResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
     public List<OrderResponse> searchSellerCustomerOrders(Long customerId, String username) {
         Long sellerId = requireSeller(username).getId();
         return orders.search(null, null, customerId, sellerId, null, null, null)
@@ -290,6 +303,67 @@ public class OrderService {
         return toResponse(saved);
     }
 
+    @Transactional
+    public OrderResponse confirmUnassignedOnlineOrder(Long id, String username) {
+        requireAdmin(username);
+        StoreOrder order = requireLockedUnassignedOrder(id);
+        requireOnlineStatus(order, OrderStatus.PENDING);
+        if (!order.wasStockDeductedAtCheckout()) {
+            Map<Long, Integer> quantities = quantitiesFromOrder(order);
+            List<ProductVariant> lockedVariants = lockVariants(quantities);
+            validateAvailableStock(lockedVariants, quantities);
+            for (ProductVariant variant : lockedVariants) {
+                inventory.deductStock(variant.getId(), quantities.get(variant.getId()),
+                        "ORDER:" + order.getOrderCode());
+            }
+        }
+        order.setStatus(OrderStatus.CONFIRMED);
+        order.setUpdatedAt(LocalDateTime.now());
+        return toResponse(orders.save(order));
+    }
+
+    @Transactional
+    public OrderResponse rejectUnassignedOnlineOrder(Long id, String username) {
+        requireAdmin(username);
+        StoreOrder order = requireLockedUnassignedOrder(id);
+        requireOnlineStatus(order, OrderStatus.PENDING);
+        requireUnpaidForCancel(order);
+        if (order.wasStockDeductedAtCheckout()) restoreStock(order);
+        order.setStatus(OrderStatus.CANCELLED);
+        order.setUpdatedAt(LocalDateTime.now());
+        return toResponse(orders.save(order));
+    }
+
+    @Transactional
+    public OrderResponse cancelUnassignedOnlineOrder(Long id, String username) {
+        requireAdmin(username);
+        StoreOrder order = requireLockedUnassignedOrder(id);
+        requireOnlineStatus(order, OrderStatus.CONFIRMED);
+        requireUnpaidForCancel(order);
+        restoreStock(order);
+        order.setStatus(OrderStatus.CANCELLED);
+        order.setUpdatedAt(LocalDateTime.now());
+        return toResponse(orders.save(order));
+    }
+
+    @Transactional
+    public OrderResponse completeUnassignedOnlineOrder(Long id, String username) {
+        requireAdmin(username);
+        StoreOrder order = requireLockedUnassignedOrder(id);
+        requireOnlineStatus(order, OrderStatus.CONFIRMED);
+        if (!order.paid()) {
+            throw new ApiException(HttpStatus.CONFLICT, "Cần xác nhận đã thanh toán trước khi hoàn tất đơn.");
+        }
+        order.setStatus(OrderStatus.COMPLETED);
+        order.setUpdatedAt(LocalDateTime.now());
+        StoreOrder saved = orders.save(order);
+        if (saved.getCustomerId() != null) {
+            Customer customer = customers.findByIdForUpdate(saved.getCustomerId()).orElse(null);
+            addCustomerSpend(customer, saved.getTotalAmount());
+        }
+        return toResponse(saved);
+    }
+
     private static void requireUnpaidForCancel(StoreOrder order) {
         if (order.paid() || order.hasPendingPayment()) {
             throw new ApiException(HttpStatus.CONFLICT, "Đơn đã thanh toán hoặc đang chờ kết quả từ cổng thanh toán.");
@@ -307,6 +381,15 @@ public class OrderService {
     private StoreOrder requireLockedOrder(Long id) {
         return orders.findByIdForUpdate(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng với ID: " + id));
+    }
+
+    private StoreOrder requireLockedUnassignedOrder(Long id) {
+        StoreOrder order = requireLockedOrder(id);
+        if (order.getSellerId() != null || order.getChannel() != OrderChannel.ONLINE
+                || orders.hasSellerOwnedProduct(order.getId())) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng chưa có gian hàng.");
+        }
+        return order;
     }
 
     private void requireOnlineStatus(StoreOrder order, OrderStatus expected) {
@@ -334,6 +417,14 @@ public class OrderService {
             throw new ApiException(HttpStatus.FORBIDDEN, "Tài khoản không phải seller.");
         }
         return seller;
+    }
+
+    private UserAccount requireAdmin(String username) {
+        UserAccount admin = requireActiveUser(username);
+        if (!"ROLE_ADMIN".equals(admin.getRole())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Chỉ admin mới được xử lý đơn chưa có gian hàng.");
+        }
+        return admin;
     }
 
     private void ensureSellerOwnsOrder(StoreOrder order, UserAccount staff) {

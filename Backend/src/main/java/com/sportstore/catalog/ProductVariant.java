@@ -33,9 +33,7 @@ public class ProductVariant {
     @Column(name = "salespoint_product_id", unique = true, length = 64)
     private String salespointProductId;
 
-    /**
-     * Tồn kho được điền từ bảng inventory khi trả dữ liệu API.
-     */
+    /** Tồn kho được điền từ Salespoint khi trả dữ liệu API. */
     @Transient
     private int stock;
 

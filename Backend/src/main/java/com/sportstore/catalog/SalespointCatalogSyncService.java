@@ -3,11 +3,14 @@ package com.sportstore.catalog;
 import javax.money.Monetary;
 import javax.money.MonetaryAmount;
 
+import com.sportstore.config.ApiException;
+import org.springframework.http.HttpStatus;
 import org.salespointframework.catalog.Product.ProductIdentifier;
 import org.salespointframework.inventory.UniqueInventory;
 import org.salespointframework.inventory.UniqueInventoryItem;
 import org.salespointframework.quantity.Metric;
 import org.salespointframework.quantity.Quantity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,26 +19,35 @@ public class SalespointCatalogSyncService {
 
     private final SportCatalog sportCatalog;
     private final UniqueInventory<UniqueInventoryItem> inventory;
+    private final JdbcTemplate jdbcTemplate;
 
     public SalespointCatalogSyncService(
             SportCatalog sportCatalog,
-            UniqueInventory<UniqueInventoryItem> inventory) {
+            UniqueInventory<UniqueInventoryItem> inventory,
+            JdbcTemplate jdbcTemplate) {
         this.sportCatalog = sportCatalog;
         this.inventory = inventory;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Transactional
     public void synchronize(SportProduct product, ProductVariant variant) {
+        synchronize(product, variant, 0);
+    }
+
+    @Transactional
+    public void synchronize(SportProduct product, ProductVariant variant, int initialStock) {
+        if (initialStock < 0) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Tồn kho khởi tạo không hợp lệ cho SKU " + variant.getSku() + ".");
+        }
         MonetaryAmount price = Monetary.getDefaultAmountFactory()
                 .setCurrency("VND")
                 .setNumber(variant.salePrice())
                 .create();
 
         String salespointProductId = variant.getSalespointProductId();
-        SportCatalogItem item = (salespointProductId == null || salespointProductId.isBlank()
-                ? java.util.Optional.<SportCatalogItem>empty()
-                : sportCatalog.findById(ProductIdentifier.of(salespointProductId)))
-                .or(() -> sportCatalog.findBySkuIgnoreCase(variant.getSku()))
+        SportCatalogItem item = findOrUpgradeLegacyItem(salespointProductId, variant.getSku())
                 .orElseGet(() -> new SportCatalogItem(
                         product.getName(), price, variant.getSku(), variant.getSizeLabel(),
                         product.getType(), product.getSport(), product.getBrand()));
@@ -46,12 +58,34 @@ public class SalespointCatalogSyncService {
         item.syncCategories(product.getType(), product.getSport(), product.getBrand());
         SportCatalogItem saved = sportCatalog.save(item);
         variant.setSalespointProductId(saved.getId().toString());
-        ensureInventoryItem(saved);
+        ensureInventoryItem(saved, initialStock);
+        jdbcTemplate.update(
+                "DELETE FROM multi_inventory_item WHERE product_product_id = ?",
+                saved.getId().toString());
     }
 
-    private void ensureInventoryItem(SportCatalogItem product) {
+    private java.util.Optional<SportCatalogItem> findOrUpgradeLegacyItem(String productId, String sku) {
+        if (productId != null && !productId.isBlank()) {
+            ProductIdentifier identifier = ProductIdentifier.of(productId);
+            jdbcTemplate.update(
+                    "UPDATE product SET dtype = 'SportCatalogItem' WHERE product_id = ? AND dtype = 'Product'",
+                    productId);
+            java.util.Optional<SportCatalogItem> item = sportCatalog.findById(identifier);
+            if (item.isPresent()) return item;
+        }
+
+        java.util.Optional<SportCatalogItem> item = sportCatalog.findBySkuIgnoreCase(sku);
+        if (item.isPresent()) return item;
+
+        jdbcTemplate.update(
+                "UPDATE product SET dtype = 'SportCatalogItem' WHERE sku = ? AND dtype = 'Product'",
+                sku);
+        return sportCatalog.findBySkuIgnoreCase(sku);
+    }
+
+    private void ensureInventoryItem(SportCatalogItem product, int initialStock) {
         if (inventory.findByProductIdentifier(product.getId()).isEmpty()) {
-            inventory.save(new UniqueInventoryItem(product, Quantity.of(0, Metric.UNIT)));
+            inventory.save(new UniqueInventoryItem(product, Quantity.of(initialStock, Metric.UNIT)));
         }
     }
 }

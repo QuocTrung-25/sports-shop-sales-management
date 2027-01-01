@@ -39,5 +39,25 @@ public class OrderPaymentService {
         return new Payment(order.paymentStatus());
     }
 
+    @Transactional
+    public Payment collectUnassignedCod(Long id, String username) {
+        accounts.findByUsername(username)
+                .filter(UserAccount::isEnabled)
+                .filter(account -> "ROLE_ADMIN".equals(account.getRole()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+        StoreOrder order = orders.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng."));
+        if (order.getSellerId() != null || order.getChannel() != OrderChannel.ONLINE
+                || orders.hasSellerOwnedProduct(order.getId())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng chưa có gian hàng.");
+        }
+        if (!(order.getStatus() == OrderStatus.CONFIRMED && order.getPaymentMethod() == PaymentMethod.COD)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Chỉ xác nhận thu tiền cho đơn COD đã được xác nhận.");
+        }
+        if (!order.paid()) order.markPaid();
+        return new Payment(order.paymentStatus());
+    }
+
     public record Payment(String paymentStatus) {}
 }

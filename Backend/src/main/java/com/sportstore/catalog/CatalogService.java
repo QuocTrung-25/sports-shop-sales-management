@@ -9,7 +9,6 @@ import java.util.Map;
 import java.util.Set;
 
 import com.sportstore.config.ApiException;
-import com.sportstore.inventory.Inventory;
 import com.sportstore.inventory.InventoryRepository;
 import com.sportstore.inventory.InventoryService;
 import com.sportstore.reporting.ReportingPeriodResolver;
@@ -147,6 +146,7 @@ public class CatalogService {
 
         SportProduct product = new SportProduct();
         copyProductFields(request, product);
+        if (sellerId == null) product.setSalesChannel("ONLINE");
         product.setSportRecord(resolveSport(request.getSport()));
         product.setSellerId(sellerId);
         product.setActive(true);
@@ -201,6 +201,7 @@ public class CatalogService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Sản phẩm seller cần ít nhất một biến thể.");
         }
         copyProductFields(request, existing);
+        if (existing.getSellerId() == null) existing.setSalesChannel("ONLINE");
         existing.setSportRecord(resolveSport(request.getSport()));
 
         Map<Long, ProductVariant> existingById = new HashMap<>();
@@ -315,9 +316,7 @@ public class CatalogService {
     public void enrichProductStocks(SportProduct product) {
         if (product.getVariants() == null) return;
         for (ProductVariant variant : product.getVariants()) {
-            variant.setStock(inventory.findByVariant_Id(variant.getId())
-                    .map(Inventory::getQuantity)
-                    .orElse(0));
+            variant.setStock(inventoryService.getStock(variant));
         }
     }
 

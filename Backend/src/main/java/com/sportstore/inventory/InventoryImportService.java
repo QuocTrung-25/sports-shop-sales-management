@@ -112,7 +112,7 @@ public class InventoryImportService {
             ImportMode mode = itemReq.mode() != null ? itemReq.mode() : ImportMode.EXISTING;
             ProductVariant updatedVariant = switch (mode) {
                 case EXISTING -> addToExistingVariant(itemReq, receipt);
-                case NEW -> createNewVariant(itemReq);
+                case NEW -> createNewVariant(itemReq, receipt);
             };
             linkSupplierProduct(supplier, updatedVariant);
 
@@ -179,7 +179,7 @@ public class InventoryImportService {
                 "IMPORT:" + receipt.getImportCode());
     }
 
-    private ProductVariant createNewVariant(ImportItemRequest itemReq) {
+    private ProductVariant createNewVariant(ImportItemRequest itemReq, InventoryImport receipt) {
         NewProductRequest details = itemReq.newProduct();
         if (details == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Thông tin sản phẩm mới không được để trống.");
@@ -221,13 +221,16 @@ public class InventoryImportService {
         ProductVariant variant = new ProductVariant();
         variant.setSizeLabel(details.sizeLabel().trim());
         variant.setPriceOverride(null);
-        variant.setStock(itemReq.quantity());
+        variant.setStock(0);
         product.setVariants(new ArrayList<>(List.of(variant)));
 
         SportProduct createdProduct = catalogService.createProduct(product);
         ProductVariant createdVariant = createdProduct.getVariants().get(0);
         inventoryService.setMinStockThreshold(createdVariant.getId(), threshold);
-        return createdVariant;
+        return inventoryService.addStock(
+                createdVariant.getId(),
+                itemReq.quantity(),
+                "IMPORT:" + receipt.getImportCode());
     }
 
     public enum ImportMode {
