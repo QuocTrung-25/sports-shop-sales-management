@@ -15,6 +15,12 @@
     <a routerLink="/admin/products" [class.active]="isActive('/admin/products')" [attr.aria-current]="isActive('/admin/products') ? 'page' : null">
       <i class="bi bi-box-seam"></i><span>Sản phẩm</span>
     </a>
+    <a routerLink="/admin/unassigned-orders" [class.active]="isActive('/admin/unassigned-orders')" [attr.aria-current]="isActive('/admin/unassigned-orders') ? 'page' : null">
+      <i class="bi bi-receipt"></i><span>Đơn hàng</span>
+    </a>
+    <a routerLink="/admin/messages" [class.active]="isActive('/admin/messages')" [attr.aria-current]="isActive('/admin/messages') ? 'page' : null">
+      <i class="bi bi-chat-dots"></i><span>Nhắn tin</span>
+    </a>
     <a routerLink="/admin/inventory" [class.active]="isActive('/admin/inventory')" [attr.aria-current]="isActive('/admin/inventory') ? 'page' : null">
       <i class="bi bi-boxes"></i><span>Tồn kho</span>
     </a>

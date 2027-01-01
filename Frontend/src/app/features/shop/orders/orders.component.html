@@ -38,7 +38,10 @@
                     <ng-container [ngTemplateOutlet]="productThumbnail" [ngTemplateOutletContext]="{ imageUrl: item.imageUrl }"></ng-container>
                     <div>
                       <div class="fw-semibold text-break">{{ item.productName }}</div>
-                      <div class="small text-secondary">Size {{ item.sizeLabel }} · SL {{ item.quantity }}</div>
+                      <div class="small text-secondary">
+                        @if (item.sku) { <span>SKU {{ item.sku }} · </span> }
+                        Size {{ item.sizeLabel }} · SL {{ item.quantity }}
+                      </div>
                     </div>
                   </li>
                 }
@@ -66,7 +69,7 @@
                 </button>
                 <button type="button" class="btn btn-sm btn-outline-primary"
                         (click)="supportOrder.set(order)">
-                  <i class="bi bi-chat-dots me-1" aria-hidden="true"></i>{{ order.status === 'CANCELLED' ? 'Xem tin nhắn' : 'Nhắn tin hỗ trợ' }}
+                  <i class="bi bi-chat-dots me-1" aria-hidden="true"></i>{{ order.status === 'CANCELLED' ? 'Xem tin nhắn' : 'Nhắn tin' }}
                 </button>
                 @if (order.status === 'COMPLETED') {
                   <app-order-review [orderId]="order.id" [orderCode]="order.orderCode" />
@@ -124,7 +127,12 @@
                               <td class="align-middle">
                                 <div class="d-flex align-items-center gap-2">
                                   <ng-container [ngTemplateOutlet]="productThumbnail" [ngTemplateOutletContext]="{ imageUrl: item.imageUrl }"></ng-container>
-                                  <span class="text-break">{{ item.productName }}</span>
+                                  <div>
+                                    <span class="text-break fw-semibold">{{ item.productName }}</span>
+                                    @if (item.sku) {
+                                      <span class="small text-secondary d-block">SKU {{ item.sku }}</span>
+                                    }
+                                  </div>
                                 </div>
                               </td>
                               <td class="align-middle">{{ item.sizeLabel }}</td>

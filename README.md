@@ -51,13 +51,13 @@
 
 ### 1. Tạo database
 
-Chạy file duy nhất `database/sport_store.sql` bằng MySQL Workbench hoặc MySQL CLI để tạo đầy đủ schema `sport_store` cho cài đặt mới. File bao gồm các bảng nghiệp vụ và bảng nội bộ Salespoint.
+Chỉ cần chạy file `database/sport_store.sql` bằng MySQL Workbench hoặc MySQL CLI. Đây là script tập trung, gồm toàn bộ bảng nghiệp vụ, dữ liệu môn thể thao/thương hiệu ban đầu, cấu trúc Catalog/Inventory của Salespoint Framework 8 và các cập nhật schema cần thiết cho phiên bản hiện tại. Không cần import riêng các file trong `database/migrations`.
 
 ```bash
 mysql -u root -p < database/sport_store.sql
 ```
 
-File tạo schema mới, không phải migration và không nên chạy trên database đã có dữ liệu. Với database ID số hiện có, chỉ chạy các migration chưa được áp dụng: `add_product_seller_owner.sql`, `add_product_sales_channel.sql`, `add_order_item_base_price_snapshot.sql` và `add_inventory_suppliers.sql`. Migration nhà cung cấp tạo bảng quan hệ sản phẩm, giữ lịch sử tên nhà cung cấp và nối lại sản phẩm từ các phiếu nhập cũ. Migration giá nhập chụp giá vốn trên các đơn mới; đơn cũ không được cập nhật hồi tố. Sản phẩm hiện có mặc định được bán online và tại quầy; seller có thể chọn một kênh hoặc cả hai khi tạo/cập nhật sản phẩm. Các ảnh tải lên được lưu trong `Backend/uploads/images` (có thể đổi bằng `UPLOAD_IMAGE_DIR`). Xem [các migration cho giỏ hàng, đơn mua và SePay](docs/buyer-api.md#cập-nhật-cơ-sở-dữ-liệu-featuredev-hiện-có) khi nâng cấp database đã dùng với `feature/dev`.
+Script dùng `CREATE TABLE IF NOT EXISTS` và chỉ bổ sung/cập nhật cấu trúc còn thiếu; không xóa database, bảng hay dữ liệu sản phẩm/đơn hàng hiện có. Hãy chọn đúng database `sport_store` khi chạy; nên sao lưu trước khi cập nhật. Các ảnh tải lên được lưu trong `Backend/uploads/images` (có thể đổi bằng `UPLOAD_IMAGE_DIR`).
 
 Database UUID của nhánh Buyer cũ cần giữ ở schema riêng. Để chạy bản tích hợp song song, tạo schema ID số dưới tên khác (đổi tên trong các dòng `CREATE DATABASE` và `USE` của bản sao script), rồi trỏ `DB_URL` tới schema đó.
 
@@ -232,13 +232,13 @@ Ví dụ tạo sản phẩm:
 
 ## Salespoint integration
 
-Backend keeps `products` and `product_variants` as the canonical catalog because the existing Admin, Buyer and Seller flows depend on numeric product/variant IDs, per-size SKU and optional variant pricing. `SalespointCatalogAdapter` synchronizes each active variant to a Salespoint `SportCatalogItem` and stores its Salespoint identifier in `product_variants.salespoint_product_id`.
+Backend keeps `products` and `product_variants` as the application's catalog because the existing Admin, Buyer and Seller flows depend on numeric product/variant IDs, per-size SKU and optional variant pricing. Each variant is also synchronized to a Salespoint `SportCatalogItem`; its Salespoint identifier is stored in `product_variants.salespoint_product_id`.
 
-The `inventory` table remains the stock source of truth. It includes the variant key and low-stock threshold used by current Admin and Seller APIs; Salespoint `UniqueInventory` is not used for stock reads or writes. Orders and user accounts also remain on the application's existing `orders`/`order_items` and `users` models. Salespoint 8.0.0's `OrderManagement` and `UserAccountManagement` are not activated because those would require wider changes to the current JWT security flow, schemas and order lifecycle.
+The `inventory` table is the application's stock source of truth; stock changes are mirrored to Salespoint `UniqueInventory` in the same transaction. Orders and user accounts remain on the application's `orders`/`order_items` and `users` models. Salespoint 8.0.0's `OrderManagement` and `UserAccountManagement` are not activated because replacing them would require wider changes to the current JWT security flow, schemas and order lifecycle.
 
 ## Database
 
-`database/sport_store.sql` là schema chuẩn: các ID chính và khóa ngoại đều dùng số tự tăng/số nguyên; sản phẩm nằm trong `products`, số lượng tồn trong `inventory`. Hibernate dùng `ddl-auto=none` để không tự thay đổi schema hoặc dữ liệu.
+`database/sport_store.sql` là nguồn schema duy nhất cần chạy cho `sport_store`. Các bảng `product`, `product_categories`, `unique_inventory_item` và `multi_inventory_item` giữ đúng cấu trúc cần thiết cho Salespoint Framework 8; không thay chúng bằng bảng cùng tên gần giống của ứng dụng. Catalog nghiệp vụ dùng `products`/`product_variants`; tồn kho của ứng dụng dùng `inventory` và được đồng bộ sang Salespoint. Hibernate dùng `ddl-auto=none`, nên thay đổi schema phải được áp dụng qua script này.
 
 Backend đọc trực tiếp các bảng `users`, `products`, `product_variants`, `inventory`, `inventory_imports`, `orders` và các bảng liên quan; `ProductVariant.stock` chỉ là giá trị API được nạp từ `inventory`.
 

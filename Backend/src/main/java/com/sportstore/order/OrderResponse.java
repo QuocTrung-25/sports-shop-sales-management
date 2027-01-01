@@ -28,6 +28,7 @@ public record OrderResponse(
     public record OrderItemResponse(
             Long variantId,
             String productName,
+            String sku,
             String sizeLabel,
             int quantity,
             BigDecimal unitPrice,

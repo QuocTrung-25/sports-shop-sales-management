@@ -65,15 +65,14 @@ public class OrderService {
         }
 
         String search = query == null || query.isBlank() ? null : query.trim();
-        return orders.search(
+        return responses(orders.search(
                         parseChannel(channelValue),
                         parseStatus(statusValue),
                         customerId,
                         null,
                         from != null ? from.atStartOfDay() : null,
                         to != null ? to.atTime(LocalTime.MAX) : null,
-                        search)
-                .stream().map(OrderService::toResponse).toList();
+                        search));
     }
 
     @Transactional(readOnly = true)
@@ -84,10 +83,9 @@ public class OrderService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Ngày bắt đầu không được sau ngày kết thúc.");
         }
         String search = query == null || query.isBlank() ? null : query.trim();
-        return orders.search(parseChannel(channelValue), parseStatus(statusValue), null, sellerId,
+        return responses(orders.search(parseChannel(channelValue), parseStatus(statusValue), null, sellerId,
                         from != null ? from.atStartOfDay() : null,
-                        to != null ? to.atTime(LocalTime.MAX) : null, search)
-                .stream().map(OrderService::toResponse).toList();
+                        to != null ? to.atTime(LocalTime.MAX) : null, search));
     }
 
     @Transactional(readOnly = true)
@@ -97,24 +95,22 @@ public class OrderService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Ngày bắt đầu không được sau ngày kết thúc.");
         }
         String search = query == null || query.isBlank() ? null : query.trim();
-        return orders.searchUnassignedOnlineOrders(parseStatus(statusValue),
+        return responses(orders.searchUnassignedOnlineOrders(parseStatus(statusValue),
                         from != null ? from.atStartOfDay() : null,
-                        to != null ? to.atTime(LocalTime.MAX) : null, search)
-                .stream().map(OrderService::toResponse).toList();
+                        to != null ? to.atTime(LocalTime.MAX) : null, search));
     }
 
     @Transactional(readOnly = true)
     public List<OrderResponse> searchSellerCustomerOrders(Long customerId, String username) {
         Long sellerId = requireSeller(username).getId();
-        return orders.search(null, null, customerId, sellerId, null, null, null)
-                .stream().map(OrderService::toResponse).toList();
+        return responses(orders.search(null, null, customerId, sellerId, null, null, null));
     }
 
     @Transactional(readOnly = true)
     public OrderResponse getOrder(Long id) {
         StoreOrder order = orders.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng với ID: " + id));
-        return toResponse(order);
+        return response(order);
     }
 
     @Transactional(readOnly = true)
@@ -123,7 +119,7 @@ public class OrderService {
         StoreOrder order = orders.findById(id)
                 .filter(candidate -> sellerId.equals(candidate.getSellerId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng của gian hàng."));
-        return toResponse(order);
+        return response(order);
     }
 
     @Transactional
@@ -141,7 +137,7 @@ public class OrderService {
         String orderCode = posOrderCode(idempotencyKey.trim());
         StoreOrder previousAttempt = orders.findByOrderCode(orderCode).orElse(null);
         if (previousAttempt != null) {
-            return toResponse(previousAttempt);
+            return response(previousAttempt);
         }
 
         UserAccount seller = requireActiveUser(username);
@@ -229,7 +225,7 @@ public class OrderService {
 
         StoreOrder saved = orders.saveAndFlush(order);
         addCustomerSpend(customer, saved.getTotalAmount());
-        return toResponse(saved);
+        return response(saved);
     }
 
     @Transactional
@@ -251,7 +247,7 @@ public class OrderService {
         order.setStatus(OrderStatus.CONFIRMED);
         order.setSellerId(seller.getId());
         order.setUpdatedAt(LocalDateTime.now());
-        return toResponse(orders.save(order));
+        return response(orders.save(order));
     }
 
     @Transactional
@@ -265,7 +261,7 @@ public class OrderService {
         order.setStatus(OrderStatus.CANCELLED);
         order.setSellerId(seller.getId());
         order.setUpdatedAt(LocalDateTime.now());
-        return toResponse(orders.save(order));
+        return response(orders.save(order));
     }
 
     @Transactional
@@ -279,7 +275,7 @@ public class OrderService {
         order.setStatus(OrderStatus.CANCELLED);
         order.setSellerId(seller.getId());
         order.setUpdatedAt(LocalDateTime.now());
-        return toResponse(orders.save(order));
+        return response(orders.save(order));
     }
 
     @Transactional
@@ -300,7 +296,7 @@ public class OrderService {
                     .orElse(null);
             addCustomerSpend(customer, saved.getTotalAmount());
         }
-        return toResponse(saved);
+        return response(saved);
     }
 
     @Transactional
@@ -319,7 +315,7 @@ public class OrderService {
         }
         order.setStatus(OrderStatus.CONFIRMED);
         order.setUpdatedAt(LocalDateTime.now());
-        return toResponse(orders.save(order));
+        return response(orders.save(order));
     }
 
     @Transactional
@@ -331,7 +327,7 @@ public class OrderService {
         if (order.wasStockDeductedAtCheckout()) restoreStock(order);
         order.setStatus(OrderStatus.CANCELLED);
         order.setUpdatedAt(LocalDateTime.now());
-        return toResponse(orders.save(order));
+        return response(orders.save(order));
     }
 
     @Transactional
@@ -343,7 +339,7 @@ public class OrderService {
         restoreStock(order);
         order.setStatus(OrderStatus.CANCELLED);
         order.setUpdatedAt(LocalDateTime.now());
-        return toResponse(orders.save(order));
+        return response(orders.save(order));
     }
 
     @Transactional
@@ -361,7 +357,7 @@ public class OrderService {
             Customer customer = customers.findByIdForUpdate(saved.getCustomerId()).orElse(null);
             addCustomerSpend(customer, saved.getTotalAmount());
         }
-        return toResponse(saved);
+        return response(saved);
     }
 
     private static void requireUnpaidForCancel(StoreOrder order) {
@@ -538,15 +534,35 @@ public class OrderService {
         }
     }
 
-    static OrderResponse toResponse(StoreOrder order) {
-        return toResponse(order, Map.of());
+    private OrderResponse response(StoreOrder order) {
+        return toResponse(order, Map.of(), skuByVariantId(List.of(order)));
     }
 
-    static OrderResponse toResponse(StoreOrder order, Map<Long, String> images) {
+    private List<OrderResponse> responses(List<StoreOrder> orders) {
+        Map<Long, String> skus = skuByVariantId(orders);
+        return orders.stream().map(order -> toResponse(order, Map.of(), skus)).toList();
+    }
+
+    private Map<Long, String> skuByVariantId(List<StoreOrder> orders) {
+        List<Long> variantIds = orders.stream()
+                .flatMap(order -> order.getItems().stream())
+                .map(StoreOrderItem::getVariantId)
+                .distinct()
+                .toList();
+        if (variantIds.isEmpty()) return Map.of();
+        return variants.findSkusByVariantIdIn(variantIds).stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        ProductVariantRepository.VariantSku::getVariantId,
+                        ProductVariantRepository.VariantSku::getSku));
+    }
+
+    static OrderResponse toResponse(
+            StoreOrder order, Map<Long, String> images, Map<Long, String> skus) {
         List<OrderResponse.OrderItemResponse> items = order.getItems().stream()
                 .map(item -> new OrderResponse.OrderItemResponse(
                         item.getVariantId(),
                         item.getProductName(),
+                        skus.get(item.getVariantId()),
                         item.getSizeLabel(),
                         item.getQuantity(),
                         item.getUnitPrice(),

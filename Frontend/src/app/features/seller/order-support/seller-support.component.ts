@@ -49,8 +49,9 @@ export class SellerSupportComponent implements OnInit {
       error: (error: HttpErrorResponse) => {
         if (this.auth.session() !== session) return;
         if (error.status === 401) {
+          const returnTo = this.auth.getRole() === 'ROLE_ADMIN' ? '/admin/messages' : '/seller/order-support';
           this.auth.clearSession();
-          void this.router.navigate(['/login'], { queryParams: { returnTo: '/seller/order-support' } });
+          void this.router.navigate(['/login'], { queryParams: { returnTo } });
           return;
         }
         this.error.set(error.error?.detail || 'Không thể tải cuộc trò chuyện. Vui lòng thử lại.');

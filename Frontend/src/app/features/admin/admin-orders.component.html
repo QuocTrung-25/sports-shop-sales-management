@@ -4,7 +4,10 @@
       <p class="text-uppercase text-secondary fw-semibold mb-1">Quản trị hệ thống</p>
       <h1 class="h3 mb-0">Đơn hàng cần xử lý</h1>
     </div>
-    <a routerLink="/admin/dashboard" class="btn btn-outline-secondary btn-sm">← Tổng quan</a>
+    <div class="d-flex gap-2">
+      <a routerLink="/admin/unassigned-orders" class="btn btn-outline-primary btn-sm">Đơn chưa có seller</a>
+      <a routerLink="/admin/dashboard" class="btn btn-outline-secondary btn-sm">← Tổng quan</a>
+    </div>
   </div>
 
   @if (error()) {

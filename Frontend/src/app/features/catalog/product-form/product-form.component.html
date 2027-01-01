@@ -57,12 +57,17 @@
       }
     </div>
     <div class="col-md-4">
-      <label class="form-label" for="salesChannel">Kênh bán <span class="text-danger">*</span></label>
-      <select id="salesChannel" class="form-select" formControlName="salesChannel">
-        <option value="ONLINE">Chỉ bán online</option>
-        <option value="POS">Chỉ bán tại quầy</option>
-        <option value="BOTH">Online và tại quầy</option>
-      </select>
+      @if (adminOnlineOnly) {
+        <label class="form-label">Kênh bán</label>
+        <div class="form-control bg-light">Chỉ bán online</div>
+      } @else {
+        <label class="form-label" for="salesChannel">Kênh bán <span class="text-danger">*</span></label>
+        <select id="salesChannel" class="form-select" formControlName="salesChannel">
+          <option value="ONLINE">Chỉ bán online</option>
+          <option value="POS">Chỉ bán tại quầy</option>
+          <option value="BOTH">Online và tại quầy</option>
+        </select>
+      }
     </div>
     <div class="col-md-4">
       <label class="form-label" for="imageUrl">Ảnh sản phẩm <span class="text-danger">*</span></label>

@@ -235,7 +235,7 @@ export class CartComponent implements OnInit {
         error: (response: HttpErrorResponse) => {
           if (this.auth.session() !== buyer) return;
           if (response.status === 401 || response.status === 403) this.handleSubmitError(response);
-          else this.sepayMessage.set(response.error?.detail ?? 'Chưa kiểm tra được thanh toán SePay. Vui lòng thử lại.');
+          else this.sepayMessage.set(this.errorMessage(response, 'Chưa kiểm tra được thanh toán SePay. Vui lòng thử lại.'));
         }
       });
   }
@@ -250,8 +250,16 @@ export class CartComponent implements OnInit {
       this.auth.clearSession();
       void this.router.navigate(['/login'], { queryParams: { returnTo: this.router.url } });
     } else {
-      this.error.set(response.error?.detail ?? 'Không thể xử lý yêu cầu. Vui lòng thử lại.');
+      this.error.set(this.errorMessage(response, 'Không thể xử lý yêu cầu. Vui lòng thử lại.'));
       if (response.status === 409) void this.cart.refresh();
     }
+  }
+
+  private errorMessage(response: HttpErrorResponse, fallback: string): string {
+    const body = response.error;
+    if (typeof body === 'string' && body.trim()) return body;
+    const detail = body?.detail || body?.message || body?.title;
+    if (typeof detail === 'string' && detail.trim()) return detail;
+    return response.status ? `${fallback} (HTTP ${response.status})` : fallback;
   }
 }

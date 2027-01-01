@@ -191,7 +191,7 @@
     <button type="submit" class="btn btn-primary px-4" autofocus>OK</button>
     @if (placedOrder(); as order) {
       <a routerLink="/account/orders" [queryParams]="{ support: order.id }"
-         class="btn btn-outline-primary" (click)="orderSuccessDialog.close()">Nhắn tin hỗ trợ</a>
+         class="btn btn-outline-primary" (click)="orderSuccessDialog.close()">Nhắn tin</a>
     }
   </form>
 </dialog>

@@ -2,14 +2,14 @@ CREATE DATABASE IF NOT EXISTS sport_store
   CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE sport_store;
 SET NAMES utf8mb4;
-SET FOREIGN_KEY_CHECKS = 0;
 
 -- =====================================================
--- SCHEMA HOP NHAT: giu UUID cho cac bang nghiep vu
--- de tuong thich voi CSDL hien tai; bo toan bo INSERT.
+-- Schema hợp nhất cho cài đặt mới và nâng cấp sport_store hiện có.
+-- Không xóa bảng hoặc dữ liệu; dữ liệu nghiệp vụ dùng ID số, Salespoint
+-- lưu ProductIdentifier riêng và đồng bộ tồn kho từ bảng inventory.
 -- =====================================================
 
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   username VARCHAR(100) NOT NULL UNIQUE,
   email VARCHAR(150) NOT NULL UNIQUE,
@@ -23,7 +23,7 @@ CREATE TABLE users (
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE customers (
+CREATE TABLE IF NOT EXISTS customers (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   user_id BIGINT NULL UNIQUE,
   full_name VARCHAR(150) NOT NULL,
@@ -36,18 +36,32 @@ CREATE TABLE customers (
   CONSTRAINT fk_customer_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE sports (
+CREATE TABLE IF NOT EXISTS sports (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(100) NOT NULL UNIQUE,
   description TEXT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE brands (
+INSERT INTO sports (name, description) VALUES
+  ('Bóng đá', 'Dụng cụ và trang phục bóng đá'),
+  ('Cầu lông', 'Vợt, cầu và phụ kiện cầu lông'),
+  ('Chạy bộ', 'Giày và phụ kiện chạy bộ'),
+  ('Bóng rổ', 'Dụng cụ bóng rổ'),
+  ('Bóng chuyền', 'Dụng cụ và trang phục bóng chuyền'),
+  ('Tennis', 'Vợt và phụ kiện tennis'),
+  ('Pickleball', 'Vợt và phụ kiện pickleball')
+ON DUPLICATE KEY UPDATE id = sports.id;
+
+CREATE TABLE IF NOT EXISTS brands (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(100) NOT NULL UNIQUE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE suppliers (
+INSERT INTO brands (name) VALUES
+  ('NIKE'), ('ADIDAS'), ('PUMA'), ('MIZUNO'), ('ZOCKER')
+ON DUPLICATE KEY UPDATE id = brands.id;
+
+CREATE TABLE IF NOT EXISTS suppliers (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(200) NOT NULL UNIQUE,
   phone VARCHAR(30) NULL,
@@ -56,7 +70,7 @@ CREATE TABLE suppliers (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE products (
+CREATE TABLE IF NOT EXISTS products (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(200) NOT NULL,
   brand VARCHAR(100) NOT NULL,
@@ -66,7 +80,7 @@ CREATE TABLE products (
   seller_id BIGINT NULL,
   sales_channel ENUM('ONLINE','POS','BOTH') NOT NULL DEFAULT 'BOTH',
   description TEXT NULL,
-  image_url VARCHAR(500) NOT NULL,
+  image_url VARCHAR(500) NULL,
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -77,7 +91,7 @@ CREATE TABLE products (
   INDEX idx_products_seller_active (seller_id, is_active)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE product_variants (
+CREATE TABLE IF NOT EXISTS product_variants (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   product_id BIGINT NOT NULL,
   sku VARCHAR(50) NOT NULL UNIQUE,
@@ -88,7 +102,7 @@ CREATE TABLE product_variants (
   UNIQUE KEY uk_product_size (product_id, size_label)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE supplier_products (
+CREATE TABLE IF NOT EXISTS supplier_products (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   supplier_id BIGINT NOT NULL,
   product_id BIGINT NOT NULL,
@@ -99,7 +113,7 @@ CREATE TABLE supplier_products (
   INDEX idx_supplier_products_product (product_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE inventory (
+CREATE TABLE IF NOT EXISTS inventory (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   variant_id BIGINT NOT NULL UNIQUE,
   quantity INT NOT NULL DEFAULT 0 CHECK (quantity >= 0),
@@ -109,7 +123,7 @@ CREATE TABLE inventory (
   INDEX idx_inventory_low_stock (quantity, min_stock_threshold)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE inventory_imports (
+CREATE TABLE IF NOT EXISTS inventory_imports (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   import_code VARCHAR(30) NOT NULL UNIQUE,
   supplier_id BIGINT NULL,
@@ -126,7 +140,7 @@ CREATE TABLE inventory_imports (
   INDEX idx_inventory_import_supplier (supplier_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE inventory_import_items (
+CREATE TABLE IF NOT EXISTS inventory_import_items (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   import_id BIGINT NOT NULL,
   variant_id BIGINT NOT NULL,
@@ -138,14 +152,14 @@ CREATE TABLE inventory_import_items (
   CONSTRAINT fk_import_item_variant FOREIGN KEY (variant_id) REFERENCES product_variants(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE carts (
+CREATE TABLE IF NOT EXISTS carts (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   user_id BIGINT NOT NULL UNIQUE,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_cart_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE cart_items (
+CREATE TABLE IF NOT EXISTS cart_items (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   cart_id BIGINT NOT NULL,
   variant_id BIGINT NOT NULL,
@@ -156,7 +170,7 @@ CREATE TABLE cart_items (
   UNIQUE KEY uk_cart_variant (cart_id, variant_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE orders (
+CREATE TABLE IF NOT EXISTS orders (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   order_code VARCHAR(30) NOT NULL UNIQUE,
   channel ENUM('ONLINE','POS') NOT NULL,
@@ -185,7 +199,7 @@ CREATE TABLE orders (
   INDEX idx_orders_customer (customer_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE order_items (
+CREATE TABLE IF NOT EXISTS order_items (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   order_id BIGINT NOT NULL,
   variant_id BIGINT NOT NULL,
@@ -199,7 +213,7 @@ CREATE TABLE order_items (
   CONSTRAINT fk_order_item_variant FOREIGN KEY (variant_id) REFERENCES product_variants(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE favorite_products (
+CREATE TABLE IF NOT EXISTS favorite_products (
   user_id BIGINT NOT NULL,
   product_id BIGINT NOT NULL,
   created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
@@ -208,7 +222,7 @@ CREATE TABLE favorite_products (
   CONSTRAINT fk_favorite_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE order_support_messages (
+CREATE TABLE IF NOT EXISTS order_support_messages (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   order_id BIGINT NOT NULL,
   sender_id BIGINT NULL,
@@ -220,7 +234,7 @@ CREATE TABLE order_support_messages (
   INDEX idx_support_messages_order (order_id, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE product_reviews (
+CREATE TABLE IF NOT EXISTS product_reviews (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   order_id BIGINT NOT NULL,
   product_id BIGINT NOT NULL,
@@ -235,7 +249,7 @@ CREATE TABLE product_reviews (
   INDEX idx_review_product (product_id, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE sepay_checkout_sessions (
+CREATE TABLE IF NOT EXISTS sepay_checkout_sessions (
   invoice VARCHAR(32) NOT NULL PRIMARY KEY,
   buyer_id BIGINT NOT NULL,
   total_amount DECIMAL(15,2) NOT NULL,
@@ -245,12 +259,12 @@ CREATE TABLE sepay_checkout_sessions (
 
 -- Bang legacy co trong ban dump thu hai, giu lai de tranh mat schema
 -- neu code cu van dang tham chieu.
-CREATE TABLE categories (
+CREATE TABLE IF NOT EXISTS categories (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(100) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE sport_products (
+CREATE TABLE IF NOT EXISTS sport_products (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(150) NOT NULL,
   type VARCHAR(100) NULL,
@@ -262,8 +276,8 @@ CREATE TABLE sport_products (
   active BOOLEAN DEFAULT TRUE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Cac bang noi bo Salespoint Framework
-CREATE TABLE product (
+-- Salespoint Framework 8 Catalog and inventory tables.
+CREATE TABLE IF NOT EXISTS product (
   dtype VARCHAR(31) NOT NULL,
   product_id VARCHAR(255) NOT NULL PRIMARY KEY,
   metric TINYINT NULL,
@@ -276,13 +290,13 @@ CREATE TABLE product (
   sport VARCHAR(100) NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE product_categories (
+CREATE TABLE IF NOT EXISTS product_categories (
   product_product_id VARCHAR(255) NOT NULL,
   categories VARCHAR(255) NULL,
   CONSTRAINT fk_salespoint_category_product FOREIGN KEY (product_product_id) REFERENCES product(product_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE multi_inventory_item (
+CREATE TABLE IF NOT EXISTS multi_inventory_item (
   inventory_item_id VARCHAR(255) NOT NULL PRIMARY KEY,
   quantity_amount DECIMAL(38,2) NULL,
   quantity_metric TINYINT NULL,
@@ -290,13 +304,250 @@ CREATE TABLE multi_inventory_item (
   CONSTRAINT fk_salespoint_multi_inventory_product FOREIGN KEY (product_product_id) REFERENCES product(product_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE unique_inventory_item (
+CREATE TABLE IF NOT EXISTS unique_inventory_item (
   inventory_item_id VARCHAR(255) NOT NULL PRIMARY KEY,
   quantity_amount DECIMAL(38,2) NULL,
   quantity_metric TINYINT NULL,
   product_product_id VARCHAR(255) NULL UNIQUE,
   CONSTRAINT fk_salespoint_unique_inventory_product FOREIGN KEY (product_product_id) REFERENCES product(product_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Idempotent upgrades for databases that already contain an older sport_store schema.
+DROP PROCEDURE IF EXISTS sport_store_ensure_column;
+DROP PROCEDURE IF EXISTS sport_store_ensure_index;
+DROP PROCEDURE IF EXISTS sport_store_ensure_foreign_key;
+DELIMITER $$
+CREATE PROCEDURE sport_store_ensure_column(
+  IN p_table_name VARCHAR(64),
+  IN p_column_name VARCHAR(64),
+  IN p_column_definition VARCHAR(1000)
+)
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = p_table_name
+      AND COLUMN_NAME = p_column_name
+  ) THEN
+    SET @sport_store_ddl = CONCAT(
+      'ALTER TABLE `', p_table_name, '` ADD COLUMN `', p_column_name, '` ', p_column_definition
+    );
+    PREPARE sport_store_stmt FROM @sport_store_ddl;
+    EXECUTE sport_store_stmt;
+    DEALLOCATE PREPARE sport_store_stmt;
+  END IF;
+END$$
+
+CREATE PROCEDURE sport_store_ensure_index(
+  IN p_table_name VARCHAR(64),
+  IN p_index_name VARCHAR(64),
+  IN p_column_name VARCHAR(64),
+  IN p_index_definition VARCHAR(1000)
+)
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = p_table_name
+      AND (
+        INDEX_NAME = p_index_name
+        OR (COLUMN_NAME = p_column_name AND SEQ_IN_INDEX = 1 AND NON_UNIQUE = 0)
+      )
+  ) THEN
+    SET @sport_store_ddl = CONCAT('ALTER TABLE `', p_table_name, '` ADD ', p_index_definition);
+    PREPARE sport_store_stmt FROM @sport_store_ddl;
+    EXECUTE sport_store_stmt;
+    DEALLOCATE PREPARE sport_store_stmt;
+  END IF;
+END$$
+
+CREATE PROCEDURE sport_store_ensure_foreign_key(
+  IN p_table_name VARCHAR(64),
+  IN p_constraint_name VARCHAR(64),
+  IN p_foreign_key_definition VARCHAR(1000)
+)
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.TABLE_CONSTRAINTS
+    WHERE CONSTRAINT_SCHEMA = DATABASE()
+      AND TABLE_NAME = p_table_name
+      AND CONSTRAINT_NAME = p_constraint_name
+      AND CONSTRAINT_TYPE = 'FOREIGN KEY'
+  ) THEN
+    SET @sport_store_ddl = CONCAT(
+      'ALTER TABLE `', p_table_name, '` ADD CONSTRAINT `', p_constraint_name, '` ',
+      p_foreign_key_definition
+    );
+    PREPARE sport_store_stmt FROM @sport_store_ddl;
+    EXECUTE sport_store_stmt;
+    DEALLOCATE PREPARE sport_store_stmt;
+  END IF;
+END$$
+DELIMITER ;
+
+CALL sport_store_ensure_column('products', 'seller_id', 'BIGINT NULL');
+CALL sport_store_ensure_column(
+  'products', 'sales_channel',
+  'ENUM(''ONLINE'',''POS'',''BOTH'') NOT NULL DEFAULT ''BOTH'''
+);
+CALL sport_store_ensure_column(
+  'product_variants', 'salespoint_product_id', 'VARCHAR(64) NULL'
+);
+CALL sport_store_ensure_column('orders', 'recipient_email', 'VARCHAR(150) NULL');
+CALL sport_store_ensure_column(
+  'orders', 'payment_status', 'ENUM(''UNPAID'',''PAID'') NOT NULL DEFAULT ''UNPAID'''
+);
+CALL sport_store_ensure_column('orders', 'sepay_invoice', 'VARCHAR(32) NULL');
+CALL sport_store_ensure_column('orders', 'sepay_transaction_id', 'VARCHAR(80) NULL');
+CALL sport_store_ensure_column(
+  'orders', 'stock_deducted_at_checkout', 'BOOLEAN NOT NULL DEFAULT FALSE'
+);
+CALL sport_store_ensure_column('order_items', 'base_price_snapshot', 'DECIMAL(15,2) NULL');
+CALL sport_store_ensure_column('cart_items', 'is_selected', 'BOOLEAN NOT NULL DEFAULT TRUE');
+CALL sport_store_ensure_column('inventory_imports', 'supplier_id', 'BIGINT NULL');
+CALL sport_store_ensure_column(
+  'inventory_imports', 'supplier_name', 'VARCHAR(200) NOT NULL DEFAULT '''''
+);
+CALL sport_store_ensure_column('inventory_imports', 'idempotency_key', 'VARCHAR(100) NULL');
+CALL sport_store_ensure_column(
+  'inventory_imports', 'imported_at', 'TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP'
+);
+CALL sport_store_ensure_column(
+  'inventory_import_items', 'quantity_added', 'INT NOT NULL DEFAULT 0'
+);
+CALL sport_store_ensure_column(
+  'inventory_import_items', 'subtotal',
+  'DECIMAL(15,2) GENERATED ALWAYS AS (quantity_added * unit_cost) STORED'
+);
+
+DROP PROCEDURE sport_store_ensure_column;
+
+ALTER TABLE products
+  MODIFY COLUMN category ENUM('CLOTHING','BALL','EQUIPMENT','ACCESSORY','SHOES') NOT NULL,
+  MODIFY COLUMN image_url VARCHAR(500) NULL;
+
+INSERT INTO brands (name)
+SELECT DISTINCT brand
+FROM products
+WHERE brand IS NOT NULL AND TRIM(brand) <> ''
+ON DUPLICATE KEY UPDATE id = brands.id;
+
+UPDATE inventory_imports
+SET supplier_name = supplier
+WHERE supplier_name = '' AND supplier IS NOT NULL AND supplier <> '';
+
+INSERT INTO suppliers (name)
+SELECT DISTINCT TRIM(supplier_name)
+FROM inventory_imports
+WHERE supplier_name IS NOT NULL AND TRIM(supplier_name) <> ''
+ON DUPLICATE KEY UPDATE id = suppliers.id;
+
+UPDATE inventory_imports i
+JOIN suppliers s ON s.name = TRIM(i.supplier_name)
+SET i.supplier_id = s.id
+WHERE i.supplier_id IS NULL;
+
+CALL sport_store_ensure_index(
+  'products', 'idx_products_seller_active', 'seller_id',
+  'INDEX idx_products_seller_active (seller_id, is_active)'
+);
+CALL sport_store_ensure_index(
+  'product_variants', 'salespoint_product_id', 'salespoint_product_id',
+  'UNIQUE INDEX salespoint_product_id (salespoint_product_id)'
+);
+CALL sport_store_ensure_index(
+  'orders', 'sepay_invoice', 'sepay_invoice',
+  'UNIQUE INDEX sepay_invoice (sepay_invoice)'
+);
+CALL sport_store_ensure_index(
+  'orders', 'sepay_transaction_id', 'sepay_transaction_id',
+  'UNIQUE INDEX sepay_transaction_id (sepay_transaction_id)'
+);
+CALL sport_store_ensure_index(
+  'inventory_imports', 'idx_inventory_import_supplier', 'supplier_id',
+  'INDEX idx_inventory_import_supplier (supplier_id)'
+);
+CALL sport_store_ensure_index(
+  'inventory_imports', 'idempotency_key', 'idempotency_key',
+  'UNIQUE INDEX idempotency_key (idempotency_key)'
+);
+
+CALL sport_store_ensure_foreign_key(
+  'products', 'fk_product_seller',
+  'FOREIGN KEY (seller_id) REFERENCES users(id) ON DELETE SET NULL'
+);
+CALL sport_store_ensure_foreign_key(
+  'products', 'fk_product_brand',
+  'FOREIGN KEY (brand) REFERENCES brands(name) ON UPDATE CASCADE'
+);
+CALL sport_store_ensure_foreign_key(
+  'inventory_imports', 'fk_import_supplier',
+  'FOREIGN KEY (supplier_id) REFERENCES suppliers(id) ON DELETE SET NULL'
+);
+
+DROP PROCEDURE sport_store_ensure_index;
+DROP PROCEDURE sport_store_ensure_foreign_key;
+
+START TRANSACTION;
+
+INSERT INTO supplier_products (supplier_id, product_id)
+SELECT DISTINCT i.supplier_id, v.product_id
+FROM inventory_imports i
+JOIN inventory_import_items ii ON ii.import_id = i.id
+JOIN product_variants v ON v.id = ii.variant_id
+WHERE i.supplier_id IS NOT NULL
+ON DUPLICATE KEY UPDATE product_id = supplier_products.product_id;
+
+UPDATE inventory_import_items
+SET quantity_added = quantity
+WHERE quantity_added = 0 AND quantity > 0;
+
+UPDATE orders
+SET payment_status = 'PAID'
+WHERE status = 'COMPLETED' AND payment_status = 'UNPAID'
+  AND (channel = 'POS' OR (channel = 'ONLINE' AND payment_method = 'COD'));
+
+UPDATE product_variants v
+JOIN product p ON p.sku = v.sku
+SET v.salespoint_product_id = p.product_id
+WHERE v.salespoint_product_id IS NULL;
+
+UPDATE product p
+JOIN product_variants v ON v.salespoint_product_id = p.product_id
+SET p.dtype = 'SportCatalogItem'
+WHERE p.dtype = 'Product';
+
+UPDATE product
+SET metric = 4
+WHERE metric IS NULL OR metric <> 4;
+
+UPDATE product
+SET price = CONCAT('VND ', TRIM(price))
+WHERE price IS NOT NULL
+  AND TRIM(price) <> ''
+  AND price NOT LIKE 'VND %';
+
+INSERT INTO unique_inventory_item (
+  inventory_item_id,
+  quantity_amount,
+  quantity_metric,
+  product_product_id
+)
+SELECT UUID(), COALESCE(i.quantity, 0), 4, p.product_id
+FROM product_variants v
+JOIN product p ON p.product_id = v.salespoint_product_id
+LEFT JOIN inventory i ON i.variant_id = v.id
+LEFT JOIN unique_inventory_item ui ON ui.product_product_id = p.product_id
+WHERE ui.product_product_id IS NULL;
+
+UPDATE inventory i
+JOIN product_variants v ON v.id = i.variant_id
+JOIN unique_inventory_item ui ON ui.product_product_id = v.salespoint_product_id
+SET i.quantity = CAST(ui.quantity_amount AS SIGNED)
+WHERE ui.quantity_amount IS NOT NULL
+  AND ui.quantity_metric = 4;
+
+COMMIT;
 
 DROP TRIGGER IF EXISTS orders_require_payment_before_insert;
 DROP TRIGGER IF EXISTS orders_require_payment_before_update;
@@ -318,5 +569,3 @@ BEGIN
   END IF;
 END$$
 DELIMITER ;
-
-SET FOREIGN_KEY_CHECKS = 1;

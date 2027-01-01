@@ -96,6 +96,10 @@ export class ProductFormComponent implements OnChanges, OnInit {
     return this.editingProduct ? this.editingProduct.sellerId != null : this.allowStockEdit;
   }
 
+  get adminOnlineOnly(): boolean {
+    return this.editingProduct ? this.editingProduct.sellerId == null : !this.allowStockEdit;
+  }
+
   platformPrice(priceOverride: number | null): number {
     const salePrice = priceOverride ?? this.form.controls.basePrice.value;
     const multiplier = this.isSellerPricing ? 1.05 : 1.02;
@@ -112,7 +116,7 @@ export class ProductFormComponent implements OnChanges, OnInit {
           sport: this.editingProduct.sport ?? '',
           brand: this.editingProduct.brand ?? '',
           basePrice: this.editingProduct.basePrice ?? this.editingProduct.price ?? 0,
-          salesChannel: this.editingProduct.salesChannel ?? 'BOTH',
+          salesChannel: this.adminOnlineOnly ? 'ONLINE' : this.editingProduct.salesChannel ?? 'BOTH',
           imageUrl: this.editingProduct.imageUrl ?? '',
           description: this.editingProduct.description ?? ''
         });
@@ -131,7 +135,7 @@ export class ProductFormComponent implements OnChanges, OnInit {
           sport: '',
           brand: '',
           basePrice: 0,
-          salesChannel: 'BOTH',
+          salesChannel: this.adminOnlineOnly ? 'ONLINE' : 'BOTH',
           imageUrl: '',
           description: ''
         });
@@ -184,7 +188,7 @@ export class ProductFormComponent implements OnChanges, OnInit {
       sport: raw.sport.trim(),
       brand: raw.brand.trim(),
       basePrice: Number(raw.basePrice),
-      salesChannel: raw.salesChannel,
+      salesChannel: this.adminOnlineOnly ? 'ONLINE' : raw.salesChannel,
       imageUrl: raw.imageUrl.trim(),
       description: raw.description.trim(),
       active: true,

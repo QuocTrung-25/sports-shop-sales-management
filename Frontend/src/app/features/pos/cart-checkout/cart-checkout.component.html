@@ -219,7 +219,18 @@
             <thead><tr><th>Sản phẩm</th><th class="text-end">SL</th><th class="text-end">Đơn giá</th><th class="text-end">Thành tiền</th></tr></thead>
             <tbody>
               @for (item of order.items; track item.variantId) {
-                <tr><td>{{ item.productName }} · size {{ item.sizeLabel }}</td><td class="text-end">{{ item.quantity }}</td><td class="text-end">{{ item.unitPrice | currency:'VND':'symbol':'1.0-0' }}</td><td class="text-end">{{ item.lineTotal | currency:'VND':'symbol':'1.0-0' }}</td></tr>
+                <tr>
+                  <td>
+                    <div class="fw-semibold">{{ item.productName }}</div>
+                    <div class="small text-secondary">
+                      @if (item.sku) { <span>SKU {{ item.sku }} · </span> }
+                      Size {{ item.sizeLabel }}
+                    </div>
+                  </td>
+                  <td class="text-end">{{ item.quantity }}</td>
+                  <td class="text-end">{{ item.unitPrice | currency:'VND':'symbol':'1.0-0' }}</td>
+                  <td class="text-end">{{ item.lineTotal | currency:'VND':'symbol':'1.0-0' }}</td>
+                </tr>
               }
             </tbody>
           </table>

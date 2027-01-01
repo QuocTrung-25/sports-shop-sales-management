@@ -3,7 +3,7 @@ import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
-import { CustomerOrder, CustomerOrderDetail, OnlineOrder, OnlineOrderRequest, Order, OrderFilters, PosOrderRequest } from '../models/order.model';
+import { CustomerOrder, CustomerOrderDetail, OnlineOrder, OnlineOrderRequest, Order, OrderFilters, OrderPaymentStatus, PosOrderRequest } from '../models/order.model';
 
 @Injectable({ providedIn: 'root' })
 export class OrderService {
@@ -65,6 +65,16 @@ export class OrderService {
     return this.http.get<Order[]>(this.url, { params });
   }
 
+  searchAdminUnassignedOrders(filters: OrderFilters = {}): Observable<Order[]> {
+    let params = new HttpParams();
+    for (const [key, value] of Object.entries(filters)) {
+      if (value !== undefined && value !== null && value !== '') {
+        params = params.set(key, String(value));
+      }
+    }
+    return this.http.get<Order[]>(`${environment.apiUrl}/admin/orders/unassigned`, { params });
+  }
+
   get(id: number): Observable<Order> {
     return this.http.get<Order>(`${this.url}/${id}`);
   }
@@ -105,5 +115,26 @@ export class OrderService {
 
   completeSeller(id: number): Observable<Order> {
     return this.http.post<Order>(`${environment.apiUrl}/seller/orders/${id}/complete`, {});
+  }
+
+  confirmUnassignedOrder(id: number): Observable<Order> {
+    return this.http.post<Order>(`${environment.apiUrl}/admin/orders/unassigned/${id}/confirm`, {});
+  }
+
+  rejectUnassignedOrder(id: number): Observable<Order> {
+    return this.http.post<Order>(`${environment.apiUrl}/admin/orders/unassigned/${id}/reject`, {});
+  }
+
+  cancelUnassignedOrder(id: number): Observable<Order> {
+    return this.http.post<Order>(`${environment.apiUrl}/admin/orders/unassigned/${id}/cancel`, {});
+  }
+
+  completeUnassignedOrder(id: number): Observable<Order> {
+    return this.http.post<Order>(`${environment.apiUrl}/admin/orders/unassigned/${id}/complete`, {});
+  }
+
+  collectUnassignedCod(id: number): Observable<{ paymentStatus: OrderPaymentStatus }> {
+    return this.http.post<{ paymentStatus: OrderPaymentStatus }>(
+      `${environment.apiUrl}/admin/orders/unassigned/${id}/collect-cod`, {});
   }
 }

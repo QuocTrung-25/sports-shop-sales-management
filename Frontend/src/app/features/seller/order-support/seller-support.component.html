@@ -1,6 +1,6 @@
 <section class="container py-4">
   <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-    <h2 class="h4 mb-0">Hỗ trợ đơn hàng</h2>
+    <h2 class="h4 mb-0">Nhắn tin</h2>
     <button type="button" class="btn btn-outline-secondary" [disabled]="loading()" (click)="refresh()">Tải lại</button>
   </div>
 
@@ -10,7 +10,7 @@
   @if (!loaded() && !error()) {
     <p class="text-secondary" role="status">Đang tải cuộc trò chuyện…</p>
   } @else if (loaded() && !conversations().length) {
-    <p class="text-secondary">Chưa có tin nhắn hỗ trợ đơn hàng.</p>
+    <p class="text-secondary">Chưa có cuộc trò chuyện nào.</p>
   }
 
   <ul class="list-unstyled d-grid gap-2">

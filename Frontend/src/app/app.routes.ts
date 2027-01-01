@@ -8,6 +8,7 @@ import { CustomersComponent } from './features/customers/customers.component';
 import { AdminUsersComponent } from './features/admin/admin-users.component';
 import { AdminReportComponent } from './features/admin/admin-report.component';
 import { AdminOrdersComponent } from './features/admin/admin-orders.component';
+import { AdminUnassignedOrdersComponent } from './features/admin/admin-unassigned-orders.component';
 import { DashboardComponent } from './features/dashboard/dashboard.component';
 import { OrderHistoryComponent } from './features/pos/order-history/order-history.component';
 import { SellerDashboardComponent } from './features/dashboard/seller-dashboard.component';
@@ -60,6 +61,8 @@ export const routes: Routes = [
   { path: 'admin/users', component: AdminUsersComponent, canActivate: [adminGuard] },
   { path: 'admin/reports', component: AdminReportComponent, canActivate: [adminGuard] },
   { path: 'admin/orders', component: AdminOrdersComponent, canActivate: [adminGuard] },
+  { path: 'admin/unassigned-orders', component: AdminUnassignedOrdersComponent, canActivate: [adminGuard] },
+  { path: 'admin/messages', canActivate: [adminGuard], loadComponent: () => import('./features/seller/order-support/seller-support.component').then(m => m.SellerSupportComponent) },
   { path: 'admin/inventory', component: InventoryComponent, canActivate: [adminGuard] },
   { path: 'admin/imports', component: InventoryImportComponent, canActivate: [adminGuard] },
   { path: 'admin/suppliers', component: AdminSuppliersComponent, canActivate: [adminGuard] },

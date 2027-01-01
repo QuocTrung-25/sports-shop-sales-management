@@ -209,7 +209,10 @@ public class BuyerOrderService {
         var images = ids.isEmpty() ? Map.<Long, String>of() : variants.findImagesByVariantId(ids).stream()
                 .collect(Collectors.toMap(ProductVariantRepository.VariantImage::getVariantId,
                         ProductVariantRepository.VariantImage::getImageUrl));
-        return placed.stream().map(order -> OrderService.toResponse(order, images)).toList();
+        var skus = ids.isEmpty() ? Map.<Long, String>of() : variants.findSkusByVariantIdIn(ids).stream()
+                .collect(Collectors.toMap(ProductVariantRepository.VariantSku::getVariantId,
+                        ProductVariantRepository.VariantSku::getSku));
+        return placed.stream().map(order -> OrderService.toResponse(order, images, skus)).toList();
     }
 
     @Transactional(readOnly = true)

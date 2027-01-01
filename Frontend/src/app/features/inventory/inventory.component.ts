@@ -155,6 +155,7 @@ export class InventoryComponent implements OnInit {
         this.successMessage.set(`Đã cập nhật tồn kho SKU ${updated.sku} thành ${updated.stock}.`);
         this.notifications.show(`Đã cập nhật tồn kho SKU ${updated.sku} thành ${updated.stock}.`, 'success');
         this.loadInventory();
+        if (this.isAdmin) this.loadLowStock();
       },
       error: (err) => {
         this.updatingVariantId.set(null);

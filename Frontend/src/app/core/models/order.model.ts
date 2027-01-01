@@ -5,6 +5,7 @@ export type PaymentMethod = 'CASH' | 'TRANSFER' | 'COD';
 export interface OrderItem {
   variantId: number;
   productName: string;
+  sku?: string | null;
   sizeLabel: string;
   quantity: number;
   unitPrice: number;
@@ -89,6 +90,7 @@ export interface CustomerOrderDetail extends CustomerOrder {
 export interface CustomerOrderLine {
   variantId: Order['id'];
   productName: string;
+  sku?: string | null;
   imageUrl?: string | null;
   sizeLabel: string;
   quantity: number;

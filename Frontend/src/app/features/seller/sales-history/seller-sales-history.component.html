@@ -93,7 +93,12 @@
                         <tbody>
                           @for (item of order.items; track item.variantId) {
                             <tr>
-                              <td>{{ item.productName }}</td>
+                              <td>
+                                <div class="fw-semibold">{{ item.productName }}</div>
+                                @if (item.sku) {
+                                  <div class="small text-secondary">SKU {{ item.sku }}</div>
+                                }
+                              </td>
                               <td>{{ item.sizeLabel }}</td>
                               <td class="text-center">{{ item.quantity }}</td>
                               <td class="text-end text-nowrap">

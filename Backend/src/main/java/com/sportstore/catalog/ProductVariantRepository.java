@@ -36,4 +36,16 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
         Long getVariantId();
         String getImageUrl();
     }
+
+    @Query("""
+            select variant.id as variantId, variant.sku as sku
+            from ProductVariant variant
+            where variant.id in :ids
+            """)
+    List<VariantSku> findSkusByVariantIdIn(@Param("ids") Collection<Long> variantIds);
+
+    interface VariantSku {
+        Long getVariantId();
+        String getSku();
+    }
 }

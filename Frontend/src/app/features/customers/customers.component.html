@@ -78,6 +78,7 @@
                         <div>
                           <div class="fw-semibold">{{ item.productName }}</div>
                           <div class="small text-secondary">
+                            @if (item.sku) { <span>SKU {{ item.sku }} · </span> }
                             Cỡ {{ item.sizeLabel }} · {{ item.quantity }} × {{ item.unitPrice | currency:'VND':'symbol':'1.0-0' }}
                           </div>
                         </div>

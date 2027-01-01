@@ -93,7 +93,13 @@
             <div class="border-top pt-2">
               @for (item of order.items; track item.variantId) {
                 <div class="d-flex justify-content-between gap-2 py-2 border-bottom small">
-                  <span>{{ item.productName }} · size {{ item.sizeLabel }} × {{ item.quantity }}</span>
+                  <span>
+                    <span class="d-block fw-semibold">{{ item.productName }}</span>
+                    <span class="text-secondary">
+                      @if (item.sku) { <span>SKU {{ item.sku }} · </span> }
+                      Size {{ item.sizeLabel }} × {{ item.quantity }}
+                    </span>
+                  </span>
                   <strong class="text-nowrap">{{ item.lineTotal | currency:'VND':'symbol':'1.0-0' }}</strong>
                 </div>
               }

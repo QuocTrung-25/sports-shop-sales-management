@@ -125,6 +125,7 @@
                     <select class="form-select form-select-sm" formControlName="category">
                       <option value="">-- Chọn loại --</option>
                       <option value="CLOTHING">Quần áo</option>
+                      <option value="SHOES">Giày</option>
                       <option value="BALL">Bóng</option>
                       <option value="EQUIPMENT">Dụng cụ</option>
                       <option value="ACCESSORY">Phụ kiện</option>
@@ -173,7 +174,7 @@
                     <small class="text-secondary d-block">Tự điền theo giá nhập cơ bản hiện tại; có thể chỉnh thành giá nhập mới, kể cả khi tồn kho đang bằng 0.</small>
                   } -->
                   @if (line.controls.mode.value === 'NEW') {
-                    <small class="text-secondary d-block">Giá nhập cơ bản; giá bán admin tự tính:
+                    <small class="text-secondary d-block">Admin chỉ bán online. Giá bán tự tính:
                       {{ adminSalePrice(line.controls.unitCost.value) | currency:'VND':'symbol':'1.0-0' }} (+2%).</small>
                   }
                 </div>

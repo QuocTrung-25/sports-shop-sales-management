@@ -68,7 +68,13 @@
                     <tbody>
                       @for (item of order.items; track item.variantId) {
                         <tr>
-                          <td>{{ item.productName }} <span class="text-secondary">· {{ item.sizeLabel }}</span></td>
+                          <td>
+                            <div class="fw-semibold">{{ item.productName }}</div>
+                            <div class="small text-secondary">
+                              @if (item.sku) { <span>SKU {{ item.sku }} · </span> }
+                              Size {{ item.sizeLabel }}
+                            </div>
+                          </td>
                           <td class="text-center">{{ item.quantity }}</td>
                           <td class="text-end text-nowrap">{{ item.unitPrice | currency:'VND':'symbol':'1.0-0' }}</td>
                         </tr>
@@ -84,7 +90,7 @@
                 <strong>Tổng tiền: {{ order.totalAmount | currency:'VND':'symbol':'1.0-0' }}</strong>
                 <button type="button" class="btn btn-primary" (click)="supportOrder.set(order)">
                   <i class="bi bi-chat-dots me-1" aria-hidden="true"></i>
-                  {{ order.status === 'CANCELLED' ? 'Xem tin nhắn với seller' : 'Nhắn tin với seller' }}
+                  {{ order.status === 'CANCELLED' ? 'Xem tin nhắn' : 'Nhắn tin' }}
                 </button>
               </div>
             </div>

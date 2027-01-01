@@ -93,7 +93,9 @@ export class CartService {
     } catch (error) {
       if (this.buyer() !== owner) return false;
       if (refreshing) this.snapshot.set(null);
-      const detail = error instanceof HttpErrorResponse ? error.error?.detail : undefined;
+      const detail = error instanceof HttpErrorResponse
+        ? error.error?.detail ?? error.error?.message ?? error.error?.title
+        : undefined;
       this.activity.set({ owner, busy: false, error: typeof detail === 'string' ? detail
         : (refreshing ? 'Không thể tải giỏ hàng. Vui lòng thử lại.' : 'Không thể cập nhật giỏ hàng. Vui lòng thử lại.') });
       if (error instanceof HttpErrorResponse && error.status === 401) {
