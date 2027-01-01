@@ -1,1 +1,137 @@
-<!-- TODO: Bổ sung giao diện dashboard. -->
+<section class="container py-4 admin-dashboard">
+  <div class="mb-3">
+    <p class="text-uppercase text-secondary fw-semibold mb-1">Bảng điều khiển</p>
+    <h1 class="h3 mb-1">Tổng quan cửa hàng</h1>
+    <p class="text-secondary mb-0">Truy cập nhanh các khu vực quản lý SportHub.</p>
+  </div>
+
+  <div class="admin-welcome-banner dashboard-welcome-banner mb-3">
+    <div>
+      <span class="admin-welcome-eyebrow"><i class="bi bi-stars"></i> SPORTHUB WORKSPACE</span>
+      <h2>Chào mừng trở lại, {{ username }}!</h2>
+      <p class="mb-0">Theo dõi hoạt động kinh doanh, sản phẩm và đội ngũ của bạn tại đây.</p>
+    </div>
+    <i class="bi bi-trophy-fill admin-welcome-icon" aria-hidden="true"></i>
+  </div>
+
+  @if (summaryError()) {
+    <div class="alert alert-danger" role="alert">{{ summaryError() }}</div>
+  }
+
+  <div class="dashboard-kpi-grid mb-4">
+    <article class="card card-body shadow-sm dashboard-kpi-card">
+      <span class="text-secondary">Mua vào</span>
+      @if (summaryLoading()) {
+        <span class="placeholder-glow"><span class="placeholder col-8"></span></span>
+      } @else {
+        @if (summary(); as data) {
+          <strong class="fs-4">{{ data.totalImportCost | currency:'VND':'symbol':'1.0-0' }}</strong>
+          <small class="text-secondary">Tổng giá trị phiếu nhập</small>
+        } @else {
+          <strong class="fs-4">—</strong>
+        }
+      }
+    </article>
+    <article class="card card-body shadow-sm dashboard-kpi-card">
+      <span class="text-secondary">Bán ra sản phẩm admin</span>
+      @if (summaryLoading()) {
+        <span class="placeholder-glow"><span class="placeholder col-5"></span></span>
+      } @else {
+        @if (summary(); as data) {
+          <strong class="fs-4">{{ data.adminSales | currency:'VND':'symbol':'1.0-0' }}</strong>
+          <small class="text-secondary">Không gồm doanh thu gộp seller</small>
+        } @else {
+          <strong class="fs-4">—</strong>
+        }
+      }
+    </article>
+    <article class="card card-body shadow-sm dashboard-kpi-card">
+      <span class="text-secondary">Doanh thu phí sàn</span>
+      @if (summaryLoading()) {
+        <span class="placeholder-glow"><span class="placeholder col-7"></span></span>
+      } @else {
+        @if (summary(); as data) {
+          <strong class="fs-4 text-success">{{ data.sellerCommission | currency:'VND':'symbol':'1.0-0' }}</strong>
+          <small class="text-secondary">5% đơn online seller</small>
+        } @else {
+          <strong class="fs-4">—</strong>
+        }
+      }
+    </article>
+  </div>
+
+  <div class="dashboard-middle-grid mb-4">
+    <section class="card shadow-sm dashboard-chart-card" aria-labelledby="dashboard-chart-heading">
+      <div class="card-header dashboard-card-heading">
+        <div>
+          <h2 id="dashboard-chart-heading" class="h6 mb-1">Mua vào, bán ra admin và doanh thu phí sàn</h2>
+          <p class="small text-secondary mb-0">{{ periodLabel() }} · Phí sàn là 5% đơn online seller</p>
+        </div>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Kỳ biểu đồ tổng quan">
+          <button type="button" class="btn" [class.btn-primary]="chartPeriod() === 'MONTH'" [class.btn-outline-secondary]="chartPeriod() !== 'MONTH'" (click)="selectChartPeriod('MONTH')">Tháng</button>
+          <button type="button" class="btn" [class.btn-primary]="chartPeriod() === 'YEAR'" [class.btn-outline-secondary]="chartPeriod() !== 'YEAR'" (click)="selectChartPeriod('YEAR')">Năm</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="dashboard-chart-legend mb-2">
+          <span><i class="dashboard-chart-swatch dashboard-chart-purchase"></i>Mua vào</span>
+          <span><i class="dashboard-chart-swatch dashboard-chart-admin-sales"></i>Bán ra sản phẩm admin</span>
+          <span><i class="dashboard-chart-swatch dashboard-chart-commission"></i>Doanh thu phí sàn 5%</span>
+        </div>
+        @if (reportLoading()) {
+          <p class="text-secondary mb-0" role="status">Đang tải biểu đồ...</p>
+        } @else if (reportError()) {
+          <div class="alert alert-danger mb-0" role="alert">{{ reportError() }}</div>
+        } @else if (chartHasData()) {
+          <div class="dashboard-chart-scroll">
+            <svg class="dashboard-chart-svg" viewBox="0 0 900 270" role="img" aria-label="Biểu đồ mua vào, bán ra admin và doanh thu phí sàn">
+              <line x1="0" y1="220" x2="900" y2="220" stroke="#cbd5e1" stroke-width="1" />
+              @for (bar of chartBars(); track bar.label + $index) {
+                <rect [attr.x]="bar.purchaseX" [attr.y]="bar.purchaseY" [attr.width]="bar.barWidth"
+                  [attr.height]="bar.purchaseHeight" rx="3" [attr.fill]="bar.purchaseFill">
+                  <title>{{ 'Mua vào · ' + bar.label + ': ' + vnd(bar.purchaseCost) }}</title>
+                </rect>
+                <rect [attr.x]="bar.adminSalesX" [attr.y]="bar.adminSalesY" [attr.width]="bar.barWidth"
+                  [attr.height]="bar.adminSalesHeight" rx="3" [attr.fill]="bar.adminSalesFill">
+                  <title>{{ 'Bán ra sản phẩm admin · ' + bar.label + ': ' + vnd(bar.adminSales) }}</title>
+                </rect>
+                <rect [attr.x]="bar.commissionX" [attr.y]="bar.commissionY" [attr.width]="bar.barWidth"
+                  [attr.height]="bar.commissionHeight" rx="3" [attr.fill]="bar.commissionFill">
+                  <title>{{ 'Doanh thu phí sàn 5% · ' + bar.label + ': ' + vnd(bar.sellerCommission) }}</title>
+                </rect>
+                @if (bar.showLabel) {
+                  <text [attr.x]="bar.labelX" y="248" text-anchor="middle" class="dashboard-chart-label">{{ bar.label }}</text>
+                }
+              }
+            </svg>
+          </div>
+        } @else {
+          <div class="dashboard-empty-state">Chưa có dữ liệu doanh thu trong kỳ này.</div>
+        }
+      </div>
+    </section>
+
+  </div>
+
+  <section class="card shadow-sm dashboard-shortcuts-card" aria-labelledby="quick-access-heading">
+    <div class="card-header"><h2 id="quick-access-heading" class="h6 mb-0">Truy cập nhanh</h2></div>
+    <div class="dashboard-quick-grid">
+      <a class="admin-shortcut-card" routerLink="/admin/products">
+        <span class="admin-shortcut-icon"><i class="bi bi-box-seam"></i></span>
+        <strong>Sản phẩm</strong><i class="bi bi-arrow-up-right ms-auto"></i>
+      </a>
+      <a class="admin-shortcut-card" routerLink="/admin/users">
+        <span class="admin-shortcut-icon"><i class="bi bi-people"></i></span>
+        <strong>Nhân viên</strong><i class="bi bi-arrow-up-right ms-auto"></i>
+      </a>
+      <a class="admin-shortcut-card" routerLink="/admin/reports">
+        <span class="admin-shortcut-icon"><i class="bi bi-graph-up"></i></span>
+        <strong>Báo cáo</strong><i class="bi bi-arrow-up-right ms-auto"></i>
+      </a>
+      <a class="admin-shortcut-card" routerLink="/admin/unassigned-orders">
+        <span class="admin-shortcut-icon"><i class="bi bi-receipt"></i></span>
+        <strong>Đơn hàng</strong><i class="bi bi-arrow-up-right ms-auto"></i>
+      </a>
+    </div>
+  </section>
+</section>

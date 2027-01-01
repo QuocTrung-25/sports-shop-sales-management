@@ -1,0 +1,137 @@
+<section class="container-fluid py-4 seller-products-page">
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+      <p class="text-uppercase text-primary fw-semibold mb-1">Tra cứu</p>
+      <h2 class="h3 mb-0">Sản phẩm của tôi</h2>
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <span class="badge text-bg-secondary fs-6">{{ products().length }} sản phẩm</span>
+      <span class="badge text-bg-warning fs-6">{{ lowStockCount() }} biến thể sắp hết</span>
+      <button type="button" class="btn btn-primary" (click)="openCreate()">+ Thêm sản phẩm mới</button>
+    </div>
+  </div>
+
+  @if (showForm()) {
+    <app-product-form
+      [editingProduct]="editingProduct()"
+      [serverError]="formError()"
+      [saving]="saving()"
+      (productSaved)="saveProduct($event)"
+      (cancelled)="cancelForm()" />
+  }
+
+  <form class="card card-body shadow-sm mb-4" (ngSubmit)="search()">
+    <div class="row g-3 align-items-end">
+      <div class="col-md-6 col-xl-3">
+        <label class="form-label" for="seller-product-name">Tên sản phẩm</label>
+        <input id="seller-product-name" class="form-control" name="name" [(ngModel)]="name" placeholder="Ví dụ: giày chạy bộ">
+      </div>
+      <div class="col-md-6 col-xl-3">
+        <label class="form-label" for="seller-product-sport">Môn thể thao</label>
+        <input id="seller-product-sport" class="form-control" name="sport" [(ngModel)]="sport" placeholder="Ví dụ: Chạy bộ">
+      </div>
+      <div class="col-md-6 col-xl-2">
+        <label class="form-label" for="seller-product-sku">SKU</label>
+        <input id="seller-product-sku" class="form-control" name="sku" [(ngModel)]="sku" placeholder="Nhập SKU">
+      </div>
+      <div class="col-md-6 col-xl-2">
+        <label class="form-label" for="seller-product-size">Kích cỡ</label>
+        <input id="seller-product-size" class="form-control" name="size" [(ngModel)]="size" placeholder="Ví dụ: 40, M">
+      </div>
+      <div class="col-xl-2 d-grid">
+        <button class="btn btn-primary" type="submit" [disabled]="loading()">
+          <i class="bi bi-search me-1"></i>{{ loading() ? 'Đang tìm...' : 'Tìm sản phẩm' }}
+        </button>
+      </div>
+    </div>
+  </form>
+
+  @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+  @if (loadError()) {
+    <div class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center gap-2" role="alert">
+      <span>{{ loadError() }}</span>
+      <button type="button" class="btn btn-sm btn-outline-danger" (click)="loadProducts()">Thử tải lại</button>
+    </div>
+  } @else if (loading()) {
+    <div class="text-center text-secondary py-5" role="status">Đang tải dữ liệu sản phẩm...</div>
+  } @else if (products().length === 0) {
+    <div class="card shadow-sm">
+      <div class="card-body text-center py-5">
+        <i class="bi bi-box-seam display-5 text-secondary" aria-hidden="true"></i>
+        <h3 class="h5 mt-3">Bạn chưa có sản phẩm nào</h3>
+        <p class="text-secondary mb-3">Thêm sản phẩm đầu tiên để bắt đầu bán hàng.</p>
+        <button type="button" class="btn btn-primary" (click)="openCreate()">+ Thêm sản phẩm ngay</button>
+      </div>
+    </div>
+  } @else {
+    <div class="card shadow-sm">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr><th>Sản phẩm</th><th>Môn thể thao</th><th>Kênh bán</th><th>SKU</th><th>Kích cỡ</th><th class="text-end">Giá nhập</th><th class="text-end">Giá tại quầy</th><th class="text-end">Giá trên sàn (+5%)</th><th class="text-end">Lãi/quầy</th><th class="text-end">Tồn kho</th><th>Thao tác</th></tr>
+          </thead>
+          <tbody>
+            @for (row of rows(); track row.product.id) {
+              <tr>
+                <td>
+                  @if (row.product.imageUrl) {
+                    <img class="seller-product-thumbnail me-2" [src]="row.product.imageUrl" [alt]="row.product.name">
+                  }
+                  <strong>{{ row.product.name }}</strong><small class="d-block text-secondary">{{ row.product.brand }}</small>
+                </td>
+                <td>{{ row.product.sport }}</td>
+                <td>
+                  @switch (row.product.salesChannel) {
+                    @case ('ONLINE') { <span class="badge text-bg-info">Online</span> }
+                    @case ('POS') { <span class="badge text-bg-warning">Tại quầy</span> }
+                    @default { <span class="badge text-bg-success">Online + quầy</span> }
+                  }
+                </td>
+                <td class="font-monospace">
+                  @for (variant of row.variants; track variant.id) {
+                    <span class="d-block">{{ variant.sku }}</span>
+                  }
+                </td>
+                <td><span class="badge text-bg-light border">{{ sizeSummary(row) }}</span></td>
+                <td class="text-end text-nowrap">{{ row.product.basePrice | currency:'VND':'symbol':'1.0-0' }}</td>
+                <td class="text-end text-nowrap">
+                  @for (variant of row.variants; track variant.id) {
+                    <span class="d-block">{{ price(row.product, variant) | currency:'VND':'symbol':'1.0-0' }}</span>
+                  }
+                </td>
+                <td class="text-end text-nowrap">
+                  @for (variant of row.variants; track variant.id) {
+                    <span class="d-block">{{ onlinePrice(row.product, variant) | currency:'VND':'symbol':'1.0-0' }}</span>
+                  }
+                </td>
+                <td class="text-end text-nowrap">
+                  @for (variant of row.variants; track variant.id) {
+                    <span class="d-block">{{ profit(row.product, variant) | currency:'VND':'symbol':'1.0-0' }}</span>
+                  }
+                </td>
+                <td class="text-end">
+                  @for (variant of row.variants; track variant.id) {
+                    <span class="badge d-block mb-1" [class]="stockClass(variant.stock)">{{ variant.stock }}</span>
+                  }
+                </td>
+                <td>
+                  <div class="d-flex gap-1">
+                    <button type="button" class="btn btn-sm btn-outline-primary" (click)="openEdit(row.product)">Sửa</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" (click)="deactivateProduct(row.product)">Ngừng bán</button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="11" class="text-center text-secondary py-5">
+                  {{ hasActiveFilters() ? 'Không tìm thấy sản phẩm phù hợp với bộ lọc.' : 'Sản phẩm chưa có biến thể để hiển thị.' }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <p class="small text-secondary mt-2 mb-0">Danh sách chỉ gồm sản phẩm do tài khoản seller này đăng bán.</p>
+  }
+</section>

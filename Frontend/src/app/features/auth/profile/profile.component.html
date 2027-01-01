@@ -1,0 +1,66 @@
+<main class="container py-4">
+  <section class="card mx-auto" style="max-width: 680px">
+    <div class="card-body p-4">
+      <h1 class="h4 mb-4">Hồ sơ cá nhân</h1>
+      @if (profile(); as account) {
+        @if (editing()) {
+          <form [formGroup]="form" (ngSubmit)="save()">
+            <fieldset [disabled]="saving()" class="row g-3 mb-4">
+              <div class="col-12">
+                <label for="profile-full-name" class="form-label">Họ và tên</label>
+                <input id="profile-full-name" class="form-control" formControlName="fullName" autocomplete="name" required>
+              </div>
+              <div class="col-12">
+                <label for="profile-username" class="form-label">Tên đăng nhập</label>
+                <input id="profile-username" class="form-control" formControlName="username"
+                       autocomplete="username" aria-describedby="profile-username-help" required>
+                <div id="profile-username-help" class="form-text">Tối thiểu 4 ký tự.</div>
+              </div>
+              <div class="col-sm-7">
+                <label for="profile-email" class="form-label">Email</label>
+                <input id="profile-email" type="email" class="form-control" formControlName="email" autocomplete="email" required>
+              </div>
+              <div class="col-sm-5">
+                <label for="profile-phone" class="form-label">Số điện thoại</label>
+                <input id="profile-phone" type="tel" class="form-control" formControlName="phone" autocomplete="tel">
+              </div>
+            </fieldset>
+            <dl class="row mb-3">
+              <dt class="col-sm-4">Vai trò</dt>
+              <dd class="col-sm-8">{{ roleLabels[account.role] }}</dd>
+            </dl>
+            @if (saveError()) { <p class="alert alert-danger" role="alert">{{ saveError() }}</p> }
+            <div class="d-flex flex-wrap gap-2">
+              <button type="submit" class="btn btn-primary" [disabled]="form.invalid || saving()">
+                {{ saving() ? 'Đang lưu…' : 'Lưu thay đổi' }}
+              </button>
+              <button type="button" class="btn btn-outline-secondary" (click)="cancelEditing()" [disabled]="saving()">Hủy</button>
+            </div>
+          </form>
+        } @else {
+          @if (saved()) { <p class="alert alert-success" role="status">Đã cập nhật hồ sơ cá nhân.</p> }
+          <dl class="row mb-4">
+            <dt class="col-sm-4">Họ và tên</dt>
+            <dd class="col-sm-8 text-break">{{ account.fullName }}</dd>
+            <dt class="col-sm-4">Tên đăng nhập</dt>
+            <dd class="col-sm-8 text-break">{{ account.username }}</dd>
+            <dt class="col-sm-4">Email</dt>
+            <dd class="col-sm-8 text-break">{{ account.email }}</dd>
+            <dt class="col-sm-4">Số điện thoại</dt>
+            <dd class="col-sm-8">{{ account.phone || 'Chưa cập nhật' }}</dd>
+            <dt class="col-sm-4">Vai trò</dt>
+            <dd class="col-sm-8">{{ roleLabels[account.role] }}</dd>
+          </dl>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-primary" (click)="startEditing(account)">Chỉnh sửa hồ sơ</button>
+            <a class="btn btn-outline-primary" routerLink="/account/password">Đổi mật khẩu</a>
+          </div>
+        }
+      } @else if (error()) {
+        <p class="alert alert-danger mb-0" role="alert">Không thể tải thông tin cá nhân. Vui lòng thử lại.</p>
+      } @else {
+        <p class="text-body-secondary mb-0" role="status">Đang tải thông tin cá nhân…</p>
+      }
+    </div>
+  </section>
+</main>

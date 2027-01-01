@@ -1,9 +1,15 @@
-<nav class="navbar navbar-dark bg-dark">
-  <div class="container">
-    <a class="navbar-brand" href="/">Sport Store</a>
-  </div>
-</nav>
+<div class="app-shell" [class.app-shell-admin]="auth.getRole() === 'ROLE_ADMIN' && !isSellerArea">
+  @if (auth.getRole() === 'ROLE_ADMIN' && !isSellerArea) {
+    <app-sidebar />
+  }
 
-<main>
-  <router-outlet />
-</main>
+  <div class="app-main-area">
+    @if (!isSellerArea) {
+      <app-navbar />
+    }
+    <main class="app-main-content" [class.app-main-content-seller]="isSellerArea">
+      <router-outlet />
+    </main>
+  </div>
+</div>
+<app-toast-container />

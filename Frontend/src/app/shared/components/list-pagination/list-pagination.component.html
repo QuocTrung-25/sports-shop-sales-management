@@ -1,0 +1,19 @@
+@if (pageCount() > 1) {
+  <nav class="d-flex flex-wrap justify-content-center gap-2 mt-4" [attr.aria-label]="label()">
+    <button type="button" class="btn btn-light border fw-semibold text-nowrap" [disabled]="page() === 1"
+            (click)="pageChange.emit(1)">Trang đầu</button>
+    <button type="button" class="btn btn-light border fw-semibold" [disabled]="page() === 1"
+            (click)="pageChange.emit(page() - 1)">Trước</button>
+    @for (number of pages(); track number) {
+      <button type="button" class="btn border px-3 fw-semibold" [class.btn-dark]="number === page()"
+              [class.border-dark]="number === page()" [class.btn-light]="number !== page()"
+              [attr.aria-label]="'Trang ' + number" [attr.aria-current]="number === page() ? 'page' : null"
+              (click)="pageChange.emit(number)">{{ number }}</button>
+    }
+    <button type="button" class="btn btn-light border fw-semibold text-nowrap" [disabled]="page() === pageCount()"
+            (click)="pageChange.emit(page() + 1)">Kế tiếp</button>
+    <button type="button" class="btn btn-light border fw-semibold text-nowrap" [disabled]="page() === pageCount()"
+            (click)="pageChange.emit(pageCount())">Cuối cùng</button>
+    <span class="visually-hidden" role="status">Đang hiển thị trang {{ page() }}.</span>
+  </nav>
+}

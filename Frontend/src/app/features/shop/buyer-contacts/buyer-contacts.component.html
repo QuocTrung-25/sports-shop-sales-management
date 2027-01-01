@@ -1,0 +1,110 @@
+<main class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <p class="text-uppercase text-primary fw-semibold mb-1">Buyer</p>
+      <h1 class="h3 mb-1">Liên hệ với seller</h1>
+      <p class="text-secondary mb-0">Chọn đơn hàng để xem sản phẩm đã mua hoặc nhắn tin với seller của đơn đó.</p>
+    </div>
+    <a class="btn btn-outline-primary" routerLink="/account/orders">Đơn hàng của tôi</a>
+  </div>
+
+  @if (error()) {
+    <div class="alert alert-danger d-flex flex-wrap align-items-center justify-content-between gap-2" role="alert">
+      <span>{{ error() }}</span>
+      <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="loading()" (click)="load()">Thử lại</button>
+    </div>
+  }
+
+  @if (loading()) {
+    <p role="status" class="text-secondary">Đang tải đơn hàng…</p>
+  } @else if (!error() && !orders().length) {
+    <section class="card text-center mx-auto" style="max-width: 42rem">
+      <div class="card-body p-4 p-md-5">
+        <i class="bi bi-chat-square-text display-5 text-secondary" aria-hidden="true"></i>
+        <h2 class="h5 mt-3">Bạn chưa có liên hệ với seller</h2>
+        <p class="text-secondary">Bạn chưa mua sản phẩm nào nên chưa có cuộc trò chuyện với seller.</p>
+        <a class="btn btn-primary" routerLink="/account/orders">Mua ngay</a>
+      </div>
+    </section>
+  } @else if (!error()) {
+    <div class="card mb-4">
+      <div class="card-body">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-8">
+            <label for="buyer-contact-search" class="form-label">Tìm theo mã đơn hoặc sản phẩm</label>
+            <input id="buyer-contact-search" class="form-control" [(ngModel)]="query" placeholder="Nhập mã đơn hoặc tên sản phẩm">
+          </div>
+          <div class="col-md-4">
+            <label for="buyer-contact-status" class="form-label">Lọc trạng thái đơn</label>
+            <select id="buyer-contact-status" class="form-select" [(ngModel)]="status">
+              <option value="">Tất cả trạng thái</option>
+              <option value="PENDING">Chờ xác nhận</option>
+              <option value="CONFIRMED">Đã xác nhận</option>
+              <option value="COMPLETED">Hoàn tất</option>
+              <option value="CANCELLED">Đã hủy</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    @if (filteredOrders().length) {
+      <ul class="list-unstyled d-grid gap-3">
+        @for (order of filteredOrders(); track order.id) {
+          <li class="card">
+            <div class="card-body">
+              <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                <div>
+                  <h2 class="h6 mb-1 text-break">Đơn {{ order.orderCode }}</h2>
+                  <p class="small text-secondary mb-0">Mua lúc {{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</p>
+                </div>
+                <span class="badge text-bg-secondary">{{ statusLabel(order.status) }}</span>
+              </div>
+
+              @if (order.items?.length) {
+                <div class="table-responsive mt-3">
+                  <table class="table table-sm align-middle mb-0">
+                    <thead><tr><th>Sản phẩm</th><th class="text-center">Số lượng</th><th class="text-end">Đơn giá</th></tr></thead>
+                    <tbody>
+                      @for (item of order.items; track item.variantId) {
+                        <tr>
+                          <td>
+                            <div class="fw-semibold">{{ item.productName }}</div>
+                            <div class="small text-secondary">
+                              @if (item.sku) { <span>SKU {{ item.sku }} · </span> }
+                              Size {{ item.sizeLabel }}
+                            </div>
+                          </td>
+                          <td class="text-center">{{ item.quantity }}</td>
+                          <td class="text-end text-nowrap">{{ item.unitPrice | currency:'VND':'symbol':'1.0-0' }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              } @else {
+                <p class="small text-secondary mt-3 mb-0">Không có thông tin sản phẩm trong đơn.</p>
+              }
+
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-top mt-3 pt-3">
+                <strong>Tổng tiền: {{ order.totalAmount | currency:'VND':'symbol':'1.0-0' }}</strong>
+                <button type="button" class="btn btn-primary" (click)="supportOrder.set(order)">
+                  <i class="bi bi-chat-dots me-1" aria-hidden="true"></i>
+                  {{ order.status === 'CANCELLED' ? 'Xem tin nhắn' : 'Nhắn tin' }}
+                </button>
+              </div>
+            </div>
+          </li>
+        } @empty {
+          <li class="card"><p class="card-body text-center text-secondary mb-0 py-4">Không tìm thấy đơn hàng phù hợp.</p></li>
+        }
+      </ul>
+    } @else {
+      <p class="text-secondary text-center py-4">Không tìm thấy đơn hàng phù hợp với bộ lọc.</p>
+    }
+  }
+
+  @if (supportOrder(); as order) {
+    <app-order-support [order]="order" (closed)="supportOrder.set(null)" />
+  }
+</main>

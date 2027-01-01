@@ -1,0 +1,239 @@
+<section class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <p class="text-uppercase text-primary fw-semibold mb-1">Kho hàng</p>
+      <h1 class="h3 mb-0">Nhập kho</h1>
+    </div>
+    <span class="badge text-bg-dark">{{ supplierVariantCount() }} biến thể của nhà cung cấp đã chọn</span>
+  </div>
+
+  @if (error()) {
+    <div class="alert alert-danger" role="alert">{{ error() }}</div>
+  }
+  @if (successMessage()) {
+    <div class="alert alert-success" role="alert">{{ successMessage() }}</div>
+  }
+
+  <div class="card shadow-sm mb-4">
+    <div class="card-header bg-primary text-white">
+      <h2 class="h5 mb-0">Lập phiếu nhập kho</h2>
+    </div>
+    <div class="card-body">
+      <form [formGroup]="importForm" (ngSubmit)="submitImport()">
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            <label class="form-label">Nhà cung cấp <span class="text-danger">*</span></label>
+            <select class="form-select" formControlName="supplierId" (change)="onSupplierChanged()">
+              <option [ngValue]="null">-- Chọn nhà cung cấp --</option>
+              @for (supplier of suppliers(); track supplier.id) {
+                <option [ngValue]="supplier.id">{{ supplier.name }}</option>
+              }
+            </select>
+            @if (supplierError()) {
+              <small class="text-danger">{{ supplierError() }}</small>
+            }
+            @if (!supplierError() && suppliers().length === 0) {
+              <small class="text-secondary d-block mt-1">
+                Chưa có nhà cung cấp.
+                <a routerLink="/admin/suppliers">Thêm nhà cung cấp</a>.
+              </small>
+            }
+            <!-- <a class="small d-inline-block mt-1" routerLink="/admin/suppliers">Quản lý nhà cung cấp</a> -->
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Ghi chú</label>
+            <input class="form-control" formControlName="note" placeholder="Lô hàng tháng 12...">
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h3 class="h6 mb-0">Chi tiết hàng nhập</h3>
+          <button type="button" class="btn btn-sm btn-outline-primary" (click)="addImportLine()">+ Thêm dòng nhập</button>
+        </div>
+        @if (sportsError()) {
+          <div class="alert alert-danger py-2" role="alert">{{ sportsError() }}</div>
+        }
+
+        <div formArrayName="items" class="d-flex flex-column gap-3 mb-3">
+          @for (line of importLines.controls; track $index) {
+            <article [formGroupName]="$index" class="inventory-import-line">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div class="d-flex align-items-center gap-2">
+                  <strong class="small">Hàng #{{ $index + 1 }}</strong>
+                  <div class="btn-group btn-group-sm" role="group" [attr.aria-label]="'Chế độ dòng hàng ' + ($index + 1)">
+                    <button type="button" class="btn"
+                      [class.btn-primary]="line.controls.mode.value === 'EXISTING'"
+                      [class.btn-outline-secondary]="line.controls.mode.value !== 'EXISTING'"
+                      (click)="setLineMode($index, 'EXISTING')">Chọn có sẵn</button>
+                    <button type="button" class="btn"
+                      [class.btn-primary]="line.controls.mode.value === 'NEW'"
+                      [class.btn-outline-secondary]="line.controls.mode.value !== 'NEW'"
+                      (click)="setLineMode($index, 'NEW')">Nhập mới</button>
+                  </div>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-danger"
+                  [disabled]="importLines.length <= 1 || uploadingImageLines().size > 0"
+                  (click)="removeImportLine($index)">Xóa dòng</button>
+              </div>
+
+              <div class="row g-2 align-items-end">
+                @if (line.controls.mode.value === 'EXISTING') {
+                  <div class="col-lg-5">
+                    <label class="form-label small mb-1">Sản phẩm của nhà cung cấp <span class="text-danger">*</span></label>
+                    <select class="form-select form-select-sm" formControlName="productId" (change)="selectProduct($index)"
+                      [disabled]="importForm.controls.supplierId.value == null || supplierProducts().length === 0">
+                      <option [ngValue]="null">-- Chọn sản phẩm --</option>
+                      @for (product of supplierProducts(); track product.id) {
+                        <option [ngValue]="product.id">{{ product.name }} · {{ product.brand }}</option>
+                      }
+                    </select>
+                    @if (importForm.controls.supplierId.value != null && supplierProducts().length === 0 && !supplierError()) {
+                      <small class="text-secondary">Nhà cung cấp chưa có sản phẩm. Liên kết tại
+                        <a routerLink="/admin/suppliers">trang nhà cung cấp</a> hoặc chọn “Nhập mới”.</small>
+                    }
+                  </div>
+                  <div class="col-lg-5">
+                    <label class="form-label small mb-1">Biến thể / SKU <span class="text-danger">*</span></label>
+                    <select class="form-select form-select-sm" formControlName="variantId"
+                      [disabled]="line.controls.productId.value == null">
+                      <option [ngValue]="null">-- Chọn kích cỡ / SKU --</option>
+                      @for (variant of productVariants(line); track variant.id) {
+                        <option [ngValue]="variant.id">{{ variant.sizeLabel }} · {{ variant.sku }} [Tồn: {{ variant.stock }}]</option>
+                      }
+                    </select>
+                  </div>
+                } @else {
+                  <div class="col-md-6 col-lg-4">
+                    <label class="form-label small mb-1">Tên sản phẩm <span class="text-danger">*</span></label>
+                    <input class="form-control form-control-sm" formControlName="productName" placeholder="Tên sản phẩm mới">
+                  </div>
+                  <div class="col-md-6 col-lg-4">
+                    <label class="form-label small mb-1">Thương hiệu <span class="text-danger">*</span></label>
+                    <input class="form-control form-control-sm" formControlName="brand" placeholder="Thương hiệu">
+                  </div>
+                  <div class="col-md-6 col-lg-4">
+                    <label class="form-label small mb-1">Môn thể thao <span class="text-danger">*</span></label>
+                    <select class="form-select form-select-sm" formControlName="sportId">
+                      <option [ngValue]="null">-- Chọn môn thể thao --</option>
+                      @for (sport of sports(); track sport.id) {
+                        <option [ngValue]="sport.id">{{ sport.name }}</option>
+                      }
+                    </select>
+                  </div>
+                  <div class="col-md-6 col-lg-3">
+                    <label class="form-label small mb-1">Loại <span class="text-danger">*</span></label>
+                    <select class="form-select form-select-sm" formControlName="category">
+                      <option value="">-- Chọn loại --</option>
+                      <option value="CLOTHING">Quần áo</option>
+                      <option value="SHOES">Giày</option>
+                      <option value="BALL">Bóng</option>
+                      <option value="EQUIPMENT">Dụng cụ</option>
+                      <option value="ACCESSORY">Phụ kiện</option>
+                    </select>
+                  </div>
+                  <div class="col-md-6 col-lg-2">
+                    <label class="form-label small mb-1">Kích cỡ <span class="text-danger">*</span></label>
+                    <input class="form-control form-control-sm" formControlName="sizeLabel" placeholder="M, 40...">
+                  </div>
+                  <div class="col-md-6 col-lg-4">
+                    <label class="form-label small mb-1" [for]="'new-product-image-url-' + $index">Ảnh sản phẩm <span class="text-danger">*</span></label>
+                    <div class="input-group input-group-sm">
+                      <input class="form-control" [id]="'new-product-image-url-' + $index" formControlName="imageUrl"
+                        placeholder="URL ảnh hoặc tải ảnh lên">
+                      <label class="btn btn-outline-secondary" [for]="'new-product-image-' + $index">
+                        {{ uploadingImageLines().has($index) ? 'Đang tải...' : 'Chọn ảnh' }}
+                      </label>
+                    </div>
+                    <input class="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,image/gif"
+                      [id]="'new-product-image-' + $index" [disabled]="uploadingImageLines().has($index)"
+                      (change)="uploadNewProductImage($event, $index)">
+                    @if (line.controls.imageUrl.touched && line.controls.imageUrl.invalid) {
+                      <small class="text-danger d-block">Ảnh sản phẩm là bắt buộc.</small>
+                    }
+                    @if (lineImageErrors().get($index); as imageError) {
+                      <small class="text-danger d-block">{{ imageError }}</small>
+                    }
+                  </div>
+                  <div class="col-md-6 col-lg-2">
+                    <label class="form-label small mb-1">Ngưỡng cảnh báo</label>
+                    <input type="number" min="0" class="form-control form-control-sm" formControlName="minStockThreshold">
+                  </div>
+                  <div class="col-md-6 col-lg-3">
+                    <label class="form-label small mb-1">SKU</label>
+                    <div class="form-control form-control-sm bg-white text-secondary">Hệ thống tự sinh</div>
+                  </div>
+                }
+                <div class="col-md-6 col-lg-3">
+                  <label class="form-label small mb-1">Số lượng nhập <span class="text-danger">*</span></label>
+                  <input type="number" min="1" class="form-control form-control-sm" formControlName="quantity">
+                </div>
+                <div class="col-md-6 col-lg-3">
+                  <label class="form-label small mb-1">Đơn giá nhập (VNĐ) <span class="text-danger">*</span></label>
+                  <input type="number" min="0" class="form-control form-control-sm" formControlName="unitCost">
+                  <!-- @if (line.controls.mode.value === 'EXISTING') {
+                    <small class="text-secondary d-block">Tự điền theo giá nhập cơ bản hiện tại; có thể chỉnh thành giá nhập mới, kể cả khi tồn kho đang bằng 0.</small>
+                  } -->
+                  @if (line.controls.mode.value === 'NEW') {
+                    <small class="text-secondary d-block">Admin chỉ bán online. Giá bán tự tính:
+                      {{ adminSalePrice(line.controls.unitCost.value) | currency:'VND':'symbol':'1.0-0' }} (+2%).</small>
+                  }
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center">
+          <div class="fs-5 fw-bold">
+            Tổng tiền nhập: <span class="text-primary">{{ calculateImportTotal() | currency:'VND':'symbol':'1.0-0' }}</span>
+          </div>
+          <button type="submit" class="btn btn-primary" [disabled]="submitting() || importForm.invalid">
+            {{ submitting() ? 'Đang lưu phiếu...' : 'Lưu phiếu nhập &amp; Cộng tồn' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  @if (lastReceipt(); as receipt) {
+    <div class="alert alert-info">
+      <strong>Phiếu vừa lưu:</strong> {{ receipt.importCode }} · NCC: {{ receipt.supplier }} · Tổng: {{ receipt.totalCost | currency:'VND':'symbol':'1.0-0' }}
+    </div>
+  }
+
+  <div class="card shadow-sm">
+    <div class="card-header bg-dark text-white">
+      <h2 class="h6 mb-0">Lịch sử phiếu nhập kho</h2>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Mã phiếu</th>
+            <th>Nhà cung cấp</th>
+            <th>Người tạo</th>
+            <th>Số dòng</th>
+            <th class="text-end">Tổng tiền</th>
+            <th>Thời gian</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (receipt of imports(); track receipt.id) {
+            <tr>
+              <td class="fw-semibold">{{ receipt.importCode }}</td>
+              <td>{{ receipt.supplier }}</td>
+              <td>{{ receipt.createdBy }}</td>
+              <td>{{ receipt.items.length }}</td>
+              <td class="text-end">{{ receipt.totalCost | currency:'VND':'symbol':'1.0-0' }}</td>
+              <td>{{ receipt.createdAt | date:'dd/MM/yyyy HH:mm' }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="text-center text-secondary py-3">Chưa có phiếu nhập kho nào.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>

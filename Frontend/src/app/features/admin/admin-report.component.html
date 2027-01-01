@@ -1,0 +1,147 @@
+<section class="container py-4 admin-report">
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+      <p class="text-uppercase text-primary fw-semibold mb-1">Quản trị hệ thống</p>
+      <h1 class="h3 mb-0">Báo cáo doanh thu</h1>
+    </div>
+    @if (revenue(); as report) {
+      <span class="badge report-range-badge">{{ report.from }} — {{ report.to }}</span>
+    }
+  </div>
+
+  @if (error()) {
+    <div class="alert alert-danger" role="alert">{{ error() }}</div>
+  }
+
+  <div class="card card-body shadow-sm mb-4">
+    <h2 class="h6 mb-3">Chọn kỳ báo cáo</h2>
+    <div class="report-period-tabs d-flex flex-wrap gap-2 mb-3" role="tablist" aria-label="Kỳ báo cáo">
+      <button type="button" class="btn" [class.active]="todaySelected()" [attr.aria-pressed]="todaySelected()" (click)="selectToday()">Hôm nay</button>
+      <button type="button" class="btn" [class.active]="period() === 'WEEK'" [attr.aria-pressed]="period() === 'WEEK'" (click)="selectPeriod('WEEK')">Tuần</button>
+      <button type="button" class="btn" [class.active]="period() === 'MONTH'" [attr.aria-pressed]="period() === 'MONTH'" (click)="selectPeriod('MONTH')">Tháng</button>
+      <button type="button" class="btn" [class.active]="period() === 'YEAR'" [attr.aria-pressed]="period() === 'YEAR'" (click)="selectPeriod('YEAR')">Năm</button>
+      <button type="button" class="btn" [class.active]="period() === 'CUSTOM' && !todaySelected()" [attr.aria-pressed]="period() === 'CUSTOM' && !todaySelected()" (click)="selectPeriod('CUSTOM')">Tùy chọn ngày</button>
+    </div>
+
+    @if (showCustomDateInputs()) {
+      <form [formGroup]="reportFilter" (ngSubmit)="loadRevenue()" class="row g-3 align-items-end">
+        <div class="col-sm-5 col-lg-4">
+          <label class="form-label" for="report-from">Từ ngày</label>
+          <input id="report-from" type="date" class="form-control" formControlName="from">
+        </div>
+        <div class="col-sm-5 col-lg-4">
+          <label class="form-label" for="report-to">Đến ngày</label>
+          <input id="report-to" type="date" class="form-control" formControlName="to">
+        </div>
+        <div class="col-sm-2">
+          <button type="submit" class="btn btn-dark w-100" [disabled]="loading()">
+            {{ loading() ? 'Đang tải...' : 'Xem báo cáo' }}
+          </button>
+        </div>
+      </form>
+    }
+  </div>
+
+  @if (loading()) {
+    <p class="text-secondary" role="status">Đang tải báo cáo...</p>
+  }
+
+  @if (revenue(); as report) {
+    <div class="row g-3 mb-4">
+      <div class="col-sm-6 col-xl-4">
+        <article class="card card-body shadow-sm h-100">
+          <span class="text-secondary">Mua vào</span>
+          <strong class="fs-4">{{ report.purchaseCost | currency:'VND':'symbol':'1.0-0' }}</strong>
+          <small class="text-secondary">Tổng giá trị phiếu nhập trong kỳ</small>
+        </article>
+      </div>
+      <div class="col-sm-6 col-xl-4">
+        <article class="card card-body shadow-sm h-100">
+          <span class="text-secondary">Bán ra sản phẩm admin</span>
+          <strong class="fs-4">{{ report.adminSales | currency:'VND':'symbol':'1.0-0' }}</strong>
+          <small class="text-secondary">Không gồm doanh thu gộp của seller</small>
+        </article>
+      </div>
+      <div class="col-sm-6 col-xl-4">
+        <article class="card card-body shadow-sm h-100">
+          <span class="text-secondary">Doanh thu phí sàn</span>
+          <strong class="fs-4 text-success">{{ report.sellerCommission | currency:'VND':'symbol':'1.0-0' }}</strong>
+          <small class="text-secondary">5% đơn online seller; không tính đơn tại quầy seller</small>
+        </article>
+      </div>
+      <div class="col-sm-6 col-xl-4">
+        <article class="card card-body shadow-sm h-100">
+          <span class="text-secondary">Đơn hoàn tất</span>
+          <strong class="fs-4">{{ report.orderCount }}</strong>
+        </article>
+      </div>
+      <div class="col-sm-6 col-xl-4">
+        <article class="card card-body shadow-sm h-100">
+          <span class="text-secondary">Giá trị đơn TB (toàn hệ thống)</span>
+          <strong class="fs-4">{{ report.avgOrderValue | currency:'VND':'symbol':'1.0-0' }}</strong>
+        </article>
+      </div>
+    </div>
+
+    <div class="report-analysis-grid mb-4">
+    <section class="card card-body shadow-sm report-chart-card" aria-labelledby="report-chart-title">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+          <h2 id="report-chart-title" class="h5 mb-1">Mua vào, bán ra admin và doanh thu phí sàn</h2>
+          <p class="text-secondary small mb-0">Bán ra chỉ gồm đơn sản phẩm admin; phí sàn là 5% đơn online seller</p>
+        </div>
+        <div class="d-flex flex-wrap gap-3 small" aria-label="Chú thích biểu đồ">
+          <span><i class="report-legend-swatch report-legend-purchase"></i>Mua vào</span>
+          <span><i class="report-legend-swatch report-legend-admin-sales"></i>Bán ra sản phẩm admin</span>
+          <span><i class="report-legend-swatch report-legend-commission"></i>Doanh thu phí sàn 5%</span>
+        </div>
+      </div>
+      <div class="report-chart-scroll">
+        <svg class="report-chart" viewBox="0 0 900 290" role="img" aria-label="Biểu đồ mua vào, bán ra sản phẩm admin và doanh thu phí sàn">
+          <line x1="0" y1="238" x2="900" y2="238" stroke="#cbd5e1" stroke-width="1" />
+          @for (bar of chartBars(); track bar.label + $index) {
+            <rect [attr.x]="bar.purchaseX" [attr.y]="bar.purchaseY" [attr.width]="bar.barWidth"
+              [attr.height]="bar.purchaseHeight" rx="3" [attr.fill]="bar.purchaseFill">
+              <title>{{ 'Mua vào · ' + bar.label + ': ' + vnd(bar.purchaseCost) }}</title>
+            </rect>
+            <rect [attr.x]="bar.adminSalesX" [attr.y]="bar.adminSalesY" [attr.width]="bar.barWidth"
+              [attr.height]="bar.adminSalesHeight" rx="3" [attr.fill]="bar.adminSalesFill">
+              <title>{{ 'Bán ra sản phẩm admin · ' + bar.label + ': ' + vnd(bar.adminSales) }}</title>
+            </rect>
+            <rect [attr.x]="bar.commissionX" [attr.y]="bar.commissionY" [attr.width]="bar.barWidth"
+              [attr.height]="bar.commissionHeight" rx="3" [attr.fill]="bar.commissionFill">
+              <title>{{ 'Doanh thu phí sàn 5% · ' + bar.label + ': ' + vnd(bar.sellerCommission) }}</title>
+            </rect>
+            @if (bar.showLabel) {
+              <text [attr.x]="bar.labelX" y="264" text-anchor="middle" class="report-chart-label">{{ bar.label }}</text>
+            }
+          }
+        </svg>
+      </div>
+    </section>
+
+    <section class="card shadow-sm report-top-products-card" aria-labelledby="top-products-title">
+      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h2 id="top-products-title" class="h5 mb-0">Top 5 sản phẩm bán chạy</h2>
+        <button type="button" class="btn btn-sm report-lime-button" [disabled]="loading() || report.period !== period()" (click)="viewAllProducts()">Xem thêm →</button>
+      </div>
+      <div class="report-top-products-table">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead><tr><th>Sản phẩm</th><th class="text-end">Đã bán</th><th class="text-end">Tổng tiền bán</th></tr></thead>
+          <tbody>
+            @for (product of report.topProducts; track product.variantId + product.productName) {
+              <tr>
+                <td class="fw-semibold report-top-product-name" [title]="product.productName">{{ product.productName }}</td>
+                <td class="text-end"><span class="badge report-sold-badge">{{ product.quantitySold }}</span></td>
+                <td class="text-end">{{ product.revenue | currency:'VND':'symbol':'1.0-0' }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="3" class="text-center text-secondary py-4">Chưa có đơn hoàn tất trong kỳ này.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+    </div>
+  }
+</section>

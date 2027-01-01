@@ -1,32 +1,161 @@
-<form [formGroup]="form" (ngSubmit)="submit()" class="card card-body shadow-sm">
-  <h2 class="h5 mb-3">Thêm sản phẩm</h2>
+<form [formGroup]="form" (ngSubmit)="submit()" class="card card-body shadow-sm mb-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h5 mb-0">{{ editingProduct ? 'Cập nhật sản phẩm #' + editingProduct.id : 'Thêm sản phẩm mới' }}</h2>
+    @if (editingProduct) {
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cancel()">Hủy sửa</button>
+    }
+  </div>
+
+  @if (serverError) {
+    <div class="alert alert-danger py-2">{{ serverError }}</div>
+  }
+  @if (sportsError()) {
+    <div class="alert alert-danger py-2">{{ sportsError() }}</div>
+  }
 
   <div class="row g-3">
     <div class="col-md-6">
-      <label class="form-label" for="name">Tên sản phẩm</label>
-      <input id="name" class="form-control" formControlName="name">
+      <label class="form-label" for="name">Tên sản phẩm <span class="text-danger">*</span></label>
+      <input id="name" class="form-control" formControlName="name" placeholder="VD: Giày chạy bộ AirRun">
+      @if (form.controls.name.touched && form.controls.name.invalid) {
+        <div class="text-danger small mt-1">Tên sản phẩm là bắt buộc.</div>
+      }
     </div>
     <div class="col-md-3">
       <label class="form-label" for="type">Loại</label>
-      <input id="type" class="form-control" formControlName="type">
+      <select id="type" class="form-select" formControlName="type">
+        <option value="CLOTHING">Quần áo</option>
+        <option value="BALL">Bóng</option>
+        <option value="EQUIPMENT">Dụng cụ</option>
+        <option value="ACCESSORY">Phụ kiện</option>
+        <option value="SHOES">Giày</option>
+      </select>
     </div>
     <div class="col-md-3">
       <label class="form-label" for="sport">Môn thể thao</label>
-      <input id="sport" class="form-control" formControlName="sport">
-    </div>
-    <div class="col-md-4">
-      <label class="form-label" for="size">Kích cỡ</label>
-      <input id="size" class="form-control" formControlName="size" placeholder="S,M,L">
+      <select id="sport" class="form-select" formControlName="sport">
+        <option value="">-- Chọn môn thể thao --</option>
+        @for (sport of sports(); track sport.id) {
+          <option [value]="sport.name">{{ sport.name }}</option>
+        }
+      </select>
     </div>
     <div class="col-md-4">
       <label class="form-label" for="brand">Thương hiệu</label>
       <input id="brand" class="form-control" formControlName="brand">
     </div>
     <div class="col-md-4">
-      <label class="form-label" for="price">Giá</label>
-      <input id="price" type="number" min="1" class="form-control" formControlName="price">
+      <label class="form-label" for="basePrice">Giá nhập cơ bản (VNĐ) <span class="text-danger">*</span></label>
+      <input id="basePrice" type="number" min="0" class="form-control" formControlName="basePrice">
+      <small class="form-text">
+        {{ isSellerPricing ? 'Giá quầy lấy theo giá riêng; giá trên sàn tự cộng 5%.' : 'Giá bán admin tự cộng 2% từ giá nhập.' }}
+      </small>
+      @if (!isSellerPricing) {
+        <small class="form-text d-block">
+          Giá hiển thị: {{ platformPrice(null) | number:'1.0-0' }} VNĐ
+        </small>
+      }
+    </div>
+    <div class="col-md-4">
+      @if (adminOnlineOnly) {
+        <label class="form-label">Kênh bán</label>
+        <div class="form-control bg-light">Chỉ bán online</div>
+      } @else {
+        <label class="form-label" for="salesChannel">Kênh bán <span class="text-danger">*</span></label>
+        <select id="salesChannel" class="form-select" formControlName="salesChannel">
+          <option value="ONLINE">Chỉ bán online</option>
+          <option value="POS">Chỉ bán tại quầy</option>
+          <option value="BOTH">Online và tại quầy</option>
+        </select>
+      }
+    </div>
+    <div class="col-md-4">
+      <label class="form-label" for="imageUrl">Ảnh sản phẩm <span class="text-danger">*</span></label>
+      <div class="input-group">
+        <input id="imageUrl" class="form-control" formControlName="imageUrl" placeholder="https://...">
+        <label class="btn btn-outline-secondary" for="product-image-upload">
+          {{ imageUploading() ? 'Đang tải...' : 'Chọn ảnh' }}
+        </label>
+      </div>
+      <input id="product-image-upload" class="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,image/gif"
+        [disabled]="imageUploading()" (change)="uploadImage($event)">
+      @if (imageError()) { <div class="text-danger small mt-1">{{ imageError() }}</div> }
+      @if (form.controls.imageUrl.touched && form.controls.imageUrl.invalid) {
+        <div class="text-danger small mt-1">Vui lòng tải ảnh lên hoặc nhập URL ảnh.</div>
+      }
+      @if (form.controls.imageUrl.value) {
+        <img class="img-thumbnail mt-2" [src]="form.controls.imageUrl.value" alt="Ảnh sản phẩm" style="max-height: 100px">
+      }
+    </div>
+    <div class="col-12">
+      <label class="form-label" for="description">Mô tả</label>
+      <textarea id="description" rows="2" class="form-control" formControlName="description"></textarea>
     </div>
   </div>
 
-  <button type="submit" class="btn btn-primary mt-3 align-self-start">Lưu sản phẩm</button>
+  <hr class="my-3">
+
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h3 class="h6 mb-0">Biến thể kích cỡ &amp; Tồn kho ban đầu</h3>
+    <button type="button" class="btn btn-sm btn-outline-primary" (click)="addVariant()">+ Thêm biến thể</button>
+  </div>
+
+  <div formArrayName="variants" class="catalog-variant-grid">
+    @for (variantCtrl of variantsArray.controls; track $index) {
+      <div [formGroupName]="$index" class="catalog-variant-card">
+        <div>
+          <label class="form-label small mb-1">SKU</label>
+          <input class="form-control form-control-sm" formControlName="sku" readonly
+            [placeholder]="variantCtrl.controls.id.value === null ? 'Hệ thống tự sinh' : ''">
+          @if (variantCtrl.controls.id.value === null) {
+            <small class="text-secondary">SKU sẽ được tạo tự động khi lưu.</small>
+          }
+        </div>
+        <div>
+          <label class="form-label small mb-1">Kích cỡ <span class="text-danger">*</span></label>
+          <input class="form-control form-control-sm" formControlName="sizeLabel" placeholder="M, 40...">
+        </div>
+        <div>
+          @if (isSellerPricing) {
+            <label class="form-label small mb-1">Giá bán tại quầy (tuỳ chọn)</label>
+            <input type="number" min="0" class="form-control form-control-sm" formControlName="priceOverride" placeholder="Mặc định theo giá nhập">
+            @if (variantCtrl.controls.priceOverride.value != null
+              && variantCtrl.controls.priceOverride.value <= form.controls.basePrice.value) {
+              <small class="text-danger d-block">Giá tại quầy phải lớn hơn giá nhập.</small>
+            }
+            <small class="text-secondary d-block mt-1">
+              Giá trên sàn tự tính: {{ platformPrice(variantCtrl.controls.priceOverride.value) | number:'1.0-0' }} VNĐ (+5%)
+            </small>
+          }
+        </div>
+        @if (allowStockEdit) {
+        <div>
+          <label class="form-label small mb-1">Tồn kho</label>
+          <input type="number" step="1" [min]="variantCtrl.controls.id.value === null ? 1 : 0"
+            class="form-control form-control-sm" formControlName="stock">
+          @if (variantCtrl.controls.stock.hasError('min')) {
+            <small class="text-danger d-block">
+              {{ variantCtrl.controls.id.value === null ? 'Tồn kho ban đầu phải lớn hơn 0.' : 'Tồn kho không được âm.' }}
+            </small>
+          }
+          @if (variantCtrl.controls.stock.hasError('pattern')) {
+            <small class="text-danger d-block">Tồn kho phải là số nguyên.</small>
+          }
+        </div>
+        }
+        <div class="text-end">
+          <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="variantsArray.length <= 1" (click)="removeVariant($index)">Xóa</button>
+        </div>
+      </div>
+    }
+  </div>
+
+  <div class="mt-3 d-flex gap-2">
+    <button type="submit" class="btn btn-primary" [disabled]="saving || imageUploading() || form.invalid">
+      {{ saving ? 'Đang lưu...' : (editingProduct ? 'Lưu cập nhật' : 'Thêm sản phẩm') }}
+    </button>
+    @if (editingProduct) {
+      <button type="button" class="btn btn-outline-secondary" (click)="cancel()">Hủy</button>
+    }
+  </div>
 </form>

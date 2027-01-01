@@ -1,0 +1,130 @@
+
+<main class="container home-page">
+  <section class="home-hero" aria-labelledby="home-title">
+    <img class="home-hero-image" src="assets/store/home-hero.webp" alt="" fetchpriority="high">
+    <div class="home-hero-content">
+      <h1 id="home-title">Sẵn sàng<br>ra sân</h1>
+      <p>Giày, trang phục và dụng cụ thể thao cho buổi tập đến ngày thi đấu.</p>
+      <a class="btn btn-light fw-semibold" routerLink="/shop/products">
+        Khám phá sản phẩm <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+      </a>
+    </div>
+  </section>
+
+  <ul class="home-benefits list-unstyled mb-0" aria-label="Dịch vụ cửa hàng">
+    <li>
+      <i class="bi bi-rulers" aria-hidden="true"></i>
+      <div><strong>Hướng dẫn chọn size</strong><span>Bảng size giày và trang phục</span></div>
+    </li>
+    <li>
+      <i class="bi bi-box-seam" aria-hidden="true"></i>
+      <div><strong>Tồn kho theo size</strong><span>Kiểm tra trước khi đặt mua</span></div>
+    </li>
+    <li>
+      <i class="bi bi-wallet2" aria-hidden="true"></i>
+      <div><strong>Thanh toán linh hoạt</strong><span>COD hoặc thanh toán qua SePay</span></div>
+    </li>
+    <li>
+      <i class="bi bi-chat-dots" aria-hidden="true"></i>
+      <div><strong>Nhắn tin</strong><span>Trao đổi về đơn hàng đã đặt</span></div>
+    </li>
+  </ul>
+
+  <section class="home-section" aria-labelledby="home-sports-title">
+    <h2 id="home-sports-title">Mua sắm theo môn thể thao</h2>
+    <div class="home-sports">
+      @for (sport of sports; track sport.name) {
+        <article class="home-sport">
+          <img [src]="sport.image" alt="" loading="lazy">
+          <div class="home-sport-content">
+            <h3>{{ sport.name }}</h3>
+            <p>{{ sport.description }}</p>
+            <div class="d-flex flex-wrap gap-2">
+              @for (category of sport.categories; track category.type) {
+                <a class="home-sport-category" routerLink="/shop/products"
+                   [queryParams]="{ sport: sport.name, type: category.type }">{{ category.label }}</a>
+              }
+            </div>
+            <a class="btn btn-light fw-semibold mt-3" routerLink="/shop/products" [queryParams]="{ sport: sport.name }"
+               [attr.aria-label]="'Khám phá ' + sport.name">
+              Khám phá <i class="bi bi-arrow-up-right ms-1" aria-hidden="true"></i>
+            </a>
+          </div>
+        </article>
+      }
+    </div>
+  </section>
+
+  <section class="home-section" aria-labelledby="home-products-title">
+    <div class="home-section-heading">
+      <h2 id="home-products-title">{{ featuredTitle() }}</h2>
+      <a class="home-section-link" routerLink="/shop/products">Xem danh mục <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+    </div>
+    @if (loading()) {
+      <p class="text-body-secondary" role="status">Đang tải sản phẩm…</p>
+    } @else if (error()) {
+      <p class="alert alert-warning" role="alert">Không thể tải sản phẩm. Vui lòng tải lại trang để thử lại.</p>
+    } @else if (!featuredCards().length) {
+      <p class="text-body-secondary">Cửa hàng chưa có sản phẩm để hiển thị.</p>
+    } @else {
+      <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3 g-lg-4">
+        @for (card of featuredCards(); track card.product.id) {
+          <div class="col">
+            <div class="position-relative h-100">
+              <app-product-card [card]="card" />
+              @if (card.suggested) {
+                <span class="badge text-bg-light border shadow-sm position-absolute top-0 end-0 m-2">Gợi ý</span>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    }
+  </section>
+
+  <section class="home-section" aria-labelledby="home-new-arrivals-title">
+    <div class="home-section-heading">
+      <h2 id="home-new-arrivals-title">Sản phẩm mới ra mắt</h2>
+      <a class="home-section-link" routerLink="/shop/products">Xem danh mục <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+    </div>
+    @if (newArrivalCards(); as cards) {
+      @if (cards.length) {
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3 g-lg-4">
+          @for (card of cards; track card.product.id) {
+            <div class="col"><app-product-card [card]="card" /></div>
+          }
+        </div>
+      } @else {
+        <p class="text-body-secondary">Cửa hàng chưa có sản phẩm mới.</p>
+      }
+    } @else if (newArrivalCards() === null) {
+      <p class="alert alert-warning" role="alert">Không thể tải sản phẩm mới. Vui lòng tải lại trang để thử lại.</p>
+    } @else {
+      <p class="text-body-secondary" role="status">Đang tải sản phẩm mới…</p>
+    }
+  </section>
+
+  @if (featuredBrands().length) {
+    <section class="home-section home-brands" aria-labelledby="home-brands-title">
+      <h2 id="home-brands-title">Thương hiệu nổi bật</h2>
+      <ul class="home-brand-grid list-unstyled mb-0">
+        @for (brand of featuredBrands(); track brand.name) {
+          <li>
+            <a class="home-brand" routerLink="/shop/products" [queryParams]="{ brand: brand.name }"
+               [attr.aria-label]="'Xem thương hiệu ' + brand.name">
+              <div class="home-brand-cover">
+                @if (brand.imageUrl; as image) {
+                  <img [src]="image" alt="" loading="lazy" (error)="markBrandImageUnavailable(image)">
+                }
+                <h3>{{ brand.name }}</h3>
+              </div>
+              <span class="home-brand-action">
+                Xem thương hiệu <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+              </span>
+            </a>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+</main>
