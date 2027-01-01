@@ -151,6 +151,17 @@ public class BuyerOrderService {
         return order;
     }
 
+    Long resolveLegacyCheckoutSeller(PreparedCheckout checkout) {
+        var checkoutVariants = variants.findAllById(checkout.quantities().keySet());
+        if (checkoutVariants.size() != checkout.quantities().size()) return null;
+
+        var owners = checkoutVariants.stream()
+                .map(variant -> variant.getProduct().getSellerId())
+                .distinct()
+                .toList();
+        return owners.size() == 1 ? owners.get(0) : null;
+    }
+
     static void addItem(StoreOrder order, Long variantId, int quantity, BigDecimal price, BigDecimal basePrice,
                         String name, String size) {
         StoreOrderItem item = new StoreOrderItem();
