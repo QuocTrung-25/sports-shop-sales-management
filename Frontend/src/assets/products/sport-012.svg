@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="540" viewBox="0 0 720 540" role="img" aria-label="Bóng đá - Phụ kiện">
+  <defs>
+    <linearGradient id="fabric" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".55"/>
+      <stop offset=".22" stop-color="#A3E635"/>
+      <stop offset="1" stop-color="#1F2937"/>
+    </linearGradient>
+    <linearGradient id="shoe" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset=".18" stop-color="#A3E635"/>
+      <stop offset=".75" stop-color="#1F2937"/>
+      <stop offset="1" stop-color="#020617"/>
+    </linearGradient>
+    <radialGradient id="ball" cx=".35" cy=".25" r=".75">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset=".22" stop-color="#A3E635"/>
+      <stop offset=".72" stop-color="#1F2937"/>
+      <stop offset="1" stop-color="#020617"/>
+    </radialGradient>
+    <linearGradient id="metal">
+      <stop offset="0" stop-color="#64748B"/>
+      <stop offset=".5" stop-color="#F8FAFC"/>
+      <stop offset="1" stop-color="#334155"/>
+    </linearGradient>
+    <linearGradient id="handle" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#1F2937"/>
+      <stop offset=".5" stop-color="#A3E635"/>
+      <stop offset="1" stop-color="#1F2937"/>
+    </linearGradient>
+    <linearGradient id="accessory" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset=".25" stop-color="#A3E635"/>
+      <stop offset="1" stop-color="#1F2937"/>
+    </linearGradient>
+  </defs>
+  <rect width="720" height="540" fill="#FFFFFF"/>
+  <ellipse cx="360" cy="468" rx="210" ry="28" fill="#1F2937" opacity=".10"/>
+  <ellipse cx="360" cy="437" rx="160" ry="23" fill="#0F172A" opacity=".16"/>
+        <rect x="220" y="205" width="280" height="200" rx="48" fill="url(#accessory)" stroke="#172033" stroke-width="9"/>
+        <path d="M285 205v-38c0-28 23-51 51-51h48c28 0 51 23 51 51v38" fill="none" stroke="#172033" stroke-width="13"/>
+        <path d="M265 270h190M265 310h190M265 350h190" stroke="#FFFFFF" stroke-width="7" opacity=".42"/>
+        <rect x="335" y="205" width="50" height="200" rx="25" fill="#FFFFFF" opacity=".13"/>
+        <circle cx="420" cy="258" r="16" fill="#A3E635" stroke="#172033" stroke-width="5"/>
+</svg>

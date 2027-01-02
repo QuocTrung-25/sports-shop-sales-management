@@ -40,7 +40,8 @@ CREATE TEMPORARY TABLE demo_product_variants (
     sku VARCHAR(50) PRIMARY KEY,
     size_label VARCHAR(30) NOT NULL,
     price_override DECIMAL(15, 2),
-    stock INT NOT NULL
+    stock INT NOT NULL,
+    salespoint_product_id VARCHAR(64)
 ) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO demo_product_variants (demo_id, sku, size_label, price_override, stock) VALUES
@@ -64,12 +65,90 @@ INSERT INTO demo_product_variants (demo_id, sku, size_label, price_override, sto
     (4, 'DEMO-TURF-MINT-43', '43', NULL, 4),
     (4, 'DEMO-TURF-MINT-44', '44', NULL, 3);
 
-INSERT INTO product_variants (product_id, sku, size_label, price_override)
-SELECT p.id, v.sku, v.size_label, v.price_override
+UPDATE demo_product_variants d
+LEFT JOIN product_variants v ON v.sku = d.sku
+LEFT JOIN product existing_product ON existing_product.sku = d.sku
+SET d.salespoint_product_id = COALESCE(
+    v.salespoint_product_id,
+    existing_product.product_id,
+    CONCAT('DEMO-', UPPER(MD5(d.sku)))
+);
+
+INSERT INTO product (
+    dtype, product_id, metric, name, price, brand, product_type, size_label, sku, sport
+)
+SELECT
+    'SportCatalogItem',
+    v.salespoint_product_id,
+    4,
+    p.name,
+    CONCAT('VND ', CAST(ROUND(
+        CASE WHEN p.seller_id IS NULL THEN p.base_price * 1.02
+             ELSE COALESCE(v.price_override, p.base_price)
+        END,
+        2
+    ) AS CHAR)),
+    p.brand,
+    p.category,
+    v.size_label,
+    v.sku,
+    s.name
+FROM demo_product_variants v
+JOIN demo_products d ON d.demo_id = v.demo_id
+JOIN products p ON p.name = d.name AND p.brand = d.brand
+JOIN sports s ON s.id = p.sport_id
+ON DUPLICATE KEY UPDATE
+    dtype = VALUES(dtype),
+    metric = VALUES(metric),
+    name = VALUES(name),
+    price = VALUES(price),
+    brand = VALUES(brand),
+    product_type = VALUES(product_type),
+    size_label = VALUES(size_label),
+    sku = VALUES(sku),
+    sport = VALUES(sport);
+
+INSERT INTO product_categories (product_product_id, categories)
+SELECT DISTINCT desired.product_product_id, desired.categories
+FROM (
+    SELECT v.salespoint_product_id AS product_product_id, p.category AS categories
+    FROM demo_product_variants v
+    JOIN demo_products d ON d.demo_id = v.demo_id
+    JOIN products p ON p.name = d.name AND p.brand = d.brand
+    UNION ALL
+    SELECT v.salespoint_product_id, s.name
+    FROM demo_product_variants v
+    JOIN demo_products d ON d.demo_id = v.demo_id
+    JOIN products p ON p.name = d.name AND p.brand = d.brand
+    JOIN sports s ON s.id = p.sport_id
+    UNION ALL
+    SELECT v.salespoint_product_id, p.brand
+    FROM demo_product_variants v
+    JOIN demo_products d ON d.demo_id = v.demo_id
+    JOIN products p ON p.name = d.name AND p.brand = d.brand
+) desired
+WHERE desired.categories IS NOT NULL
+  AND TRIM(desired.categories) <> ''
+  AND NOT EXISTS (
+      SELECT 1 FROM product_categories existing_category
+      WHERE existing_category.product_product_id = desired.product_product_id
+        AND existing_category.categories = desired.categories
+  );
+
+UPDATE product_variants existing_variant
+JOIN demo_product_variants d ON d.sku = existing_variant.sku
+SET existing_variant.salespoint_product_id = d.salespoint_product_id;
+
+INSERT INTO product_variants (product_id, sku, size_label, price_override, salespoint_product_id)
+SELECT p.id, v.sku, v.size_label, v.price_override, v.salespoint_product_id
 FROM demo_product_variants v
 JOIN demo_products d ON d.demo_id = v.demo_id
 JOIN products p ON p.name = d.name AND p.brand = d.brand
 ON DUPLICATE KEY UPDATE id = product_variants.id;
+
+UPDATE product_variants existing_variant
+JOIN demo_product_variants d ON d.sku = existing_variant.sku
+SET existing_variant.salespoint_product_id = d.salespoint_product_id;
 
 INSERT INTO inventory (variant_id, quantity)
 SELECT variants.id, demo.stock
@@ -78,6 +157,20 @@ JOIN demo_products d ON d.demo_id = demo.demo_id
 JOIN products p ON p.name = d.name AND p.brand = d.brand
 JOIN product_variants variants ON variants.product_id = p.id AND variants.sku = demo.sku
 ON DUPLICATE KEY UPDATE id = inventory.id;
+
+INSERT INTO unique_inventory_item (
+    inventory_item_id, quantity_amount, quantity_metric, product_product_id
+)
+SELECT UUID(), COALESCE(inventory.quantity, demo.stock), 4, demo.salespoint_product_id
+FROM demo_product_variants demo
+JOIN demo_products source ON source.demo_id = demo.demo_id
+JOIN products p ON p.name = source.name AND p.brand = source.brand
+JOIN product_variants variants ON variants.product_id = p.id AND variants.sku = demo.sku
+JOIN inventory ON inventory.variant_id = variants.id
+WHERE NOT EXISTS (
+    SELECT 1 FROM unique_inventory_item existing_inventory
+    WHERE existing_inventory.product_product_id = demo.salespoint_product_id
+);
 
 DROP TEMPORARY TABLE demo_product_variants;
 DROP TEMPORARY TABLE demo_products;

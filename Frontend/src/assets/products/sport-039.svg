@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="540" viewBox="0 0 720 540" role="img" aria-label="Gym - Giày">
+  <defs>
+    <linearGradient id="fabric" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".55"/>
+      <stop offset=".22" stop-color="#A1A1AA"/>
+      <stop offset="1" stop-color="#18181B"/>
+    </linearGradient>
+    <linearGradient id="shoe" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset=".18" stop-color="#A1A1AA"/>
+      <stop offset=".75" stop-color="#18181B"/>
+      <stop offset="1" stop-color="#020617"/>
+    </linearGradient>
+    <radialGradient id="ball" cx=".35" cy=".25" r=".75">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset=".22" stop-color="#A1A1AA"/>
+      <stop offset=".72" stop-color="#18181B"/>
+      <stop offset="1" stop-color="#020617"/>
+    </radialGradient>
+    <linearGradient id="metal">
+      <stop offset="0" stop-color="#64748B"/>
+      <stop offset=".5" stop-color="#F8FAFC"/>
+      <stop offset="1" stop-color="#334155"/>
+    </linearGradient>
+    <linearGradient id="handle" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#18181B"/>
+      <stop offset=".5" stop-color="#A1A1AA"/>
+      <stop offset="1" stop-color="#18181B"/>
+    </linearGradient>
+    <linearGradient id="accessory" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset=".25" stop-color="#A1A1AA"/>
+      <stop offset="1" stop-color="#18181B"/>
+    </linearGradient>
+  </defs>
+  <rect width="720" height="540" fill="#FFFFFF"/>
+  <ellipse cx="360" cy="468" rx="210" ry="28" fill="#18181B" opacity=".10"/>
+  <ellipse cx="365" cy="433" rx="205" ry="26" fill="#0F172A" opacity=".18"/>
+        <path d="M171 331c82 8 137-17 181-78l62 70c24 27 52 45 99 55 34 7 48 31 42 56H205c-50 0-76-31-67-64 5-21 15-33 33-39z" fill="url(#shoe)" stroke="#172033" stroke-width="9"/>
+        <path d="M352 253l72 78" stroke="#FFFFFF" stroke-width="18" opacity=".55"/>
+        <path d="M205 391c96 12 205 10 340-18" fill="none" stroke="#FFFFFF" stroke-width="7" opacity=".72"/>
+        <path d="M183 355l96 22M208 331l86 25M241 308l74 22" stroke="#172033" stroke-width="7" opacity=".5"/>
+        <path d="M250 286l92-28M274 300l91-26M300 316l78-23" stroke="#FFFFFF" stroke-width="8" opacity=".75"/>
+        <rect x="194" y="414" width="344" height="28" rx="14" fill="#F8FAFC" stroke="#64748B" stroke-width="7"/>
+        <circle cx="486" cy="346" r="13" fill="#A1A1AA" stroke="#172033" stroke-width="5"/>
+</svg>

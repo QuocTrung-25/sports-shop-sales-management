@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="540" viewBox="0 0 720 540" role="img" aria-label="Bóng rổ - Bóng">
+  <defs>
+    <linearGradient id="fabric" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".55"/>
+      <stop offset=".22" stop-color="#A1A1AA"/>
+      <stop offset="1" stop-color="#18181B"/>
+    </linearGradient>
+    <linearGradient id="shoe" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset=".18" stop-color="#A1A1AA"/>
+      <stop offset=".75" stop-color="#18181B"/>
+      <stop offset="1" stop-color="#020617"/>
+    </linearGradient>
+    <radialGradient id="ball" cx=".35" cy=".25" r=".75">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset=".22" stop-color="#A1A1AA"/>
+      <stop offset=".72" stop-color="#18181B"/>
+      <stop offset="1" stop-color="#020617"/>
+    </radialGradient>
+    <linearGradient id="metal">
+      <stop offset="0" stop-color="#64748B"/>
+      <stop offset=".5" stop-color="#F8FAFC"/>
+      <stop offset="1" stop-color="#334155"/>
+    </linearGradient>
+    <linearGradient id="handle" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#18181B"/>
+      <stop offset=".5" stop-color="#A1A1AA"/>
+      <stop offset="1" stop-color="#18181B"/>
+    </linearGradient>
+    <linearGradient id="accessory" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset=".25" stop-color="#A1A1AA"/>
+      <stop offset="1" stop-color="#18181B"/>
+    </linearGradient>
+  </defs>
+  <rect width="720" height="540" fill="#FFFFFF"/>
+  <ellipse cx="360" cy="468" rx="210" ry="28" fill="#18181B" opacity=".10"/>
+  <ellipse cx="360" cy="447" rx="150" ry="24" fill="#0F172A" opacity=".15"/>
+        <circle cx="360" cy="300" r="150" fill="url(#ball)" stroke="#172033" stroke-width="9"/>
+        <path d="M360 150c-5 78 28 132 99 166M360 150c8 78-25 132-96 166M264 316c58 9 96 50 96 134M456 316c-58 9-96 50-96 134" fill="none" stroke="#FFFFFF" stroke-width="10" opacity=".75"/>
+        <path d="M250 236c55-42 124-58 196-23M250 364c57 58 156 82 220 12" fill="none" stroke="#172033" stroke-width="7" opacity=".45"/>
+        <ellipse cx="310" cy="230" rx="55" ry="32" fill="#FFFFFF" opacity=".22"/>
+</svg>

@@ -6,13 +6,10 @@ import java.util.Optional;
 import com.sportstore.config.ApiException;
 import com.sportstore.catalog.ProductVariant;
 import com.sportstore.catalog.ProductVariantRepository;
-import com.sportstore.catalog.SalespointCatalogSyncService;
 import com.sportstore.catalog.SportProduct;
 import com.sportstore.catalog.SportProductRepository;
 import com.sportstore.user.UserAccount;
 import com.sportstore.user.UserAccountRepository;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,26 +22,21 @@ import org.salespointframework.quantity.Quantity;
 @Service
 public class InventoryService {
 
-    private static final Logger log = LoggerFactory.getLogger(InventoryService.class);
-
     private final ProductVariantRepository variants;
     private final SportProductRepository products;
     private final InventoryRepository inventory;
     private final UniqueInventory<UniqueInventoryItem> salespointInventory;
-    private final SalespointCatalogSyncService salespointCatalogSync;
     private final UserAccountRepository accounts;
 
     public InventoryService(ProductVariantRepository variants,
                             SportProductRepository products,
                             InventoryRepository inventory,
                             UniqueInventory<UniqueInventoryItem> salespointInventory,
-                            SalespointCatalogSyncService salespointCatalogSync,
                             UserAccountRepository accounts) {
         this.variants = variants;
         this.products = products;
         this.inventory = inventory;
         this.salespointInventory = salespointInventory;
-        this.salespointCatalogSync = salespointCatalogSync;
         this.accounts = accounts;
     }
 
@@ -87,15 +79,7 @@ public class InventoryService {
 
     @Transactional(readOnly = true)
     public int getStock(ProductVariant variant) {
-        Optional<UniqueInventoryItem> item = findSalespointInventoryItem(variant);
-        if (item.isPresent()) {
-            return salespointQuantity(item.get(), variant);
-        }
-
-        int legacyStock = getLegacyStock(variant);
-        log.warn("Salespoint inventory is missing for SKU {}; serving legacy mirror stock {} until it is repaired.",
-                variant.getSku(), legacyStock);
-        return legacyStock;
+        return salespointQuantity(requireSalespointInventoryItem(variant), variant);
     }
 
     @Transactional(readOnly = true)
@@ -230,23 +214,9 @@ public class InventoryService {
 
     private UniqueInventoryItem requireSalespointInventoryItem(ProductVariant variant) {
         Optional<UniqueInventoryItem> mappedItem = findSalespointInventoryItem(variant);
-        if (mappedItem.isEmpty()) {
-            salespointCatalogSync.synchronize(variant.getProduct(), variant, getLegacyStock(variant));
-            mappedItem = findSalespointInventoryItem(variant);
-        }
         return mappedItem.orElseThrow(() -> new ApiException(HttpStatus.CONFLICT,
-                "Không thể khởi tạo mặt hàng tồn kho Salespoint cho SKU " + variant.getSku() + "."));
-    }
-
-    private int getLegacyStock(ProductVariant variant) {
-        int stock = inventory.findByVariant_Id(variant.getId())
-                .map(Inventory::getQuantity)
-                .orElse(0);
-        if (stock < 0) {
-            throw new ApiException(HttpStatus.CONFLICT,
-                    "Tồn kho bản cũ không hợp lệ cho SKU " + variant.getSku() + ".");
-        }
-        return stock;
+                "Không tìm thấy tồn kho Salespoint cho SKU " + variant.getSku()
+                        + "; hãy chạy migration Catalog/Inventory trước khi tiếp tục."));
     }
 
     private int salespointQuantity(UniqueInventoryItem item, ProductVariant variant) {

@@ -31,11 +31,6 @@ public class SalespointCatalogSyncService {
     }
 
     @Transactional
-    public void synchronize(SportProduct product, ProductVariant variant) {
-        synchronize(product, variant, 0);
-    }
-
-    @Transactional
     public void synchronize(SportProduct product, ProductVariant variant, int initialStock) {
         if (initialStock < 0) {
             throw new ApiException(HttpStatus.CONFLICT,
@@ -46,8 +41,10 @@ public class SalespointCatalogSyncService {
                 .setNumber(variant.salePrice())
                 .create();
 
-        String salespointProductId = variant.getSalespointProductId();
-        SportCatalogItem item = findOrUpgradeLegacyItem(salespointProductId, variant.getSku())
+        java.util.Optional<SportCatalogItem> existingItem =
+                findOrUpgradeLegacyItem(variant.getSalespointProductId(), variant.getSku());
+        boolean newCatalogItem = existingItem.isEmpty();
+        SportCatalogItem item = existingItem
                 .orElseGet(() -> new SportCatalogItem(
                         product.getName(), price, variant.getSku(), variant.getSizeLabel(),
                         product.getType(), product.getSport(), product.getBrand()));
@@ -58,10 +55,15 @@ public class SalespointCatalogSyncService {
         item.syncCategories(product.getType(), product.getSport(), product.getBrand());
         SportCatalogItem saved = sportCatalog.save(item);
         variant.setSalespointProductId(saved.getId().toString());
-        ensureInventoryItem(saved, initialStock);
-        jdbcTemplate.update(
-                "DELETE FROM multi_inventory_item WHERE product_product_id = ?",
-                saved.getId().toString());
+        ensureInventoryItem(saved, initialStock, newCatalogItem);
+    }
+
+    @Transactional
+    public void remove(ProductVariant variant) {
+        findOrUpgradeLegacyItem(variant.getSalespointProductId(), variant.getSku()).ifPresent(item -> {
+            inventory.findByProductIdentifier(item.getId()).ifPresent(inventory::delete);
+            sportCatalog.delete(item);
+        });
     }
 
     private java.util.Optional<SportCatalogItem> findOrUpgradeLegacyItem(String productId, String sku) {
@@ -83,8 +85,13 @@ public class SalespointCatalogSyncService {
         return sportCatalog.findBySkuIgnoreCase(sku);
     }
 
-    private void ensureInventoryItem(SportCatalogItem product, int initialStock) {
+    private void ensureInventoryItem(SportCatalogItem product, int initialStock, boolean newCatalogItem) {
         if (inventory.findByProductIdentifier(product.getId()).isEmpty()) {
+            if (!newCatalogItem) {
+                throw new ApiException(HttpStatus.CONFLICT,
+                        "Thiếu tồn kho Salespoint cho SKU " + product.getSku()
+                                + "; hãy chạy migration Catalog/Inventory trước khi tiếp tục.");
+            }
             inventory.save(new UniqueInventoryItem(product, Quantity.of(initialStock, Metric.UNIT)));
         }
     }

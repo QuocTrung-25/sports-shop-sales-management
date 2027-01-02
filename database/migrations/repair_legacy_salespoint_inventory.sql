@@ -41,8 +41,4 @@ SET i.quantity = CAST(ui.quantity_amount AS SIGNED)
 WHERE ui.quantity_amount IS NOT NULL
   AND ui.quantity_metric = 4;
 
-DELETE mi
-FROM multi_inventory_item mi
-JOIN product_variants v ON v.salespoint_product_id = mi.product_product_id;
-
 COMMIT;

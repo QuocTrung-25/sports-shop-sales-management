@@ -32,7 +32,6 @@ public class CatalogService {
     private final SportRepository sports;
     private final BrandRepository brands;
     private final InventoryRepository inventory;
-    private final SalespointCatalogAdapter salespointCatalog;
     private final InventoryService inventoryService;
     private final SalespointCatalogSyncService salespointCatalogSync;
     private final ProductSalesRepository productSales;
@@ -47,7 +46,6 @@ public class CatalogService {
                           SportRepository sports,
                           BrandRepository brands,
                           InventoryRepository inventory,
-                          SalespointCatalogAdapter salespointCatalog,
                           InventoryService inventoryService,
                           SalespointCatalogSyncService salespointCatalogSync,
                           ProductSalesRepository productSales,
@@ -58,7 +56,6 @@ public class CatalogService {
         this.sports = sports;
         this.brands = brands;
         this.inventory = inventory;
-        this.salespointCatalog = salespointCatalog;
         this.inventoryService = inventoryService;
         this.salespointCatalogSync = salespointCatalogSync;
         this.productSales = productSales;
@@ -140,8 +137,8 @@ public class CatalogService {
 
     private SportProduct createProduct(SportProduct request, Long sellerId) {
         validateProductFields(request);
-        if (sellerId != null && (request.getVariants() == null || request.getVariants().isEmpty())) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Sản phẩm seller cần ít nhất một biến thể.");
+        if (request.getVariants() == null || request.getVariants().isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Sản phẩm cần ít nhất một biến thể để đồng bộ Salespoint.");
         }
 
         SportProduct product = new SportProduct();
@@ -165,14 +162,13 @@ public class CatalogService {
             variant.setSku(generateSku(saved.getId(), incoming.getSizeLabel(), generatedSkus));
             variant.setSalespointProductId(null);
             variant.setProduct(saved);
+            salespointCatalogSync.synchronize(saved, variant, variant.getStock());
             saved.getVariants().add(variant);
         }
-        products.flush();
+        products.saveAndFlush(saved);
         for (ProductVariant variant : saved.getVariants()) {
-            salespointCatalogSync.synchronize(saved, variant);
             saveStock(variant, variant.getStock());
         }
-        products.saveAndFlush(saved);
         enrichProductStocks(saved);
         return saved;
     }
@@ -197,8 +193,8 @@ public class CatalogService {
         Map<Long, Integer> currentStockByVariant = new HashMap<>();
         existing.getVariants().forEach(variant -> currentStockByVariant.put(variant.getId(), variant.getStock()));
         validateProductFields(request);
-        if (requiredSellerId != null && (request.getVariants() == null || request.getVariants().isEmpty())) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Sản phẩm seller cần ít nhất một biến thể.");
+        if (request.getVariants() != null && request.getVariants().isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Sản phẩm cần ít nhất một biến thể để đồng bộ Salespoint.");
         }
         copyProductFields(request, existing);
         if (existing.getSellerId() == null) existing.setSalesChannel("ONLINE");
@@ -209,9 +205,15 @@ public class CatalogService {
             existingById.put(variant.getId(), variant);
         }
 
-        List<ProductVariant> incomingList = request.getVariants() != null ? request.getVariants() : List.of();
+        List<ProductVariant> incomingList = request.getVariants() != null
+                ? request.getVariants() : existing.getVariants();
+        if (incomingList.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "Sản phẩm cần ít nhất một biến thể để đồng bộ Salespoint.");
+        }
         Set<String> generatedSkus = new HashSet<>();
         Set<Long> retainedIds = new HashSet<>();
+        Set<ProductVariant> synchronizedNewVariants = new HashSet<>();
 
         for (ProductVariant incoming : incomingList) {
             ProductVariant target = incoming.getId() != null ? existingById.get(incoming.getId()) : null;
@@ -230,7 +232,9 @@ public class CatalogService {
                 created.setSku(generateSku(id, incoming.getSizeLabel(), generatedSkus));
                 created.setSalespointProductId(null);
                 created.setProduct(existing);
+                salespointCatalogSync.synchronize(existing, created, created.getStock());
                 existing.getVariants().add(created);
+                synchronizedNewVariants.add(created);
             }
         }
 
@@ -242,17 +246,20 @@ public class CatalogService {
                 throw new ApiException(HttpStatus.CONFLICT,
                         "Không thể xóa biến thể (SKU: " + removed.getSku() + ") vì đã được đơn hàng hoặc phiếu nhập tham chiếu.");
             }
-            salespointCatalog.remove(removed);
+            salespointCatalogSync.remove(removed);
             inventory.deleteByVariant_Id(removed.getId());
             existing.getVariants().remove(removed);
         }
 
+        for (ProductVariant variant : existing.getVariants()) {
+            if (!synchronizedNewVariants.contains(variant)) {
+                salespointCatalogSync.synchronize(existing, variant, variant.getStock());
+            }
+        }
         SportProduct saved = products.saveAndFlush(existing);
         for (ProductVariant variant : saved.getVariants()) {
-            salespointCatalogSync.synchronize(saved, variant);
             saveStock(variant, variant.getStock());
         }
-        products.saveAndFlush(saved);
         enrichProductStocks(saved);
         return saved;
     }
@@ -273,7 +280,6 @@ public class CatalogService {
         if (requiredSellerId != null && !requiredSellerId.equals(product.getSellerId())) {
             throw new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy sản phẩm thuộc gian hàng của bạn.");
         }
-        product.getVariants().forEach(salespointCatalog::remove);
         product.setActive(false);
     }
 

@@ -51,13 +51,13 @@
 
 ### 1. Tạo database
 
-Chỉ cần chạy file `database/sport_store.sql` bằng MySQL Workbench hoặc MySQL CLI. Đây là script tập trung, gồm toàn bộ bảng nghiệp vụ, dữ liệu môn thể thao/thương hiệu ban đầu, cấu trúc Catalog/Inventory của Salespoint Framework 8 và các cập nhật schema cần thiết cho phiên bản hiện tại. Không cần import riêng các file trong `database/migrations`.
+Chạy file `database/sport_store.sql` bằng MySQL Workbench hoặc MySQL CLI trên database mới/trống. File gồm schema, dữ liệu từ dump `sport_store (5).sql` và bước backfill Catalog/UniqueInventory cho toàn bộ biến thể.
 
 ```bash
 mysql -u root -p < database/sport_store.sql
 ```
 
-Script dùng `CREATE TABLE IF NOT EXISTS` và chỉ bổ sung/cập nhật cấu trúc còn thiếu; không xóa database, bảng hay dữ liệu sản phẩm/đơn hàng hiện có. Hãy chọn đúng database `sport_store` khi chạy; nên sao lưu trước khi cập nhật. Các ảnh tải lên được lưu trong `Backend/uploads/images` (có thể đổi bằng `UPLOAD_IMAGE_DIR`).
+Không chạy file cài đặt đầy đủ này đè lên database đã có dữ liệu: đây là dump đầy đủ, không phải script nâng cấp lặp an toàn. Với database hiện có, sao lưu trước rồi chỉ chạy `database/migrate_salespoint_catalog_inventory.sql`. Script cài đặt giữ các bảng nghiệp vụ, chuẩn hóa tồn kho về Salespoint `unique_inventory_item`, giữ nguyên `multi_inventory_item` và bỏ bảng legacy `sport_products`. Các ảnh tải lên được lưu trong `Backend/uploads/images` (có thể đổi bằng `UPLOAD_IMAGE_DIR`).
 
 Database UUID của nhánh Buyer cũ cần giữ ở schema riêng. Để chạy bản tích hợp song song, tạo schema ID số dưới tên khác (đổi tên trong các dòng `CREATE DATABASE` và `USE` của bản sao script), rồi trỏ `DB_URL` tới schema đó.
 
@@ -134,8 +134,8 @@ Backend không tự tạo tài khoản hoặc sản phẩm mẫu khi khởi đ�
 - Giá nhập được chụp lại trên từng dòng đơn mới để biểu đồ seller tính lãi theo giá tại thời điểm bán; các đơn cũ không có ảnh chụp giá vốn sẽ được đánh dấu chưa đầy đủ.
 - Seller chỉ xem/sửa/ngừng bán sản phẩm của mình, quản lý tồn kho của sản phẩm mình bán và xử lý đơn/khách hàng thuộc gian hàng.
 - Đơn online chỉ chứa sản phẩm của một seller để đảm bảo phân quyền seller và hạch toán người bán nhất quán.
-- Tồn kho lưu trong `inventory` và đồng bộ với `unique_inventory_item` của Salespoint Framework.
-- Tạo/cập nhật sản phẩm đồng bộ biến thể với Salespoint catalog và tạo tồn kho Salespoint tương ứng.
+- Tồn kho chuẩn được đọc/ghi qua Salespoint `unique_inventory_item`; `inventory.quantity` chỉ là mirror để tương thích báo cáo/ngưỡng cảnh báo.
+- Tạo/cập nhật sản phẩm đồng bộ từng biến thể qua Salespoint Catalog và gán `salespoint_product_id` trước khi lưu biến thể.
 - API tải ảnh JPEG/PNG/WebP/GIF lưu dưới `Backend/uploads/images` và trả đường dẫn ảnh để hiển thị trên giao diện.
 - Báo cáo doanh thu hỗ trợ tuần/tháng/năm/khoảng ngày tùy chọn, chỉ tính đơn `COMPLETED`, tách `ONLINE`/`POS`, tính chi phí nhập, lợi nhuận, số đơn và giá trị đơn trung bình; biểu đồ tháng gom theo các khoảng ngày 1–10, 11–20 và 21–cuối tháng.
 - Báo cáo hiển thị tối đa 5 sản phẩm bán chạy; danh sách sản phẩm hỗ trợ `sort=best_selling` và trả số lượng đã bán theo kỳ.
@@ -232,15 +232,15 @@ Ví dụ tạo sản phẩm:
 
 ## Salespoint integration
 
-Backend keeps `products` and `product_variants` as the application's catalog because the existing Admin, Buyer and Seller flows depend on numeric product/variant IDs, per-size SKU and optional variant pricing. Each variant is also synchronized to a Salespoint `SportCatalogItem`; its Salespoint identifier is stored in `product_variants.salespoint_product_id`.
+Each `product_variants` SKU is synchronized through Salespoint `Catalog<SportCatalogItem>` on create/update, and its Salespoint identifier is required in `product_variants.salespoint_product_id`. The `products` and `product_variants` tables remain as application extensions for numeric IDs, images, descriptions, activation, seller/channel data, order snapshots and existing API compatibility.
 
-The `inventory` table is the application's stock source of truth; stock changes are mirrored to Salespoint `UniqueInventory` in the same transaction. Orders and user accounts remain on the application's `orders`/`order_items` and `users` models. Salespoint 8.0.0's `OrderManagement` and `UserAccountManagement` are not activated because replacing them would require wider changes to the current JWT security flow, schemas and order lifecycle.
+Salespoint `UniqueInventory<UniqueInventoryItem>` is the canonical stock source. All stock reads and changes go through it; `inventory.quantity` is kept as a compatibility mirror while its minimum-stock threshold remains application metadata. `multi_inventory_item` is retained unchanged. Orders and user accounts remain on the application's `orders`/`order_items` and `users` models; JWT authentication is unchanged.
 
 ## Database
 
-`database/sport_store.sql` là nguồn schema duy nhất cần chạy cho `sport_store`. Các bảng `product`, `product_categories`, `unique_inventory_item` và `multi_inventory_item` giữ đúng cấu trúc cần thiết cho Salespoint Framework 8; không thay chúng bằng bảng cùng tên gần giống của ứng dụng. Catalog nghiệp vụ dùng `products`/`product_variants`; tồn kho của ứng dụng dùng `inventory` và được đồng bộ sang Salespoint. Hibernate dùng `ddl-auto=none`, nên thay đổi schema phải được áp dụng qua script này.
+`database/sport_store.sql` là file cài đặt đầy đủ cho database mới, gồm dữ liệu dump và backfill Salespoint. Với database đã tồn tại, dùng `database/migrate_salespoint_catalog_inventory.sql` thay vì import lại file cài đặt. Hibernate dùng `ddl-auto=none`, nên áp dụng đúng một trong hai cách theo trạng thái database.
 
-Backend đọc trực tiếp các bảng `users`, `products`, `product_variants`, `inventory`, `inventory_imports`, `orders` và các bảng liên quan; `ProductVariant.stock` chỉ là giá trị API được nạp từ `inventory`.
+`sport_products` là bảng legacy không còn được dùng và bị loại bỏ trong migration. `inventory` giữ tồn kho mirror/ngưỡng cảnh báo; các luồng đơn hàng, giỏ hàng, quản trị kho và nhập hàng đọc/ghi số lượng chuẩn qua Salespoint `UniqueInventory`.
 
 ### Kiểm thử phân hệ Admin
 
